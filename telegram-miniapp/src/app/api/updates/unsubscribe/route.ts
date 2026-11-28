@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { releaseSubscribers } from '@/db/schema';
+import { releaseSubscribers, users } from '@/db/schema';
+import { sql } from 'drizzle-orm';
 
 export const runtime = 'nodejs';
 
@@ -16,7 +17,14 @@ export async function GET(req: NextRequest) {
       .update(releaseSubscribers)
       .set({ status: 'UNSUBSCRIBED', unsubscribedAt: new Date() })
       .where(eq(releaseSubscribers.unsubscribeToken, token))
-      .returning({ id: releaseSubscribers.id });
+      .returning({ id: releaseSubscribers.id, email: releaseSubscribers.email });
+    if (updated[0]?.email) {
+      await db
+        .update(users)
+        .set({ emailNotifications: false, updatedAt: new Date() })
+        .where(sql`lower(${users.email}) = lower(${updated[0].email})`)
+        .catch(() => undefined);
+    }
     return NextResponse.redirect(updated.length ? `${base}?unsubscribed=1` : `${base}?unsubscribe=invalid`, 302);
   } catch (error) {
     console.error('[UPDATES_UNSUBSCRIBE]', error);
