@@ -91,12 +91,23 @@ público y la lista de suscriptores.
 
 ---
 
-## 7. Próximas fases
+## 7. Implementado después del MVP
 
-1. `audience` en `updatePosts` + pestañas General / Negocios / Rabbitter.
-2. Editar/eliminar pasos desde el panel (hoy se agregan y pausan).
-3. Segmentación de email/push por audiencia y preferencia independiente.
-4. Métricas de apertura/click/baja por paso.
-5. A/B de asunto y horario.
-6. Reglas por evento (`FIRST_BUNZ`, `FIRST_REDEMPTION`, `FIRST_ORDER`) además de
+- **Opt-in de email:** checkbox en el alta + aviso para usuarios existentes;
+  se guarda en `users.emailNotifications`.
+- **Audiencias:** `updatePosts.audience` (`GENERAL/BUSINESS/RABBITTER`) y
+  migración 0046. `/api/updates?audience=` filtra GENERAL + la audiencia pedida.
+- **App:** pestañas General / Para Rabbitter.
+- **Admin:** `/novedades` muestra GENERAL + BUSINESS para el negocio.
+- **Notificar noticias:** `scripts/notify-news.mjs --slug ...` encola in-app/push
+  para la audiencia y envía email a suscriptores si es GENERAL.
+- **Editar/eliminar pasos** desde el panel God (además de agregar/pausar).
+
+## 8. Próximas fases
+
+1. Métricas de apertura/click/baja por paso.
+2. Segmentación de email/push por audiencia con preferencia independiente.
+3. A/B de asunto y horario.
+4. Reglas por evento (`FIRST_BUNZ`, `FIRST_REDEMPTION`, `FIRST_ORDER`) además de
    tiempo desde el alta.
+5. Email transaccional de bienvenida independiente del opt-in de marketing.
