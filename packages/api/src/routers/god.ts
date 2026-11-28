@@ -25,6 +25,7 @@ import {
   wishlistItems,
   referrals,
   notifications,
+  notificationDeliveries,
   lifecycleJourneys,
   lifecycleSteps,
   lifecycleRuns,
@@ -313,7 +314,25 @@ export const godRouter = router({
       .from(notifications)
       .leftJoin(users, eq(users.id, notifications.userId))
       .orderBy(desc(notifications.createdAt))
-      .limit(50);
+      .limit(200);
+
+    const deliveries = await ctx.coreDb
+      .select({
+        id: notificationDeliveries.id,
+        notificationId: notificationDeliveries.notificationId,
+        channel: notificationDeliveries.channel,
+        status: notificationDeliveries.status,
+        reason: notificationDeliveries.reason,
+        createdAt: notificationDeliveries.createdAt,
+        title: notifications.title,
+        userEmail: users.email,
+        userName: users.username,
+      })
+      .from(notificationDeliveries)
+      .leftJoin(notifications, eq(notifications.id, notificationDeliveries.notificationId))
+      .leftJoin(users, eq(users.id, notifications.userId))
+      .orderBy(desc(notificationDeliveries.createdAt))
+      .limit(100);
 
     const runStats = sqlRows(await ctx.coreDb.execute(sql`
       SELECT
@@ -341,6 +360,7 @@ export const godRouter = router({
       steps,
       runs,
       recentNotifications,
+      deliveries,
       stats: {
         journeys: journeys.length,
         activeSteps: steps.filter((s: { active: boolean }) => s.active).length,

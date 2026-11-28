@@ -67,11 +67,23 @@ interface RecentNotification {
   userName: string | null;
 }
 
+interface Delivery {
+  id: string;
+  channel: string;
+  status: string;
+  reason: string | null;
+  createdAt: string;
+  title: string | null;
+  userEmail: string | null;
+  userName: string | null;
+}
+
 interface Overview {
   journeys: Journey[];
   steps: Step[];
   runs: Run[];
   recentNotifications: RecentNotification[];
+  deliveries: Delivery[];
   stats: {
     journeys: number;
     activeSteps: number;
@@ -455,6 +467,42 @@ export default function GodLifecyclePage() {
               ))}
               {data.recentNotifications.length === 0 && (
                 <tr><td colSpan={6} className="py-4 text-center text-gray-500">Sin notificaciones todavía.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <Card className="border border-white/10 bg-white/[0.03] p-4">
+        <div className="flex items-center gap-2">
+          <Mail className="h-4 w-4 text-emerald-300" />
+          <p className="m-0 text-sm font-black text-white">Entregas por canal (push / email)</p>
+        </div>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[680px] text-left text-[11px]">
+            <thead className="text-[9px] uppercase tracking-wider text-gray-500">
+              <tr>
+                <th className="pb-2">Usuario</th>
+                <th className="pb-2">Aviso</th>
+                <th className="pb-2">Canal</th>
+                <th className="pb-2">Estado</th>
+                <th className="pb-2">Motivo</th>
+                <th className="pb-2">Fecha</th>
+              </tr>
+            </thead>
+            <tbody className="text-gray-300">
+              {data.deliveries.map((d) => (
+                <tr key={d.id} className="border-t border-white/5">
+                  <td className="py-2">{d.userName || d.userEmail || "—"}</td>
+                  <td className="py-2">{d.title || "—"}</td>
+                  <td className="py-2 text-gray-400">{d.channel}</td>
+                  <td className={cn("py-2 font-bold", d.status === "FAILED" ? "text-rose-300" : d.status === "SKIPPED" ? "text-amber-300" : "text-emerald-300")}>{d.status}</td>
+                  <td className="py-2 text-gray-500">{d.reason || "—"}</td>
+                  <td className="py-2">{fmtDate(d.createdAt)}</td>
+                </tr>
+              ))}
+              {data.deliveries.length === 0 && (
+                <tr><td colSpan={6} className="py-4 text-center text-gray-500">Sin entregas registradas.</td></tr>
               )}
             </tbody>
           </table>
