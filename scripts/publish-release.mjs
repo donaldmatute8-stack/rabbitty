@@ -67,8 +67,8 @@ if (platform === 'android' && !file) {
   console.error('✗ Android requiere --file <apk>');
   process.exit(1);
 }
-if (platform === 'ios' && !testflightUrl) {
-  console.error('✗ iOS requiere --testflight-url');
+if (platform === 'ios' && !testflightUrl && !appStoreUrl) {
+  console.error('✗ iOS requiere --app-store-url (o --testflight-url legacy)');
   process.exit(1);
 }
 
