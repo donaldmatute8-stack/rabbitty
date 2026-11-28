@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
 import { updatePosts } from '@/db/schema';
 
@@ -20,6 +20,11 @@ export async function GET(req: Request) {
     const slug = searchParams.get('slug');
     const limitParam = Number(searchParams.get('limit'));
     const limit = Number.isFinite(limitParam) ? Math.min(Math.max(limitParam, 1), 100) : 50;
+    const audienceRaw = (searchParams.get('audience') || 'GENERAL').toUpperCase();
+    const audience = ['GENERAL', 'BUSINESS', 'RABBITTER', 'ALL'].includes(audienceRaw)
+      ? audienceRaw
+      : 'GENERAL';
+    const audiences = audience === 'ALL' ? [] : ['GENERAL', audience];
 
     if (slug) {
       const [post] = await db
@@ -43,7 +48,10 @@ export async function GET(req: Request) {
         publishedAt: updatePosts.publishedAt,
       })
       .from(updatePosts)
-      .where(eq(updatePosts.status, 'PUBLISHED'))
+      .where(and(
+        eq(updatePosts.status, 'PUBLISHED'),
+        ...(audiences.length ? [inArray(updatePosts.audience, audiences)] : []),
+      ))
       .orderBy(desc(updatePosts.publishedAt))
       .limit(limit);
 

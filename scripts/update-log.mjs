@@ -19,6 +19,7 @@
  *
  * Frontmatter soportado:
  *   title, version, date, category (PRODUCT|IMPROVEMENT|FIX|SECURITY),
+ *   audience (GENERAL|BUSINESS|RABBITTER),
  *   tags: [a, b], summary, slug, coverUrl
  */
 import { readFileSync } from 'node:fs';
@@ -87,6 +88,9 @@ const payload = {
   summary: data.summary || undefined,
   body,
   category: (data.category || 'PRODUCT').toUpperCase(),
+  audience: ['GENERAL', 'BUSINESS', 'RABBITTER'].includes(String(data.audience || '').toUpperCase())
+    ? String(data.audience).toUpperCase()
+    : 'GENERAL',
   tags: Array.isArray(data.tags) ? data.tags : [],
   coverUrl: data.coverUrl || undefined,
   publishedAt: data.date ? new Date(data.date).toISOString() : undefined,

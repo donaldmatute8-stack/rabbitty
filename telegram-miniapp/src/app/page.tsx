@@ -25,6 +25,7 @@ import { useAppFlags } from '@/lib/useAppFlags';
 import { OrderTrackingCard, OrderTrackSheet } from '@/components/affiliate/OrderTrackingCard';
 import { PendingChargeCard } from '@/components/affiliate/PendingChargeCard';
 import { PushPermissionBanner } from '@/components/notifications/PushPermissionBanner';
+import { EmailOptInBanner } from '@/components/notifications/EmailOptInBanner';
 import { openBunzy } from '@/lib/bunzyLaunch';
 import { MoodCheckInSheet } from '@/components/mood/MoodCheckInSheet';
 import { WelcomeRitual } from '@/components/ui/WelcomeRitual';
@@ -836,6 +837,7 @@ export default function FeedPage() {
 
           {/* Permiso de notificaciones: recordatorio visible mientras no esté concedido */}
           <PushPermissionBanner />
+          <EmailOptInBanner />
 
           {/* ── H-TRACK-GLOBAL: tarjeta de seguimiento en TODAS las pestañas
               (arriba del contenido). Ocultable/recuperable por el Rabbitter. ── */}

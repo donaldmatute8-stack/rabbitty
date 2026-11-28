@@ -96,6 +96,8 @@ export async function POST(req: NextRequest) {
   const category = CATEGORIES.has(categoryRaw) ? categoryRaw : "PRODUCT";
   const tags = Array.isArray(raw.tags) ? raw.tags.filter((t): t is string => typeof t === "string") : [];
   const status = raw.status === "DRAFT" ? "DRAFT" : "PUBLISHED";
+  const audienceRaw = typeof raw.audience === "string" ? raw.audience.toUpperCase() : "GENERAL";
+  const audience = ["GENERAL", "BUSINESS", "RABBITTER"].includes(audienceRaw) ? audienceRaw : "GENERAL";
   const publishedAt =
     typeof raw.publishedAt === "string" && !Number.isNaN(Date.parse(raw.publishedAt))
       ? new Date(raw.publishedAt)
@@ -113,6 +115,7 @@ export async function POST(req: NextRequest) {
     tags,
     coverUrl: typeof raw.coverUrl === "string" ? raw.coverUrl : null,
     status,
+    audience,
     publishedAt,
     createdBy: typeof raw.createdBy === "string" ? raw.createdBy : "local",
     updatedAt: now,
@@ -132,6 +135,7 @@ export async function POST(req: NextRequest) {
         tags: values.tags,
         coverUrl: values.coverUrl,
         status: values.status,
+        audience: values.audience,
         publishedAt: values.publishedAt,
         updatedAt: now,
       },

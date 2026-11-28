@@ -1156,6 +1156,8 @@ export const updatePosts = pgTable("updatePosts", {
   coverUrl: text("coverUrl"),
   /** DRAFT | PUBLISHED */
   status: text("status").default("PUBLISHED").notNull(),
+  /** GENERAL | BUSINESS | RABBITTER */
+  audience: text("audience").default("GENERAL").notNull(),
   publishedAt: timestamp("publishedAt").defaultNow().notNull(),
   createdBy: text("createdBy"),
   ...timestamps,

@@ -11,6 +11,8 @@ import {
   PauseCircle,
   PlayCircle,
   Plus,
+  Pencil,
+  Trash2,
   RefreshCw,
   Send,
   Users,
@@ -130,6 +132,7 @@ export default function GodLifecyclePage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState({
     journeyId: "",
     offsetHours: "24",
@@ -180,6 +183,11 @@ export default function GodLifecyclePage() {
     }
   };
 
+  const resetForm = () => {
+    setEditingId(null);
+    setForm((f) => ({ ...f, title: "", message: "", route: "" }));
+  };
+
   const addStep = async () => {
     if (!form.journeyId || form.title.trim().length < 3 || form.message.trim().length < 10) {
       toast.error("Completa journey, título y mensaje.");
@@ -187,31 +195,71 @@ export default function GodLifecyclePage() {
     }
     setSaving(true);
     try {
-      const r = await fetch("/api/trpc/god.lifecycleCreateStep?batch=1", {
+      const proc = editingId ? "god.lifecycleUpdateStep" : "god.lifecycleCreateStep";
+      const jsonBody = editingId
+        ? {
+            stepId: editingId,
+            offsetHours: Math.max(0, Number(form.offsetHours) || 0),
+            category: form.category,
+            title: form.title.trim(),
+            message: form.message.trim(),
+            route: form.route.trim() || undefined,
+          }
+        : {
+            journeyId: form.journeyId,
+            offsetHours: Math.max(0, Number(form.offsetHours) || 0),
+            category: form.category,
+            title: form.title.trim(),
+            message: form.message.trim(),
+            route: form.route.trim() || undefined,
+          };
+      const r = await fetch(`/api/trpc/${proc}?batch=1`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          "0": {
-            json: {
-              journeyId: form.journeyId,
-              offsetHours: Math.max(0, Number(form.offsetHours) || 0),
-              category: form.category,
-              title: form.title.trim(),
-              message: form.message.trim(),
-              route: form.route.trim() || undefined,
-            },
-          },
-        }),
+        body: JSON.stringify({ "0": { json: jsonBody } }),
       });
       const json = await r.json();
-      if (json?.[0]?.error) throw new Error(json[0].error?.json?.message || "No se pudo agregar");
-      toast.success("Paso agregado");
-      setForm((f) => ({ ...f, title: "", message: "", route: "" }));
+      if (json?.[0]?.error) throw new Error(json[0].error?.json?.message || "No se pudo guardar");
+      toast.success(editingId ? "Paso actualizado" : "Paso agregado");
+      resetForm();
       await load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Error");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const startEdit = (step: Step) => {
+    setEditingId(step.id);
+    setForm({
+      journeyId: step.journeyId,
+      offsetHours: String(step.offsetHours),
+      category: step.category,
+      title: step.title,
+      message: step.message,
+      route: step.route || "",
+    });
+  };
+
+  const deleteStep = async (step: Step) => {
+    if (!window.confirm(`¿Eliminar el paso "${step.title}"? Los envíos ya registrados se conservan.`)) return;
+    setBusy(step.id);
+    try {
+      const r = await fetch("/api/trpc/god.lifecycleDeleteStep?batch=1", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ "0": { json: { stepId: step.id } } }),
+      });
+      const json = await r.json();
+      if (json?.[0]?.error) throw new Error(json[0].error?.json?.message || "No se pudo eliminar");
+      toast.success("Paso eliminado");
+      if (editingId === step.id) resetForm();
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Error");
+    } finally {
+      setBusy(null);
     }
   };
 
@@ -282,7 +330,7 @@ export default function GodLifecyclePage() {
       <Card className="border border-white/10 bg-white/[0.03] p-4">
         <div className="flex items-center gap-2">
           <Plus className="h-4 w-4 text-emerald-300" />
-          <p className="m-0 text-sm font-black text-white">Agregar paso</p>
+          <p className="m-0 text-sm font-black text-white">{editingId ? "Editar paso" : "Agregar paso"}</p>
         </div>
         <p className="m-0 mt-1 text-[11px] text-gray-400">
           Se agenda desde la entrada del usuario. Los pasos nuevos también respetan 9–20 h y 1 aviso/20 h.
@@ -334,8 +382,13 @@ export default function GodLifecyclePage() {
             disabled={saving}
             className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white disabled:opacity-50"
           >
-            {saving ? "Guardando…" : "Agregar paso"}
+            {saving ? "Guardando…" : editingId ? "Guardar cambios" : "Agregar paso"}
           </Button>
+          {editingId && (
+            <Button onClick={resetForm} className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-black text-white/70">
+              Cancelar
+            </Button>
+          )}
         </div>
       </Card>
 
@@ -375,20 +428,39 @@ export default function GodLifecyclePage() {
                         <p className="m-0 mt-1 line-clamp-2 text-[11px] text-gray-400">{step.message}</p>
                         {step.route && <p className="m-0 mt-1 text-[10px] text-cyan-300">{step.route}</p>}
                       </div>
-                      <button
-                        type="button"
-                        disabled={busy === step.id}
-                        onClick={() => void toggleStep(step)}
-                        className={cn(
-                          "shrink-0 rounded-lg border p-1.5 transition",
-                          step.active
-                            ? "border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
-                            : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20",
-                        )}
-                        title={step.active ? "Pausar paso" : "Activar paso"}
-                      >
-                        {step.active ? <PauseCircle className="h-3.5 w-3.5" /> : <PlayCircle className="h-3.5 w-3.5" />}
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => startEdit(step)}
+                          className="rounded-lg border border-white/10 bg-white/5 p-1.5 text-white/60 hover:bg-white/10"
+                          title="Editar paso"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy === step.id}
+                          onClick={() => void toggleStep(step)}
+                          className={cn(
+                            "rounded-lg border p-1.5 transition",
+                            step.active
+                              ? "border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
+                              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20",
+                          )}
+                          title={step.active ? "Pausar paso" : "Activar paso"}
+                        >
+                          {step.active ? <PauseCircle className="h-3.5 w-3.5" /> : <PlayCircle className="h-3.5 w-3.5" />}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy === step.id}
+                          onClick={() => void deleteStep(step)}
+                          className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-1.5 text-rose-300 hover:bg-rose-500/20"
+                          title="Eliminar paso"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))}

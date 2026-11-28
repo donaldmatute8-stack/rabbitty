@@ -58,6 +58,7 @@ export default function UpdatesPage() {
   // (rabbitty.me/updates) es la que muestra ambas plataformas.
   const [platform, setPlatform] = useState<'ios' | 'android' | 'other'>('other');
   const [notice, setNotice] = useState<string | null>(null);
+  const [audience, setAudience] = useState<'GENERAL' | 'RABBITTER'>('GENERAL');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -65,7 +66,7 @@ export default function UpdatesPage() {
     let alive = true;
     (async () => {
       try {
-        const res = await fetch('/api/updates?limit=50');
+        const res = await fetch(`/api/updates?limit=50&audience=${audience}`);
         const data = await res.json();
         if (!res.ok || !data?.success) throw new Error(data?.error || 'No se pudieron cargar');
         if (alive) setPosts(Array.isArray(data.posts) ? data.posts : []);
@@ -278,6 +279,29 @@ export default function UpdatesPage() {
             </p>
           </div>
         )}
+
+        <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
+          {(['GENERAL', 'RABBITTER'] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => { setAudience(tab); setLoading(true); }}
+              style={{
+                flex: 1,
+                borderRadius: 12,
+                border: audience === tab ? '1px solid rgba(233,30,99,0.45)' : '1px solid rgba(255,255,255,0.10)',
+                background: audience === tab ? 'rgba(233,30,99,0.14)' : 'rgba(255,255,255,0.03)',
+                color: audience === tab ? '#FF8FB8' : 'rgba(255,255,255,0.55)',
+                fontSize: 11,
+                fontWeight: 900,
+                padding: '9px 10px',
+                cursor: 'pointer',
+              }}
+            >
+              {tab === 'GENERAL' ? 'General' : 'Para Rabbitter'}
+            </button>
+          ))}
+        </div>
 
         <UpdatesSubscribeForm />
 

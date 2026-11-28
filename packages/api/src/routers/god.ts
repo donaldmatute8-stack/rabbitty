@@ -426,6 +426,59 @@ export const godRouter = router({
       return { success: true, step: created };
     }),
 
+  lifecycleUpdateStep: godAdminProcedure
+    .input(z.object({
+      stepId: z.string().min(1),
+      offsetHours: z.number().int().min(0).max(24 * 730),
+      category: z.enum(["ONBOARDING", "PRODUCT", "MARKETING", "RETENTION", "WINBACK"]),
+      title: z.string().trim().min(3).max(120),
+      message: z.string().trim().min(10).max(600),
+      route: z.string().trim().max(200).optional(),
+      ctaLabel: z.string().trim().max(40).optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const [updated] = await ctx.coreDb
+        .update(lifecycleSteps)
+        .set({
+          offsetHours: input.offsetHours,
+          category: input.category,
+          title: input.title,
+          message: input.message,
+          route: input.route || null,
+          ctaLabel: input.ctaLabel || null,
+          updatedAt: new Date(),
+        })
+        .where(eq(lifecycleSteps.id, input.stepId))
+        .returning();
+      if (!updated) throw new TRPCError({ code: "NOT_FOUND", message: "Paso no encontrado." });
+      logAudit({
+        userId: ctx.userId ?? null,
+        action: "LIFECYCLE_STEP_UPDATED",
+        resource: "lifecycle_steps",
+        resourceId: input.stepId,
+        details: { title: input.title, offsetHours: input.offsetHours, category: input.category },
+      });
+      return { success: true, step: updated };
+    }),
+
+  lifecycleDeleteStep: godAdminProcedure
+    .input(z.object({ stepId: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      const [deleted] = await ctx.coreDb
+        .delete(lifecycleSteps)
+        .where(eq(lifecycleSteps.id, input.stepId))
+        .returning({ id: lifecycleSteps.id, title: lifecycleSteps.title });
+      if (!deleted) throw new TRPCError({ code: "NOT_FOUND", message: "Paso no encontrado." });
+      logAudit({
+        userId: ctx.userId ?? null,
+        action: "LIFECYCLE_STEP_DELETED",
+        resource: "lifecycle_steps",
+        resourceId: input.stepId,
+        details: { title: deleted.title },
+      });
+      return { success: true };
+    }),
+
   lifecycleToggleStep: godAdminProcedure
     .input(z.object({ stepId: z.string().min(1), active: z.boolean() }))
     .mutation(async ({ ctx, input }) => {

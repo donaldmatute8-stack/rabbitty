@@ -116,6 +116,7 @@ const godPillars: MenuPillar[] = [
     title: "⚙️ God · Sistema",
     icon: Settings,
     items: [
+      { href: "/novedades", label: "Novedades del negocio", icon: Megaphone },
       { href: "/settings", label: "Ajustes & Seguridad", icon: Settings },
     ],
   },

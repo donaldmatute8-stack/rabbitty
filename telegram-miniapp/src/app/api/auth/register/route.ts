@@ -8,7 +8,7 @@ import { sanitizeUsername, isUsernameTaken } from "@/lib/username";
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { firstName, lastName, username, tonWalletAddress, smart_wallet_address, initData } = body;
+    const { firstName, lastName, username, tonWalletAddress, smart_wallet_address, initData, emailOptIn } = body;
 
     let normalizedUsername: string | undefined;
     if (typeof username === "string" && username.trim().length > 0) {
@@ -85,6 +85,8 @@ export async function POST(req: NextRequest) {
       lastName: lastName !== undefined ? lastName : existingUser.lastName,
       username: normalizedUsername !== undefined ? normalizedUsername : existingUser.username,
       tonWalletAddress: effectiveWallet ?? existingUser.tonWalletAddress,
+      // Opt-in explícito en el alta. Si no viene, no se toca la preferencia.
+      ...(typeof emailOptIn === "boolean" ? { emailNotifications: emailOptIn } : {}),
       updatedAt: new Date(),
     }).where(eq(users.id, existingUser.id)).returning();
 

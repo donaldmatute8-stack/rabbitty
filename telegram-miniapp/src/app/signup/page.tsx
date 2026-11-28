@@ -18,6 +18,7 @@ export default function SignupPage() {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [username, setUsername] = useState('');
+  const [emailOptIn, setEmailOptIn] = useState(false);
   const [hydrating, setHydrating] = useState(false);
 
   // Focus refs
@@ -102,6 +103,7 @@ export default function SignupPage() {
         username: username.trim().replace(/^@/, '') || undefined,
         tonWalletAddress: null,
         initData: initData || undefined,
+        emailOptIn,
       };
 
       const res = await fetch('/api/auth/register', {
@@ -231,6 +233,18 @@ export default function SignupPage() {
                   <p className="text-xs text-white/30 mt-2">Mínimo 3 caracteres. Letras minúsculas, números y guion bajo.</p>
                 </div>
               </div>
+
+              <label className="mt-5 flex cursor-pointer items-start gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={emailOptIn}
+                  onChange={(e) => setEmailOptIn(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-[var(--rabbitty-pink)]"
+                />
+                <span className="text-[11.5px] leading-relaxed text-white/50">
+                  Quiero recibir novedades, funciones y promociones por email. Sin spam; puedo desactivarlo cuando quiera.
+                </span>
+              </label>
 
               {error && <p className="text-red-400 text-sm mt-6 font-medium bg-red-500/10 p-4 rounded-xl border border-red-500/20">{error}</p>}
 
