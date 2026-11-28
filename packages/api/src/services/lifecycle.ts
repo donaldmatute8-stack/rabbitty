@@ -70,9 +70,10 @@ async function eligibleUsers(
        WHERE COALESCE(u."sandbox", false) = false
          AND u."createdAt" < ${journey.createdAt.toISOString()}
          AND (u."lastActiveAt" IS NULL OR u."lastActiveAt" < now() - interval '30 days')
+         -- No gastar winback en cuentas internas de Rabbitty.
+         AND (u."email" IS NULL OR u."email" NOT ILIKE '%@rabbitty.me')
          ${onlyConsumers ? sql`AND NOT EXISTS (
-           SELECT 1 FROM "ownedBusinesses" b
-            WHERE b."ownerId" = u."id" AND b."status" IN ('APPROVED','VERIFIED')
+           SELECT 1 FROM "ownedBusinesses" b WHERE b."ownerId" = u."id"
          )` : sql``}
          AND NOT EXISTS (
            SELECT 1 FROM "lifecycle_runs" r
