@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
+import { UpdatesSubscribeForm } from '@/components/UpdatesSubscribeForm';
 import {
   ArrowRight,
   Download,
@@ -218,6 +219,10 @@ export default async function UpdatesLandingPage() {
               </div>
             </div>
           </div>
+        </section>
+
+        <section className="mt-8 max-w-2xl">
+          <UpdatesSubscribeForm />
         </section>
 
         <section className="mt-6 grid gap-4 md:grid-cols-3">

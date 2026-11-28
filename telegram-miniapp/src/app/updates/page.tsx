@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
 import { PlatformBridge } from '@/lib/platform';
+import { UpdatesSubscribeForm } from '@/components/updates/UpdatesSubscribeForm';
 
 interface ReleaseInfo {
   version: string | null;
@@ -56,6 +57,7 @@ export default function UpdatesPage() {
   // En la app mostramos SOLO la descarga del dispositivo. La web general
   // (rabbitty.me/updates) es la que muestra ambas plataformas.
   const [platform, setPlatform] = useState<'ios' | 'android' | 'other'>('other');
+  const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -97,6 +99,14 @@ export default function UpdatesPage() {
   }, []);
 
   useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('subscribed') === '1') setNotice('Correo confirmado. Te avisaremos en la próxima versión.');
+      else if (params.get('unsubscribed') === '1') setNotice('Te diste de baja de los avisos por correo.');
+      else if (params.get('subscribe') === 'invalid') setNotice('El enlace de confirmación no es válido o ya se usó.');
+    } catch {
+      /* sin query string */
+    }
     const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
     if (/iPad|iPhone|iPod/i.test(ua)) setPlatform('ios');
     else if (/Android/i.test(ua)) setPlatform('android');
@@ -177,6 +187,23 @@ export default function UpdatesPage() {
       </header>
 
       <main style={{ maxWidth: 720, margin: '0 auto', padding: '8px 20px 0' }}>
+        {notice && (
+          <div
+            role="status"
+            style={{
+              border: '1px solid rgba(52,211,153,0.35)',
+              background: 'rgba(52,211,153,0.10)',
+              color: '#A7F3D0',
+              borderRadius: 14,
+              padding: '10px 12px',
+              marginBottom: 14,
+              fontSize: 12,
+              fontWeight: 700,
+            }}
+          >
+            {notice}
+          </div>
+        )}
         <p style={{ margin: '0 0 22px', fontSize: 13, color: 'rgba(255,255,255,0.55)', lineHeight: 1.6 }}>
           Lo que va cambiando en Rabbitty: producto, mejoras y correcciones. Cada novedad tiene un enlace permanente.
         </p>
@@ -251,6 +278,8 @@ export default function UpdatesPage() {
             </p>
           </div>
         )}
+
+        <UpdatesSubscribeForm />
 
         {loading && <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)' }}>Cargando novedades…</p>}
         {!loading && error && <p style={{ fontSize: 13, color: '#FB7185' }}>{error}</p>}

@@ -189,6 +189,63 @@ try {
     );
     console.log(`▸ Avisos encolados: ${q.rowCount} · emails opt-in: ${mail.rows[0]?.n ?? 0}`);
 
+    // ── Email a la lista pública de suscriptores (doble opt-in) ──
+    try {
+      const subs = await client.query(
+        `SELECT email, "unsubscribeToken" FROM "release_subscribers" WHERE "status"='CONFIRMED' ORDER BY "createdAt" ASC`,
+      );
+      const resendKey = process.env.RESEND_API_KEY;
+      if (subs.rows.length > 0 && resendKey) {
+        const html = `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#0A0314;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#fff">
+<div style="max-width:580px;margin:0 auto;background:linear-gradient(180deg,#130725,#0A0314);border:1px solid rgba(244,63,94,.35);border-radius:24px;overflow:hidden">
+  <div style="padding:26px 24px;border-bottom:1px solid rgba(255,255,255,.08);text-align:center"><p style="margin:0;font-size:11px;font-weight:900;letter-spacing:.25em;color:#F43F5E">RABBITTY</p><h1 style="margin:8px 0 0;font-size:21px;color:#fff">Rabbitty ${version} ya está disponible</h1></div>
+  <div style="padding:26px 24px">
+    <p style="font-size:14px;line-height:1.6;color:#CBD5E1;margin:0 0 12px">${notesText}</p>
+    <div style="display:flex;flex-direction:column;gap:10px;margin:18px 0">
+      <a href="https://apps.apple.com/mx/app/rabbitty/id6823055031" style="display:block;text-align:center;background:#F43F5E;color:#fff;font-weight:800;font-size:13px;padding:13px 18px;border-radius:12px;text-decoration:none">Abrir en el App Store (iOS)</a>
+      <a href="https://admin.rabbitty.me/api/releases/android/latest" style="display:block;text-align:center;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);color:#fff;font-weight:800;font-size:13px;padding:13px 18px;border-radius:12px;text-decoration:none">Descargar APK (Android)</a>
+      <a href="https://app.rabbitty.me/updates" style="display:block;text-align:center;color:#FF8FB8;font-weight:800;font-size:12px;padding:6px;text-decoration:none">Ver novedades y versiones →</a>
+    </div>
+    <p style="font-size:11px;color:#94A3B8;margin:18px 0 0">Recibes este correo porque te suscribiste a las novedades de Rabbitty.</p>
+  </div>
+</div></body></html>`;
+        let sent = 0;
+        let failed = 0;
+        for (const sub of subs.rows) {
+          const unsub = `https://app.rabbitty.me/api/updates/unsubscribe?token=${encodeURIComponent(sub.unsubscribeToken)}`;
+          const body = html.replace(
+            'Recibes este correo porque te suscribiste a las novedades de Rabbitty.',
+            `Recibes este correo porque te suscribiste a las novedades de Rabbitty. <a href="${unsub}" style="color:#FF8FB8">Darme de baja</a>.`,
+          );
+          try {
+            const r = await fetch('https://api.resend.com/emails', {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                from: 'Rabbitty <hola@rabbitty.me>',
+                to: [sub.email],
+                subject: `Rabbitty ${version} ya está disponible`,
+                html: body,
+              }),
+            });
+            if (r.ok) sent++;
+            else failed++;
+          } catch {
+            failed++;
+          }
+          await new Promise((r) => setTimeout(r, 350));
+        }
+        await client.query(
+          `UPDATE "release_subscribers" SET "lastNotifiedAt"=now() WHERE "status"='CONFIRMED'`,
+        );
+        console.log(`▸ Suscriptores: ${sent} correos enviados · ${failed} fallidos`);
+      } else if (subs.rows.length === 0) {
+        console.log('▸ Suscriptores: 0 confirmados (no se envió correo de lista)');
+      }
+    } catch (subErr) {
+      console.warn('▸ Suscriptores: no se pudieron enviar los correos:', subErr.message);
+    }
+
     // Drena el worker ya mismo (si tenemos CRON_SECRET). No es fatal si falla.
     const secret = process.env.CRON_SECRET;
     if (secret && q.rowCount > 0) {

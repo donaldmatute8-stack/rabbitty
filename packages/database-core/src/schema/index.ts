@@ -1194,6 +1194,31 @@ export const appReleases = pgTable("app_releases", {
 ]);
 
 /**
+ * ── Suscriptores de novedades/releases ──
+ * Lista pública con doble opt-in. No requiere cuenta; el APK se avisa por email.
+ */
+export const releaseSubscribers = pgTable("release_subscribers", {
+  id: id(),
+  email: text("email").notNull(),
+  locale: text("locale").default("es").notNull(),
+  source: text("source"),
+  userId: text("userId"),
+  /** PENDING | CONFIRMED | UNSUBSCRIBED */
+  status: text("status").default("PENDING").notNull(),
+  confirmToken: text("confirmToken").notNull(),
+  unsubscribeToken: text("unsubscribeToken").notNull(),
+  createdAt: timestamp("createdAt").defaultNow(),
+  confirmedAt: timestamp("confirmedAt"),
+  unsubscribedAt: timestamp("unsubscribedAt"),
+  lastNotifiedAt: timestamp("lastNotifiedAt"),
+}, (table) => [
+  uniqueIndex("release_subscribers_email_uidx").on(sql`lower(${table.email})`),
+  uniqueIndex("release_subscribers_confirm_uidx").on(table.confirmToken),
+  uniqueIndex("release_subscribers_unsub_uidx").on(table.unsubscribeToken),
+  index("release_subscribers_status_idx").on(table.status, table.createdAt),
+]);
+
+/**
  * 🎯 Affiliate Growth Campaigns
  * Modelo persistente y financiero de campañas comerciales activadas por el afiliado.
  */
