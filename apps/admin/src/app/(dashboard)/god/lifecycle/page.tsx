@@ -10,6 +10,7 @@ import {
   Mail,
   PauseCircle,
   PlayCircle,
+  Plus,
   RefreshCw,
   Send,
   Users,
@@ -116,6 +117,15 @@ export default function GodLifecyclePage() {
   const [data, setData] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    journeyId: "",
+    offsetHours: "24",
+    category: "PRODUCT",
+    title: "",
+    message: "",
+    route: "",
+  });
 
   const load = useCallback(async () => {
     try {
@@ -133,6 +143,12 @@ export default function GodLifecyclePage() {
     return () => clearInterval(t);
   }, [load]);
 
+  useEffect(() => {
+    if (data?.journeys.length && !form.journeyId) {
+      setForm((f) => ({ ...f, journeyId: data.journeys[0].id }));
+    }
+  }, [data, form.journeyId]);
+
   const toggleStep = async (step: Step) => {
     setBusy(step.id);
     try {
@@ -149,6 +165,41 @@ export default function GodLifecyclePage() {
       toast.error(err instanceof Error ? err.message : "Error");
     } finally {
       setBusy(null);
+    }
+  };
+
+  const addStep = async () => {
+    if (!form.journeyId || form.title.trim().length < 3 || form.message.trim().length < 10) {
+      toast.error("Completa journey, título y mensaje.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const r = await fetch("/api/trpc/god.lifecycleCreateStep?batch=1", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          "0": {
+            json: {
+              journeyId: form.journeyId,
+              offsetHours: Math.max(0, Number(form.offsetHours) || 0),
+              category: form.category,
+              title: form.title.trim(),
+              message: form.message.trim(),
+              route: form.route.trim() || undefined,
+            },
+          },
+        }),
+      });
+      const json = await r.json();
+      if (json?.[0]?.error) throw new Error(json[0].error?.json?.message || "No se pudo agregar");
+      toast.success("Paso agregado");
+      setForm((f) => ({ ...f, title: "", message: "", route: "" }));
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Error");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -215,6 +266,66 @@ export default function GodLifecyclePage() {
           );
         })}
       </div>
+
+      <Card className="border border-white/10 bg-white/[0.03] p-4">
+        <div className="flex items-center gap-2">
+          <Plus className="h-4 w-4 text-emerald-300" />
+          <p className="m-0 text-sm font-black text-white">Agregar paso</p>
+        </div>
+        <p className="m-0 mt-1 text-[11px] text-gray-400">
+          Se agenda desde la entrada del usuario. Los pasos nuevos también respetan 9–20 h y 1 aviso/20 h.
+        </p>
+        <div className="mt-3 grid gap-2 md:grid-cols-2 lg:grid-cols-3">
+          <select
+            value={form.journeyId}
+            onChange={(e) => setForm({ ...form, journeyId: e.target.value })}
+            className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white"
+          >
+            {data.journeys.map((j) => <option key={j.id} value={j.id}>{j.name}</option>)}
+          </select>
+          <input
+            type="number"
+            min={0}
+            value={form.offsetHours}
+            onChange={(e) => setForm({ ...form, offsetHours: e.target.value })}
+            placeholder="Horas desde el alta"
+            className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white"
+          />
+          <select
+            value={form.category}
+            onChange={(e) => setForm({ ...form, category: e.target.value })}
+            className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white"
+          >
+            {Object.keys(CATEGORY).map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+          <input
+            value={form.title}
+            onChange={(e) => setForm({ ...form, title: e.target.value })}
+            placeholder="Título"
+            className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white md:col-span-2"
+          />
+          <input
+            value={form.route}
+            onChange={(e) => setForm({ ...form, route: e.target.value })}
+            placeholder="Ruta interna (ej. /updates)"
+            className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white"
+          />
+          <textarea
+            value={form.message}
+            onChange={(e) => setForm({ ...form, message: e.target.value })}
+            placeholder="Mensaje"
+            rows={2}
+            className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white md:col-span-2 lg:col-span-2"
+          />
+          <Button
+            onClick={() => void addStep()}
+            disabled={saving}
+            className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white disabled:opacity-50"
+          >
+            {saving ? "Guardando…" : "Agregar paso"}
+          </Button>
+        </div>
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
         {data.journeys.map((journey) => {

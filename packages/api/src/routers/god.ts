@@ -354,6 +354,58 @@ export const godRouter = router({
     };
   }),
 
+  lifecycleCreateStep: godAdminProcedure
+    .input(z.object({
+      journeyId: z.string().min(1),
+      offsetHours: z.number().int().min(0).max(24 * 730),
+      category: z.enum(["ONBOARDING", "PRODUCT", "MARKETING", "RETENTION", "WINBACK"]),
+      title: z.string().trim().min(3).max(120),
+      message: z.string().trim().min(10).max(600),
+      route: z.string().trim().max(200).optional(),
+      ctaLabel: z.string().trim().max(40).optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const [journey] = await ctx.coreDb
+        .select({ id: lifecycleJourneys.id, name: lifecycleJourneys.name })
+        .from(lifecycleJourneys)
+        .where(eq(lifecycleJourneys.id, input.journeyId))
+        .limit(1);
+      if (!journey) throw new TRPCError({ code: "NOT_FOUND", message: "Journey no encontrado." });
+
+      const [last] = await ctx.coreDb
+        .select({ sortOrder: lifecycleSteps.sortOrder })
+        .from(lifecycleSteps)
+        .where(eq(lifecycleSteps.journeyId, input.journeyId))
+        .orderBy(desc(lifecycleSteps.sortOrder))
+        .limit(1);
+
+      const [created] = await ctx.coreDb
+        .insert(lifecycleSteps)
+        .values({
+          journeyId: input.journeyId,
+          key: `custom_${crypto.randomUUID().slice(0, 8)}`,
+          sortOrder: Number(last?.sortOrder ?? 0) + 1,
+          offsetHours: input.offsetHours,
+          category: input.category,
+          title: input.title,
+          message: input.message,
+          route: input.route || null,
+          ctaLabel: input.ctaLabel || null,
+          active: true,
+        })
+        .returning();
+      if (!created) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "No se pudo crear el paso." });
+
+      logAudit({
+        userId: ctx.userId ?? null,
+        action: "LIFECYCLE_STEP_CREATED",
+        resource: "lifecycle_steps",
+        resourceId: created.id,
+        details: { journey: journey.name, title: input.title, offsetHours: input.offsetHours, category: input.category },
+      });
+      return { success: true, step: created };
+    }),
+
   lifecycleToggleStep: godAdminProcedure
     .input(z.object({ stepId: z.string().min(1), active: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
