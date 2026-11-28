@@ -53,6 +53,9 @@ export default function UpdatesPage() {
   const router = useRouter();
   const [posts, setPosts] = useState<UpdatePost[]>([]);
   const [releases, setReleases] = useState<Releases | null>(null);
+  // En la app mostramos SOLO la descarga del dispositivo. La web general
+  // (rabbitty.me/updates) es la que muestra ambas plataformas.
+  const [platform, setPlatform] = useState<'ios' | 'android' | 'other'>('other');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -92,6 +95,25 @@ export default function UpdatesPage() {
       alive = false;
     };
   }, []);
+
+  useEffect(() => {
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+    if (/iPad|iPhone|iPod/i.test(ua)) setPlatform('ios');
+    else if (/Android/i.test(ua)) setPlatform('android');
+    else setPlatform('other');
+  }, []);
+
+  const showAndroid = platform !== 'ios';
+  const showIos = platform !== 'android';
+  const activeRelease =
+    platform === 'ios' ? releases?.ios : platform === 'android' ? releases?.android : null;
+  const releaseTitle = activeRelease?.version
+    ? `${platform === 'ios' ? 'iOS' : 'Android'} ${activeRelease.version}${activeRelease.build ? ` (${activeRelease.build})` : ''}`
+    : releases?.android?.version || releases?.ios?.version
+      ? `Rabbitty ${releases.android?.version || releases.ios?.version}`
+      : 'Última versión';
+  const releaseNotes =
+    activeRelease?.notes || (platform === 'other' ? releases?.android?.notes || releases?.ios?.notes : null);
 
   const openExternal = (url: string | undefined | null) => {
     if (!url) return;
@@ -173,14 +195,10 @@ export default function UpdatesPage() {
               Descargar Rabbitty
             </p>
             <p style={{ margin: '4px 0 12px', fontSize: 16, fontWeight: 900 }}>
-              {releases?.android?.version
-                ? `Android ${releases.android.version}${releases.android.build ? ` (${releases.android.build})` : ''}`
-                : releases?.ios?.version
-                  ? `iOS ${releases.ios.version}${releases.ios.build ? ` (${releases.ios.build})` : ''}`
-                  : 'Última versión'}
+              {releaseTitle}
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {releases?.android?.downloadUrl && (
+              {showAndroid && releases?.android?.downloadUrl && (
                 <button
                   type="button"
                   onClick={() => openExternal(releases.android?.downloadUrl)}
@@ -199,7 +217,7 @@ export default function UpdatesPage() {
                   Descargar APK Android
                 </button>
               )}
-              {(releases?.ios?.appStoreUrl || releases?.ios?.testflightUrl) && (
+              {showIos && (releases?.ios?.appStoreUrl || releases?.ios?.testflightUrl) && (
                 <button
                   type="button"
                   onClick={() => openExternal(releases.ios?.appStoreUrl || releases.ios?.testflightUrl)}
@@ -219,13 +237,17 @@ export default function UpdatesPage() {
                 </button>
               )}
             </div>
-            {(releases?.android?.notes || releases?.ios?.notes) && (
+            {releaseNotes && (
               <p style={{ margin: '10px 0 0', fontSize: 11.5, lineHeight: 1.5, color: 'rgba(255,255,255,0.6)' }}>
-                {releases?.android?.notes || releases?.ios?.notes}
+                {releaseNotes}
               </p>
             )}
             <p style={{ margin: '8px 0 0', fontSize: 10.5, color: 'rgba(255,255,255,0.4)' }}>
-              Android es un build de prueba sin Firebase; el push nativo llegará después. iOS ya está en el App Store.
+              {platform === 'ios'
+                ? 'iOS ya está en el App Store.'
+                : platform === 'android'
+                  ? 'Android es un build de prueba sin Firebase; el push nativo llegará después.'
+                  : 'iOS en el App Store · Android con APK de prueba.'}
             </p>
           </div>
         )}

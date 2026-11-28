@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, Suspense } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Smartphone, Send, Sparkles, ArrowRight, ShieldCheck, CheckCircle2, Phone } from 'lucide-react';
 
@@ -286,6 +287,9 @@ function DownloadContent() {
             <ShieldCheck className="w-4 h-4 text-pink-500" />
             <span>100% Seguro · Sin contraseñas ni datos bancarios</span>
           </div>
+          <Link href="/updates" className="mt-4 flex items-center justify-center gap-1 text-[11px] font-black text-pink-400 hover:text-pink-300">
+            Ver novedades y versiones <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
 
         </div>
       </main>
