@@ -1194,6 +1194,61 @@ export const appReleases = pgTable("app_releases", {
 ]);
 
 /**
+ * ── Motor de ciclo de vida ──
+ * Journeys con pasos por offset desde la entrada del usuario. El worker crea
+ * lifecycle_runs y encola en notifications_outbox (in-app/push/email).
+ */
+export const lifecycleJourneys = pgTable("lifecycle_journeys", {
+  id: id(),
+  key: text("key").notNull().unique(),
+  name: text("name").notNull(),
+  description: text("description"),
+  /** RABBITTER | BUSINESS | ALL */
+  audience: text("audience").default("RABBITTER").notNull(),
+  /** SIGNUP | BUSINESS_APPROVED */
+  entryEvent: text("entryEvent").default("SIGNUP").notNull(),
+  active: boolean("active").default(true).notNull(),
+  ...timestamps,
+});
+
+export const lifecycleSteps = pgTable("lifecycle_steps", {
+  id: id(),
+  journeyId: text("journeyId").notNull().references(() => lifecycleJourneys.id, { onDelete: "cascade" }),
+  key: text("key").notNull(),
+  sortOrder: integer("sortOrder").default(0).notNull(),
+  offsetHours: integer("offsetHours").default(0).notNull(),
+  /** ONBOARDING | PRODUCT | MARKETING | RETENTION | WINBACK */
+  category: text("category").default("PRODUCT").notNull(),
+  title: text("title").notNull(),
+  message: text("message").notNull(),
+  route: text("route"),
+  ctaLabel: text("ctaLabel"),
+  active: boolean("active").default(true).notNull(),
+  ...timestamps,
+}, (table) => [
+  uniqueIndex("lifecycle_steps_journey_key_uidx").on(table.journeyId, table.key),
+  index("lifecycle_steps_journey_order_idx").on(table.journeyId, table.sortOrder),
+]);
+
+export const lifecycleRuns = pgTable("lifecycle_runs", {
+  id: id(),
+  userId: fkId("userId").references(() => users.id, { onDelete: "cascade" }),
+  journeyId: text("journeyId").notNull(),
+  stepId: text("stepId").notNull(),
+  /** SENT | SKIPPED | FAILED */
+  status: text("status").default("SENT").notNull(),
+  channel: text("channel").default("all").notNull(),
+  scheduledAt: timestamp("scheduledAt").notNull(),
+  sentAt: timestamp("sentAt"),
+  reason: text("reason"),
+  dedupeKey: text("dedupeKey").notNull().unique(),
+  createdAt: timestamp("createdAt").defaultNow(),
+}, (table) => [
+  index("lifecycle_runs_user_idx").on(table.userId, table.createdAt),
+  index("lifecycle_runs_status_idx").on(table.status, table.createdAt),
+]);
+
+/**
  * ── Suscriptores de novedades/releases ──
  * Lista pública con doble opt-in. No requiere cuenta; el APK se avisa por email.
  */

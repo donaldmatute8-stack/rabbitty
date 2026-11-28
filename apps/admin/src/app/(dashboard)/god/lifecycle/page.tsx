@@ -1,0 +1,354 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  Activity,
+  AlertTriangle,
+  Bell,
+  CheckCircle2,
+  Clock,
+  Mail,
+  PauseCircle,
+  PlayCircle,
+  RefreshCw,
+  Send,
+  Users,
+} from "lucide-react";
+import { Card, Button, cn, toast } from "@rabbitty/ui";
+
+interface Step {
+  id: string;
+  journeyId: string;
+  key: string;
+  sortOrder: number;
+  offsetHours: number;
+  category: string;
+  title: string;
+  message: string;
+  route: string | null;
+  active: boolean;
+}
+
+interface Journey {
+  id: string;
+  key: string;
+  name: string;
+  description: string | null;
+  audience: string;
+  entryEvent: string;
+  active: boolean;
+}
+
+interface Run {
+  id: string;
+  userId: string;
+  status: string;
+  channel: string;
+  scheduledAt: string;
+  sentAt: string | null;
+  reason: string | null;
+  dedupeKey: string;
+  stepId: string;
+  stepTitle: string | null;
+  stepCategory: string | null;
+  userEmail: string | null;
+  userName: string | null;
+}
+
+interface RecentNotification {
+  id: string;
+  title: string;
+  type: string;
+  route: string | null;
+  isRead: boolean;
+  createdAt: string;
+  userEmail: string | null;
+  userName: string | null;
+}
+
+interface Overview {
+  journeys: Journey[];
+  steps: Step[];
+  runs: Run[];
+  recentNotifications: RecentNotification[];
+  stats: {
+    journeys: number;
+    activeSteps: number;
+    sent24h: number;
+    failed7d: number;
+    outboxQueued: number;
+    outboxFailed: number;
+    users: number;
+    emailOptIn: number;
+  };
+}
+
+async function godQuery<T>(proc: string, input?: unknown): Promise<T> {
+  const url = `/api/trpc/${proc}?batch=1&input=${encodeURIComponent(JSON.stringify({ "0": { json: input ?? null } }))}`;
+  const r = await fetch(url);
+  const data = await r.json();
+  if (data?.[0]?.error) throw new Error(data[0].error?.json?.message || data[0].error?.message || "Error");
+  return data?.[0]?.result?.data?.json as T;
+}
+
+function offsetLabel(hours: number) {
+  if (hours === 0) return "Alta";
+  if (hours < 24) return `+${hours} h`;
+  const days = Math.floor(hours / 24);
+  const rest = hours % 24;
+  return rest ? `+${days} d ${rest} h` : `+${days} d`;
+}
+
+function fmtDate(value: string | null) {
+  if (!value) return "—";
+  return new Date(value).toLocaleString("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+const CATEGORY: Record<string, string> = {
+  ONBOARDING: "bg-sky-500/15 text-sky-300 border-sky-500/25",
+  PRODUCT: "bg-violet-500/15 text-violet-300 border-violet-500/25",
+  MARKETING: "bg-pink-500/15 text-pink-300 border-pink-500/25",
+  RETENTION: "bg-amber-500/15 text-amber-300 border-amber-500/25",
+  WINBACK: "bg-rose-500/15 text-rose-300 border-rose-500/25",
+};
+
+export default function GodLifecyclePage() {
+  const [data, setData] = useState<Overview | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setData(await godQuery<Overview>("god.lifecycleOverview"));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo cargar el ciclo de vida");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    const t = setInterval(() => void load(), 30000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  const toggleStep = async (step: Step) => {
+    setBusy(step.id);
+    try {
+      const r = await fetch("/api/trpc/god.lifecycleToggleStep?batch=1", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ "0": { json: { stepId: step.id, active: !step.active } } }),
+      });
+      const json = await r.json();
+      if (json?.[0]?.error) throw new Error(json[0].error?.json?.message || "No se pudo actualizar");
+      toast.success(step.active ? "Paso pausado" : "Paso activado");
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Error");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (loading) {
+    return <div className="p-8 text-sm text-gray-400">Cargando ciclo de vida…</div>;
+  }
+  if (!data) {
+    return <div className="p-8 text-sm text-rose-300">No se pudo cargar.</div>;
+  }
+
+  const alerts: string[] = [];
+  if (data.stats.outboxFailed > 0) alerts.push(`${data.stats.outboxFailed} envíos fallidos en el outbox de ciclo de vida.`);
+  if (data.stats.failed7d > 0) alerts.push(`${data.stats.failed7d} pasos fallidos en los últimos 7 días.`);
+  if (data.stats.emailOptIn === 0) alerts.push("Nadie tiene activado el correo todavía: los pasos solo saldrán in-app/push.");
+  if (data.stats.outboxQueued > 20) alerts.push(`Hay ${data.stats.outboxQueued} avisos en cola; revisa el worker de notificaciones.`);
+
+  return (
+    <div className="space-y-5 p-5 md:p-8">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="m-0 text-[10px] font-black uppercase tracking-[0.25em] text-pink-400">God · Ecosistema</p>
+          <h1 className="m-0 mt-1 text-2xl font-black text-white">Ciclo de vida & notificaciones</h1>
+          <p className="m-0 mt-1 text-xs text-gray-400">
+            Viajes por etapa: onboarding, producto, marketing, retención y winback. In-app + push + email (opt-in).
+          </p>
+        </div>
+        <Button onClick={() => void load()} className="rounded-xl bg-white/5 border border-white/10 px-3 py-2 text-xs font-black text-white">
+          <RefreshCw className="mr-1 h-3.5 w-3.5" /> Actualizar
+        </Button>
+      </div>
+
+      {alerts.length > 0 && (
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4">
+          <div className="flex items-center gap-2 text-amber-200">
+            <AlertTriangle className="h-4 w-4" />
+            <p className="m-0 text-xs font-black uppercase tracking-wider">Alertas</p>
+          </div>
+          <ul className="m-0 mt-2 list-disc space-y-1 pl-5 text-[12px] text-amber-100/80">
+            {alerts.map((a) => <li key={a}>{a}</li>)}
+          </ul>
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-4">
+        {[
+          { label: "Journeys", value: data.stats.journeys, icon: Activity },
+          { label: "Pasos activos", value: data.stats.activeSteps, icon: Send },
+          { label: "Enviados 24 h", value: data.stats.sent24h, icon: CheckCircle2 },
+          { label: "Fallidos 7 d", value: data.stats.failed7d, icon: AlertTriangle },
+          { label: "Usuarios", value: data.stats.users, icon: Users },
+          { label: "Email opt-in", value: `${data.stats.emailOptIn}/${data.stats.users}`, icon: Mail },
+          { label: "Outbox en cola", value: data.stats.outboxQueued, icon: Clock },
+          { label: "Outbox fallido", value: data.stats.outboxFailed, icon: AlertTriangle },
+        ].map((card) => {
+          const Icon = card.icon;
+          return (
+            <Card key={card.label} className="border border-white/10 bg-white/[0.03] p-4">
+              <div className="flex items-center justify-between">
+                <p className="m-0 text-[10px] font-black uppercase tracking-wider text-gray-500">{card.label}</p>
+                <Icon className="h-3.5 w-3.5 text-pink-400" />
+              </div>
+              <p className="m-0 mt-2 text-xl font-black text-white">{card.value}</p>
+            </Card>
+          );
+        })}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        {data.journeys.map((journey) => {
+          const steps = data.steps.filter((s) => s.journeyId === journey.id);
+          return (
+            <Card key={journey.id} className="border border-white/10 bg-white/[0.03] p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="m-0 text-sm font-black text-white">{journey.name}</p>
+                  <p className="m-0 mt-1 text-[11px] text-gray-400">{journey.description}</p>
+                  <p className="m-0 mt-2 text-[10px] font-black uppercase tracking-wider text-gray-500">
+                    {journey.audience} · entrada {journey.entryEvent} · {journey.active ? "activo" : "pausado"}
+                  </p>
+                </div>
+                <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[9px] font-black text-gray-400">
+                  {steps.length} pasos
+                </span>
+              </div>
+
+              <div className="mt-4 space-y-2">
+                {steps.map((step) => (
+                  <div key={step.id} className="rounded-xl border border-white/10 bg-black/20 p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-full border border-white/10 bg-white/5 px-1.5 py-0.5 text-[9px] font-black text-gray-400">
+                            {offsetLabel(step.offsetHours)}
+                          </span>
+                          <span className={cn("rounded-full border px-1.5 py-0.5 text-[9px] font-black", CATEGORY[step.category] || CATEGORY.PRODUCT)}>
+                            {step.category}
+                          </span>
+                          {!step.active && <span className="text-[9px] font-black text-rose-300">PAUSADO</span>}
+                        </div>
+                        <p className="m-0 mt-1.5 text-[12.5px] font-bold text-white">{step.title}</p>
+                        <p className="m-0 mt-1 line-clamp-2 text-[11px] text-gray-400">{step.message}</p>
+                        {step.route && <p className="m-0 mt-1 text-[10px] text-cyan-300">{step.route}</p>}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busy === step.id}
+                        onClick={() => void toggleStep(step)}
+                        className={cn(
+                          "shrink-0 rounded-lg border p-1.5 transition",
+                          step.active
+                            ? "border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
+                            : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20",
+                        )}
+                        title={step.active ? "Pausar paso" : "Activar paso"}
+                      >
+                        {step.active ? <PauseCircle className="h-3.5 w-3.5" /> : <PlayCircle className="h-3.5 w-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {steps.length === 0 && <p className="m-0 text-[11px] text-gray-500">Sin pasos.</p>}
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+
+      <Card className="border border-white/10 bg-white/[0.03] p-4">
+        <div className="flex items-center gap-2">
+          <Send className="h-4 w-4 text-pink-400" />
+          <p className="m-0 text-sm font-black text-white">Últimos envíos del ciclo</p>
+        </div>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[760px] text-left text-[11px]">
+            <thead className="text-[9px] uppercase tracking-wider text-gray-500">
+              <tr>
+                <th className="pb-2">Usuario</th>
+                <th className="pb-2">Paso</th>
+                <th className="pb-2">Categoría</th>
+                <th className="pb-2">Estado</th>
+                <th className="pb-2">Programado</th>
+                <th className="pb-2">Enviado</th>
+                <th className="pb-2">Canal</th>
+              </tr>
+            </thead>
+            <tbody className="text-gray-300">
+              {data.runs.map((run) => (
+                <tr key={run.id} className="border-t border-white/5">
+                  <td className="py-2">{run.userName || run.userEmail || run.userId.slice(0, 8)}</td>
+                  <td className="py-2">{run.stepTitle || run.stepId.slice(0, 12)}</td>
+                  <td className="py-2">{run.stepCategory || "—"}</td>
+                  <td className={cn("py-2 font-bold", run.status === "FAILED" ? "text-rose-300" : run.status === "SKIPPED" ? "text-amber-300" : "text-emerald-300")}>{run.status}</td>
+                  <td className="py-2">{fmtDate(run.scheduledAt)}</td>
+                  <td className="py-2">{fmtDate(run.sentAt)}</td>
+                  <td className="py-2 text-gray-500">{run.channel}</td>
+                </tr>
+              ))}
+              {data.runs.length === 0 && (
+                <tr><td colSpan={7} className="py-4 text-center text-gray-500">Sin envíos todavía. El worker corre cada 15 min.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <Card className="border border-white/10 bg-white/[0.03] p-4">
+        <div className="flex items-center gap-2">
+          <Bell className="h-4 w-4 text-violet-300" />
+          <p className="m-0 text-sm font-black text-white">Historial global de notificaciones</p>
+        </div>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[620px] text-left text-[11px]">
+            <thead className="text-[9px] uppercase tracking-wider text-gray-500">
+              <tr>
+                <th className="pb-2">Usuario</th>
+                <th className="pb-2">Título</th>
+                <th className="pb-2">Tipo</th>
+                <th className="pb-2">Ruta</th>
+                <th className="pb-2">Leída</th>
+                <th className="pb-2">Fecha</th>
+              </tr>
+            </thead>
+            <tbody className="text-gray-300">
+              {data.recentNotifications.map((n) => (
+                <tr key={n.id} className="border-t border-white/5">
+                  <td className="py-2">{n.userName || n.userEmail || "—"}</td>
+                  <td className="py-2">{n.title}</td>
+                  <td className="py-2 text-gray-500">{n.type}</td>
+                  <td className="py-2 text-cyan-300">{n.route || "—"}</td>
+                  <td className="py-2">{n.isRead ? "Sí" : "No"}</td>
+                  <td className="py-2">{fmtDate(n.createdAt)}</td>
+                </tr>
+              ))}
+              {data.recentNotifications.length === 0 && (
+                <tr><td colSpan={6} className="py-4 text-center text-gray-500">Sin notificaciones todavía.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
+  );
+}

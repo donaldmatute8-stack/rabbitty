@@ -57,7 +57,7 @@ const SETTINGS_COPY = {
   },
   email: {
     label: 'Email',
-    desc: 'Resúmenes y alertas a tu correo (disponible próximamente).',
+    desc: 'Novedades, funciones, resúmenes y promociones. Puedes desactivarlo cuando quieras.',
     icon: Mail,
   },
 } as const;

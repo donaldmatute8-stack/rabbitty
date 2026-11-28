@@ -108,6 +108,7 @@ const godPillars: MenuPillar[] = [
       { href: "/god/insights", label: "Pagos & Seguridad & Crecimiento", icon: BarChart3 },
       { href: "/god/escalado", label: "Estado de Escalado", icon: Rocket },
       { href: "/god/gamificacion", label: "Gamificación Global", icon: Gamepad2 },
+      { href: "/god/lifecycle", label: "Ciclo de vida & avisos", icon: Activity, badge: "Auto" },
     ],
   },
   {

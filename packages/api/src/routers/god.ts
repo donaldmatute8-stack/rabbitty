@@ -24,6 +24,10 @@ import {
   wishlistGifts,
   wishlistItems,
   referrals,
+  notifications,
+  lifecycleJourneys,
+  lifecycleSteps,
+  lifecycleRuns,
 } from "@rabbitty/database-core";
 import { ledgerEntries, rabbitterScoreShadow, platformCommissionHistory } from "@rabbitty/database-restaurant/schema";
 import {
@@ -255,6 +259,119 @@ export const godRouter = router({
       };
     });
   }),
+
+  /**
+   * ── Ciclo de vida: journeys, pasos y runs ────────────────────────────────
+   * Vista de solo lectura para el panel God + toggle de pasos.
+   */
+  lifecycleOverview: godAdminProcedure.query(async ({ ctx }) => {
+    const journeys = await ctx.coreDb
+      .select()
+      .from(lifecycleJourneys)
+      .orderBy(asc(lifecycleJourneys.createdAt));
+    const steps = journeys.length
+      ? await ctx.coreDb
+          .select()
+          .from(lifecycleSteps)
+          .where(inArray(lifecycleSteps.journeyId, journeys.map((j: { id: string }) => j.id)))
+          .orderBy(asc(lifecycleSteps.sortOrder))
+      : [];
+    const runs = await ctx.coreDb
+      .select({
+        id: lifecycleRuns.id,
+        userId: lifecycleRuns.userId,
+        status: lifecycleRuns.status,
+        channel: lifecycleRuns.channel,
+        scheduledAt: lifecycleRuns.scheduledAt,
+        sentAt: lifecycleRuns.sentAt,
+        reason: lifecycleRuns.reason,
+        dedupeKey: lifecycleRuns.dedupeKey,
+        stepId: lifecycleRuns.stepId,
+        stepTitle: lifecycleSteps.title,
+        stepCategory: lifecycleSteps.category,
+        userEmail: users.email,
+        userName: users.username,
+      })
+      .from(lifecycleRuns)
+      .leftJoin(users, eq(users.id, lifecycleRuns.userId))
+      .leftJoin(lifecycleSteps, eq(lifecycleSteps.id, lifecycleRuns.stepId))
+      .orderBy(desc(lifecycleRuns.createdAt))
+      .limit(80);
+
+    const recentNotifications = await ctx.coreDb
+      .select({
+        id: notifications.id,
+        userId: notifications.userId,
+        title: notifications.title,
+        type: notifications.type,
+        route: notifications.route,
+        isRead: notifications.isRead,
+        createdAt: notifications.createdAt,
+        userEmail: users.email,
+        userName: users.username,
+      })
+      .from(notifications)
+      .leftJoin(users, eq(users.id, notifications.userId))
+      .orderBy(desc(notifications.createdAt))
+      .limit(50);
+
+    const runStats = sqlRows(await ctx.coreDb.execute(sql`
+      SELECT
+        COUNT(*) FILTER (WHERE "status" = 'SENT')::int AS sent,
+        COUNT(*) FILTER (WHERE "status" = 'FAILED')::int AS failed,
+        COUNT(*) FILTER (WHERE "status" = 'SENT' AND "createdAt" > now() - interval '1 day')::int AS sent24h,
+        COUNT(*) FILTER (WHERE "status" = 'FAILED' AND "createdAt" > now() - interval '7 days')::int AS failed7d
+      FROM "lifecycle_runs"
+    `))[0] ?? {};
+    const outboxStats = sqlRows(await ctx.coreDb.execute(sql`
+      SELECT
+        COUNT(*) FILTER (WHERE "status" = 'QUEUED')::int AS queued,
+        COUNT(*) FILTER (WHERE "status" = 'FAILED')::int AS failed
+      FROM "notifications_outbox" WHERE "type" = 'LIFECYCLE'
+    `))[0] ?? {};
+    const audienceStats = sqlRows(await ctx.coreDb.execute(sql`
+      SELECT
+        COUNT(*) FILTER (WHERE COALESCE("sandbox", false) = false)::int AS total,
+        COUNT(*) FILTER (WHERE COALESCE("sandbox", false) = false AND "emailNotifications" = true)::int AS emailOptIn
+      FROM "users"
+    `))[0] ?? {};
+
+    return {
+      journeys,
+      steps,
+      runs,
+      recentNotifications,
+      stats: {
+        journeys: journeys.length,
+        activeSteps: steps.filter((s: { active: boolean }) => s.active).length,
+        sent24h: Number(runStats.sent24h ?? 0),
+        failed7d: Number(runStats.failed7d ?? 0),
+        outboxQueued: Number(outboxStats.queued ?? 0),
+        outboxFailed: Number(outboxStats.failed ?? 0),
+        users: Number(audienceStats.total ?? 0),
+        emailOptIn: Number(audienceStats.emailOptIn ?? 0),
+      },
+    };
+  }),
+
+  lifecycleToggleStep: godAdminProcedure
+    .input(z.object({ stepId: z.string().min(1), active: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      const [updated] = await ctx.coreDb
+        .update(lifecycleSteps)
+        .set({ active: input.active, updatedAt: new Date() })
+        .where(eq(lifecycleSteps.id, input.stepId))
+        .returning({ id: lifecycleSteps.id, active: lifecycleSteps.active });
+      if (!updated) throw new TRPCError({ code: "NOT_FOUND", message: "Paso no encontrado." });
+      logAudit({
+        userId: ctx.userId ?? null,
+        action: input.active ? "LIFECYCLE_STEP_ENABLED" : "LIFECYCLE_STEP_DISABLED",
+        resource: "lifecycle_steps",
+        resourceId: input.stepId,
+        details: { active: input.active },
+      });
+      return { success: true, step: updated };
+    }),
 
   /**
    * ── Modelo de participación: POS o LITE (solo God) ────────────────────────

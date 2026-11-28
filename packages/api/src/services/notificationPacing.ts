@@ -21,6 +21,7 @@ export const ENGAGEMENT_TYPES = [
   "ARRIVAL",
   "BIRTHDAY",
   "MEMBERSHIP_NUDGE",
+  "LIFECYCLE",
 ];
 
 const DEFAULT_WINDOW_HOURS = 24;
