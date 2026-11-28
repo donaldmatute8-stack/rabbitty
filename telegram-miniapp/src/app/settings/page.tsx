@@ -83,11 +83,13 @@ export default function SettingsPage() {
           const headers = await PlatformBridge.getAuthHeaders();
           const res = await fetch('/api/notifications/preferences', { headers: headers || {}, cache: 'no-store' });
           const data = await res.json();
-          if (typeof data?.inAppEnabled === 'boolean') {
-            const merged = { ...readSettings(), inAppBell: data.inAppEnabled };
-            setSettings(merged);
-            saveSettings(merged);
-          }
+          const merged = {
+            ...readSettings(),
+            ...(typeof data?.inAppEnabled === 'boolean' ? { inAppBell: data.inAppEnabled } : {}),
+            ...(typeof data?.emailEnabled === 'boolean' ? { email: data.emailEnabled } : {}),
+          };
+          setSettings(merged);
+          saveSettings(merged);
         } catch { /* best-effort */ }
       })();
     }
@@ -195,7 +197,7 @@ export default function SettingsPage() {
                     role="button"
                     tabIndex={0}
                     onClick={() => void toggle(key)}
-                    onKeyDown={(e) => { if (key !== 'email' && (e.key === 'Enter' || e.key === ' ')) void toggle(key); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') void toggle(key); }}
                     className="flex items-start gap-3 px-3 py-3 rounded-xl cursor-pointer transition-colors hover:bg-(--bg-pressed)"
                   >
                     <div className="w-9 h-9 rounded-xl shrink-0 flex items-center justify-center" style={{ background: 'var(--bg-pressed)' }}>

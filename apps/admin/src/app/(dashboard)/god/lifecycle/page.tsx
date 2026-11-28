@@ -29,6 +29,11 @@ interface Step {
   title: string;
   message: string;
   route: string | null;
+  emailSubject: string | null;
+  emailSubjectB: string | null;
+  offsetHoursB: number | null;
+  abSplit: number;
+  transactionalEmail: boolean;
   active: boolean;
 }
 
@@ -51,6 +56,10 @@ interface Run {
   sentAt: string | null;
   reason: string | null;
   dedupeKey: string;
+  variant: string;
+  openedAt: string | null;
+  clickedAt: string | null;
+  unsubscribedAt: string | null;
   stepId: string;
   stepTitle: string | null;
   stepCategory: string | null;
@@ -93,6 +102,11 @@ interface Overview {
     failed7d: number;
     outboxQueued: number;
     outboxFailed: number;
+    opened: number;
+    clicked: number;
+    unsubscribed: number;
+    stepStats: Array<{ stepId: string; total: number; opened: number; clicked: number }>;
+    abStats: Array<{ variant: string; total: number; opened: number; clicked: number }>;
     users: number;
     emailOptIn: number;
   };
@@ -140,6 +154,11 @@ export default function GodLifecyclePage() {
     title: "",
     message: "",
     route: "",
+    emailSubject: "",
+    emailSubjectB: "",
+    offsetHoursB: "",
+    abSplit: "0",
+    transactionalEmail: false,
   });
 
   const load = useCallback(async () => {
@@ -185,7 +204,17 @@ export default function GodLifecyclePage() {
 
   const resetForm = () => {
     setEditingId(null);
-    setForm((f) => ({ ...f, title: "", message: "", route: "" }));
+    setForm((f) => ({
+      ...f,
+      title: "",
+      message: "",
+      route: "",
+      emailSubject: "",
+      emailSubjectB: "",
+      offsetHoursB: "",
+      abSplit: "0",
+      transactionalEmail: false,
+    }));
   };
 
   const addStep = async () => {
@@ -204,6 +233,11 @@ export default function GodLifecyclePage() {
             title: form.title.trim(),
             message: form.message.trim(),
             route: form.route.trim() || undefined,
+            emailSubject: form.emailSubject.trim() || undefined,
+            emailSubjectB: form.emailSubjectB.trim() || undefined,
+            offsetHoursB: form.offsetHoursB ? Math.max(0, Number(form.offsetHoursB) || 0) : null,
+            abSplit: Math.max(0, Math.min(100, Number(form.abSplit) || 0)),
+            transactionalEmail: form.transactionalEmail,
           }
         : {
             journeyId: form.journeyId,
@@ -239,6 +273,11 @@ export default function GodLifecyclePage() {
       title: step.title,
       message: step.message,
       route: step.route || "",
+      emailSubject: step.emailSubject || "",
+      emailSubjectB: step.emailSubjectB || "",
+      offsetHoursB: step.offsetHoursB != null ? String(step.offsetHoursB) : "",
+      abSplit: String(step.abSplit || 0),
+      transactionalEmail: Boolean(step.transactionalEmail),
     });
   };
 
@@ -313,6 +352,9 @@ export default function GodLifecyclePage() {
           { label: "Email opt-in", value: `${data.stats.emailOptIn}/${data.stats.users}`, icon: Mail },
           { label: "Outbox en cola", value: data.stats.outboxQueued, icon: Clock },
           { label: "Outbox fallido", value: data.stats.outboxFailed, icon: AlertTriangle },
+          { label: "Abiertos", value: data.stats.opened, icon: Activity },
+          { label: "Clicks", value: data.stats.clicked, icon: Send },
+          { label: "Bajas", value: data.stats.unsubscribed, icon: Mail },
         ].map((card) => {
           const Icon = card.icon;
           return (
@@ -326,6 +368,36 @@ export default function GodLifecyclePage() {
           );
         })}
       </div>
+
+      <Card className="border border-white/10 bg-white/[0.03] p-4">
+        <div className="flex items-center gap-2">
+          <Activity className="h-4 w-4 text-violet-300" />
+          <p className="m-0 text-sm font-black text-white">A/B de asunto y horario</p>
+        </div>
+        <p className="m-0 mt-1 text-[11px] text-gray-400">
+          El asunto B y el offset B de cada paso se asignan por hash estable de usuario. Aquí ves la respuesta por variante.
+        </p>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[360px] text-left text-[11px]">
+            <thead className="text-[9px] uppercase tracking-wider text-gray-500">
+              <tr><th className="pb-2">Variante</th><th className="pb-2">Enviados</th><th className="pb-2">Abiertos</th><th className="pb-2">Clicks</th></tr>
+            </thead>
+            <tbody className="text-gray-300">
+              {data.stats.abStats.map((row) => (
+                <tr key={row.variant} className="border-t border-white/5">
+                  <td className="py-2 font-black text-white">{row.variant}</td>
+                  <td className="py-2">{row.total}</td>
+                  <td className="py-2">{row.opened}</td>
+                  <td className="py-2">{row.clicked}</td>
+                </tr>
+              ))}
+              {data.stats.abStats.length === 0 && (
+                <tr><td colSpan={4} className="py-3 text-center text-gray-500">Sin datos A/B todavía.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
 
       <Card className="border border-white/10 bg-white/[0.03] p-4">
         <div className="flex items-center gap-2">
@@ -377,6 +449,51 @@ export default function GodLifecyclePage() {
             rows={2}
             className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white md:col-span-2 lg:col-span-2"
           />
+          <details className="rounded-xl border border-white/10 bg-black/20 p-3 md:col-span-2 lg:col-span-3">
+            <summary className="cursor-pointer text-[11px] font-black text-white/60">
+              A/B y email transaccional
+            </summary>
+            <div className="mt-3 grid gap-2 md:grid-cols-2 lg:grid-cols-3">
+              <input
+                value={form.emailSubject}
+                onChange={(e) => setForm({ ...form, emailSubject: e.target.value })}
+                placeholder="Asunto email A (opcional)"
+                className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white"
+              />
+              <input
+                value={form.emailSubjectB}
+                onChange={(e) => setForm({ ...form, emailSubjectB: e.target.value })}
+                placeholder="Asunto email B (opcional)"
+                className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white"
+              />
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={form.abSplit}
+                onChange={(e) => setForm({ ...form, abSplit: e.target.value })}
+                placeholder="% variante B"
+                className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white"
+              />
+              <input
+                type="number"
+                min={0}
+                value={form.offsetHoursB}
+                onChange={(e) => setForm({ ...form, offsetHoursB: e.target.value })}
+                placeholder="Horas offset B (opcional)"
+                className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white"
+              />
+              <label className="flex items-center gap-2 text-[11px] text-white/60">
+                <input
+                  type="checkbox"
+                  checked={form.transactionalEmail}
+                  onChange={(e) => setForm({ ...form, transactionalEmail: e.target.checked })}
+                  className="accent-pink-500"
+                />
+                Email transaccional (sale sin opt-in)
+              </label>
+            </div>
+          </details>
           <Button
             onClick={() => void addStep()}
             disabled={saving}
@@ -427,6 +544,14 @@ export default function GodLifecyclePage() {
                         <p className="m-0 mt-1.5 text-[12.5px] font-bold text-white">{step.title}</p>
                         <p className="m-0 mt-1 line-clamp-2 text-[11px] text-gray-400">{step.message}</p>
                         {step.route && <p className="m-0 mt-1 text-[10px] text-cyan-300">{step.route}</p>}
+                        {(() => {
+                          const stats = data.stats.stepStats.find((s) => s.stepId === step.id);
+                          return stats ? (
+                            <p className="m-0 mt-1 text-[10px] text-gray-500">
+                              {stats.total} enviados · {stats.opened} abiertos · {stats.clicked} clicks
+                            </p>
+                          ) : null;
+                        })()}
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
                         <button
@@ -483,7 +608,10 @@ export default function GodLifecyclePage() {
                 <th className="pb-2">Usuario</th>
                 <th className="pb-2">Paso</th>
                 <th className="pb-2">Categoría</th>
+                <th className="pb-2">A/B</th>
                 <th className="pb-2">Estado</th>
+                <th className="pb-2">Abierto</th>
+                <th className="pb-2">Click</th>
                 <th className="pb-2">Programado</th>
                 <th className="pb-2">Enviado</th>
                 <th className="pb-2">Canal</th>
@@ -495,14 +623,17 @@ export default function GodLifecyclePage() {
                   <td className="py-2">{run.userName || run.userEmail || run.userId.slice(0, 8)}</td>
                   <td className="py-2">{run.stepTitle || run.stepId.slice(0, 12)}</td>
                   <td className="py-2">{run.stepCategory || "—"}</td>
+                  <td className="py-2 font-black text-white">{run.variant}</td>
                   <td className={cn("py-2 font-bold", run.status === "FAILED" ? "text-rose-300" : run.status === "SKIPPED" ? "text-amber-300" : "text-emerald-300")}>{run.status}</td>
+                  <td className="py-2">{run.openedAt ? "Sí" : "—"}</td>
+                  <td className="py-2">{run.clickedAt ? "Sí" : "—"}</td>
                   <td className="py-2">{fmtDate(run.scheduledAt)}</td>
                   <td className="py-2">{fmtDate(run.sentAt)}</td>
                   <td className="py-2 text-gray-500">{run.channel}</td>
                 </tr>
               ))}
               {data.runs.length === 0 && (
-                <tr><td colSpan={7} className="py-4 text-center text-gray-500">Sin envíos todavía. El worker corre cada 15 min.</td></tr>
+                <tr><td colSpan={9} className="py-4 text-center text-gray-500">Sin envíos todavía. El worker corre cada 15 min.</td></tr>
               )}
             </tbody>
           </table>

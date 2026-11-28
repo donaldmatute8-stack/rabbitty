@@ -287,6 +287,10 @@ export const godRouter = router({
         sentAt: lifecycleRuns.sentAt,
         reason: lifecycleRuns.reason,
         dedupeKey: lifecycleRuns.dedupeKey,
+        variant: lifecycleRuns.variant,
+        openedAt: lifecycleRuns.openedAt,
+        clickedAt: lifecycleRuns.clickedAt,
+        unsubscribedAt: lifecycleRuns.unsubscribedAt,
         stepId: lifecycleRuns.stepId,
         stepTitle: lifecycleSteps.title,
         stepCategory: lifecycleSteps.category,
@@ -339,7 +343,10 @@ export const godRouter = router({
         COUNT(*) FILTER (WHERE "status" = 'SENT')::int AS sent,
         COUNT(*) FILTER (WHERE "status" = 'FAILED')::int AS failed,
         COUNT(*) FILTER (WHERE "status" = 'SENT' AND "createdAt" > now() - interval '1 day')::int AS sent24h,
-        COUNT(*) FILTER (WHERE "status" = 'FAILED' AND "createdAt" > now() - interval '7 days')::int AS failed7d
+        COUNT(*) FILTER (WHERE "status" = 'FAILED' AND "createdAt" > now() - interval '7 days')::int AS failed7d,
+        COUNT(*) FILTER (WHERE "openedAt" IS NOT NULL)::int AS opened,
+        COUNT(*) FILTER (WHERE "clickedAt" IS NOT NULL)::int AS clicked,
+        COUNT(*) FILTER (WHERE "unsubscribedAt" IS NOT NULL)::int AS unsubscribed
       FROM "lifecycle_runs"
     `))[0] ?? {};
     const outboxStats = sqlRows(await ctx.coreDb.execute(sql`
@@ -348,6 +355,23 @@ export const godRouter = router({
         COUNT(*) FILTER (WHERE "status" = 'FAILED')::int AS failed
       FROM "notifications_outbox" WHERE "type" = 'LIFECYCLE'
     `))[0] ?? {};
+    const stepStats = sqlRows(await ctx.coreDb.execute(sql`
+      SELECT "stepId",
+             COUNT(*)::int AS total,
+             COUNT(*) FILTER (WHERE "openedAt" IS NOT NULL)::int AS opened,
+             COUNT(*) FILTER (WHERE "clickedAt" IS NOT NULL)::int AS clicked
+        FROM "lifecycle_runs"
+       GROUP BY "stepId"
+    `));
+    const abStats = sqlRows(await ctx.coreDb.execute(sql`
+      SELECT "variant",
+             COUNT(*)::int AS total,
+             COUNT(*) FILTER (WHERE "openedAt" IS NOT NULL)::int AS opened,
+             COUNT(*) FILTER (WHERE "clickedAt" IS NOT NULL)::int AS clicked
+        FROM "lifecycle_runs"
+       GROUP BY "variant"
+       ORDER BY "variant"
+    `));
     const audienceStats = sqlRows(await ctx.coreDb.execute(sql`
       SELECT
         COUNT(*) FILTER (WHERE COALESCE("sandbox", false) = false)::int AS total,
@@ -368,6 +392,11 @@ export const godRouter = router({
         failed7d: Number(runStats.failed7d ?? 0),
         outboxQueued: Number(outboxStats.queued ?? 0),
         outboxFailed: Number(outboxStats.failed ?? 0),
+        opened: Number(runStats.opened ?? 0),
+        clicked: Number(runStats.clicked ?? 0),
+        unsubscribed: Number(runStats.unsubscribed ?? 0),
+        stepStats,
+        abStats,
         users: Number(audienceStats.total ?? 0),
         emailOptIn: Number(audienceStats.emailOptIn ?? 0),
       },
@@ -383,6 +412,11 @@ export const godRouter = router({
       message: z.string().trim().min(10).max(600),
       route: z.string().trim().max(200).optional(),
       ctaLabel: z.string().trim().max(40).optional(),
+      emailSubject: z.string().trim().max(120).optional(),
+      emailSubjectB: z.string().trim().max(120).optional(),
+      offsetHoursB: z.number().int().min(0).max(24 * 730).nullable().optional(),
+      abSplit: z.number().int().min(0).max(100).optional(),
+      transactionalEmail: z.boolean().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
       const [journey] = await ctx.coreDb
@@ -411,6 +445,11 @@ export const godRouter = router({
           message: input.message,
           route: input.route || null,
           ctaLabel: input.ctaLabel || null,
+          emailSubject: input.emailSubject || null,
+          emailSubjectB: input.emailSubjectB || null,
+          offsetHoursB: input.offsetHoursB ?? null,
+          abSplit: input.abSplit ?? 0,
+          transactionalEmail: input.transactionalEmail ?? false,
           active: true,
         })
         .returning();
@@ -435,6 +474,11 @@ export const godRouter = router({
       message: z.string().trim().min(10).max(600),
       route: z.string().trim().max(200).optional(),
       ctaLabel: z.string().trim().max(40).optional(),
+      emailSubject: z.string().trim().max(120).optional(),
+      emailSubjectB: z.string().trim().max(120).optional(),
+      offsetHoursB: z.number().int().min(0).max(24 * 730).nullable().optional(),
+      abSplit: z.number().int().min(0).max(100).optional(),
+      transactionalEmail: z.boolean().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
       const [updated] = await ctx.coreDb
@@ -446,6 +490,11 @@ export const godRouter = router({
           message: input.message,
           route: input.route || null,
           ctaLabel: input.ctaLabel || null,
+          emailSubject: input.emailSubject || null,
+          emailSubjectB: input.emailSubjectB || null,
+          offsetHoursB: input.offsetHoursB ?? null,
+          abSplit: input.abSplit ?? 0,
+          transactionalEmail: input.transactionalEmail ?? false,
           updatedAt: new Date(),
         })
         .where(eq(lifecycleSteps.id, input.stepId))

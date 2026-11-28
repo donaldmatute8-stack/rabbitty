@@ -1225,6 +1225,11 @@ export const lifecycleSteps = pgTable("lifecycle_steps", {
   message: text("message").notNull(),
   route: text("route"),
   ctaLabel: text("ctaLabel"),
+  emailSubject: text("emailSubject"),
+  emailSubjectB: text("emailSubjectB"),
+  offsetHoursB: integer("offsetHoursB"),
+  abSplit: integer("abSplit").default(0).notNull(),
+  transactionalEmail: boolean("transactionalEmail").default(false).notNull(),
   active: boolean("active").default(true).notNull(),
   ...timestamps,
 }, (table) => [
@@ -1243,6 +1248,11 @@ export const lifecycleRuns = pgTable("lifecycle_runs", {
   scheduledAt: timestamp("scheduledAt").notNull(),
   sentAt: timestamp("sentAt"),
   reason: text("reason"),
+  variant: text("variant").default("A").notNull(),
+  openedAt: timestamp("openedAt"),
+  clickedAt: timestamp("clickedAt"),
+  unsubscribedAt: timestamp("unsubscribedAt"),
+  unsubscribeToken: text("unsubscribeToken"),
   dedupeKey: text("dedupeKey").notNull().unique(),
   createdAt: timestamp("createdAt").defaultNow(),
 }, (table) => [

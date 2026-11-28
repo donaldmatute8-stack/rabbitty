@@ -158,6 +158,65 @@ export async function processOutboxBatch(limit = 20): Promise<{
     // 2) Fan-out por device: iOS → APNs · Android → FCM (P3)
     // §2.2: si la categoría está silenciada, NO se llama al proveedor — queda
     // registrado como SKIPPED (category_muted) y el item cierra como PROCESSED.
+    // 1.5) Email (Resend): canal INDEPENDIENTE del push. Un usuario puede
+    // silenciar marketing en push y seguir queriendo el correo. La bienvenida
+    // transaccional sale aunque no haya opt-in de marketing.
+    try {
+      const [recipient] = await db
+        .select({ email: users.email, emailOn: users.emailNotifications })
+        .from(users)
+        .where(eq(users.id, item.userId))
+        .limit(1);
+      const payload = (item.data && typeof item.data === 'object' ? item.data : {}) as Record<string, unknown>;
+      const transactional = payload.transactionalEmail === true;
+      const runId = typeof payload.lifecycleRunId === 'string' ? payload.lifecycleRunId : null;
+      const unsubToken = typeof payload.unsubscribeToken === 'string' ? payload.unsubscribeToken : null;
+      const subject = typeof payload.emailSubject === 'string' && payload.emailSubject
+        ? payload.emailSubject
+        : item.title;
+
+      if ((recipient?.emailOn || transactional) && recipient.email) {
+        const routeUrl = item.route
+          ? `https://app.rabbitty.me${item.route}`
+          : 'https://app.rabbitty.me/updates';
+        const clickUrl = runId
+          ? `https://app.rabbitty.me/api/lifecycle/click?run=${encodeURIComponent(runId)}&to=${encodeURIComponent(item.route || '/updates')}`
+          : routeUrl;
+        const unsubUrl = runId && unsubToken
+          ? `https://app.rabbitty.me/api/lifecycle/unsubscribe?run=${encodeURIComponent(runId)}&token=${encodeURIComponent(unsubToken)}`
+          : null;
+        const pixel = runId
+          ? `<img src="https://app.rabbitty.me/api/lifecycle/open?run=${encodeURIComponent(runId)}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;opacity:0" />`
+          : '';
+        const footer = transactional
+          ? `Recibes este correo por tu cuenta de Rabbitty. Puedes desactivar los avisos en <a href="https://app.rabbitty.me/settings" style="color:#E91E63">Configuración</a>.`
+          : `Recibes este correo porque activaste los avisos por email en Rabbitty.${unsubUrl ? ` <a href="${unsubUrl}" style="color:#E91E63">Darme de baja</a>.` : ''}`;
+
+        const { sendEmail } = await import('@/lib/email');
+        const result = await sendEmail({
+          to: recipient.email,
+          subject,
+          html: `<div style="font-family:system-ui,sans-serif;line-height:1.5">
+            <h2 style="margin:0 0 8px">${item.title}</h2>
+            <p style="margin:0 0 16px;color:#444">${item.message}</p>
+            ${item.route ? `<a href="${clickUrl}" style="display:inline-block;background:#E91E63;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:700">Abrir en Rabbitty</a>` : ''}
+            <p style="margin:24px 0 0;font-size:12px;color:#888">${footer}</p>
+            ${pixel}
+          </div>`,
+        });
+        if (notificationId) {
+          await db.insert(notificationDeliveries).values({
+            notificationId,
+            channel: 'email',
+            status: result.ok ? 'SENT' : 'FAILED',
+            reason: result.ok ? null : String(result.error ?? 'send_failed'),
+          });
+        }
+      }
+    } catch (emailErr) {
+      console.warn('[OUTBOX_EMAIL]', emailErr);
+    }
+
     if (pushMuted) {
       if (notificationId) {
         await db.insert(notificationDeliveries).values({
@@ -173,41 +232,6 @@ export async function processOutboxBatch(limit = 20): Promise<{
         .set({ status: "PROCESSED", lockedUntil: null, updatedAt: new Date() })
         .where(eq(notificationsOutbox.id, item.id));
       continue;
-    }
-
-    // 1.5) Email (Resend): canal independiente del push. Solo avisos que el
-    // usuario marcó como importantes y si activó el correo en Configuración.
-    if (!pushMuted) {
-      try {
-        const [recipient] = await db
-          .select({ email: users.email, emailOn: users.emailNotifications })
-          .from(users)
-          .where(eq(users.id, item.userId))
-          .limit(1);
-        if (recipient?.emailOn && recipient.email) {
-          const { sendEmail } = await import('@/lib/email');
-          const result = await sendEmail({
-            to: recipient.email,
-            subject: item.title,
-            html: `<div style="font-family:system-ui,sans-serif;line-height:1.5">
-              <h2 style="margin:0 0 8px">${item.title}</h2>
-              <p style="margin:0 0 16px;color:#444">${item.message}</p>
-              ${item.route ? `<a href="https://app.rabbitty.me${item.route}" style="display:inline-block;background:#E91E63;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:700">Abrir en Rabbitty</a>` : ''}
-              <p style="margin:24px 0 0;font-size:12px;color:#888">Recibes este correo porque activaste los avisos por email en Rabbitty.</p>
-            </div>`,
-          });
-          if (notificationId) {
-            await db.insert(notificationDeliveries).values({
-              notificationId,
-              channel: 'email',
-              status: result.ok ? 'SENT' : 'FAILED',
-              reason: result.ok ? null : String(result.error ?? 'send_failed'),
-            });
-          }
-        }
-      } catch (emailErr) {
-        console.warn('[OUTBOX_EMAIL]', emailErr);
-      }
     }
 
     // H17-badge: iOS badge sincronizado con el unread in-app real al momento

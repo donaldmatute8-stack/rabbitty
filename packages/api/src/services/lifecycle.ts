@@ -1,4 +1,5 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
+import { randomBytes, randomUUID, createHash } from "crypto";
 import {
   lifecycleJourneys,
   lifecycleRuns,
@@ -61,6 +62,28 @@ async function eligibleUsers(
 ): Promise<Array<{ id: string; entryAt: string }>> {
   const offset = Math.max(0, Number(step.offsetHours) || 0);
 
+  if (journey.entryEvent === "WINBACK") {
+    const onlyConsumers = journey.audience === "RABBITTER";
+    const res = await db.execute(sql`
+      SELECT u."id" AS id, ${journey.createdAt.toISOString()}::timestamp AS "entryAt"
+        FROM "users" u
+       WHERE COALESCE(u."sandbox", false) = false
+         AND u."createdAt" < ${journey.createdAt.toISOString()}
+         AND (u."lastActiveAt" IS NULL OR u."lastActiveAt" < now() - interval '30 days')
+         ${onlyConsumers ? sql`AND NOT EXISTS (
+           SELECT 1 FROM "ownedBusinesses" b
+            WHERE b."ownerId" = u."id" AND b."status" IN ('APPROVED','VERIFIED')
+         )` : sql``}
+         AND NOT EXISTS (
+           SELECT 1 FROM "lifecycle_runs" r
+            WHERE r."userId" = u."id" AND r."stepId" = ${step.id}
+         )
+       ORDER BY u."createdAt" ASC
+       LIMIT ${limit}
+    `);
+    return (res?.rows ?? res ?? []) as Array<{ id: string; entryAt: string }>;
+  }
+
   if (journey.audience === "BUSINESS" || journey.entryEvent === "BUSINESS_APPROVED") {
     const res = await db.execute(sql`
       SELECT u."id" AS id, MIN(b."createdAt") AS "entryAt"
@@ -100,6 +123,13 @@ async function eligibleUsers(
      LIMIT ${limit}
   `);
   return (res?.rows ?? res ?? []) as Array<{ id: string; entryAt: string }>;
+}
+
+function variantFor(userId: string, step: { key: string; abSplit?: number | null }): "A" | "B" {
+  const split = Math.max(0, Math.min(100, Number(step.abSplit ?? 0)));
+  if (split <= 0) return "A";
+  const hash = createHash("sha1").update(`${userId}:${step.key}`).digest();
+  return (hash[0] ?? 0) % 100 < split ? "B" : "A";
 }
 
 export async function runLifecycle(
@@ -163,11 +193,26 @@ export async function runLifecycle(
             continue;
           }
 
-          const canSend = await canSendEngagement(db, user.id, 20);
-          if (!canSend) {
-            stats.skippedFrequency += 1;
-            continue;
+          const variant = variantFor(user.id, step);
+          const offsetHours = variant === "B" && step.offsetHoursB != null
+            ? Number(step.offsetHoursB)
+            : Number(step.offsetHours);
+          const emailSubject = variant === "B"
+            ? (step.emailSubjectB || step.emailSubject || step.title)
+            : (step.emailSubject || step.title);
+
+          // La bienvenida transaccional no compite con el presupuesto de marketing.
+          if (!step.transactionalEmail) {
+            const canSend = await canSendEngagement(db, user.id, 20);
+            if (!canSend) {
+              stats.skippedFrequency += 1;
+              continue;
+            }
           }
+
+          const runId = randomUUID();
+          const unsubscribeToken = randomBytes(18).toString("hex");
+          const scheduledAt = new Date(new Date(user.entryAt).getTime() + offsetHours * 3_600_000);
 
           await db
             .insert(notificationsOutbox)
@@ -182,6 +227,11 @@ export async function runLifecycle(
                 journeyKey: journey.key,
                 stepKey: step.key,
                 category: step.category,
+                variant,
+                lifecycleRunId: runId,
+                unsubscribeToken,
+                emailSubject,
+                transactionalEmail: Boolean(step.transactionalEmail),
               },
               dedupeKey,
               priority: "normal",
@@ -191,13 +241,16 @@ export async function runLifecycle(
           await db
             .insert(lifecycleRuns)
             .values({
+              id: runId,
               userId: user.id,
               journeyId: journey.id,
               stepId: step.id,
               status: "SENT",
               channel: "in_app+push+email",
-              scheduledAt: new Date(new Date(user.entryAt).getTime() + Number(step.offsetHours) * 3_600_000),
+              scheduledAt,
               sentAt: new Date(),
+              variant,
+              unsubscribeToken,
               dedupeKey,
             })
             .onConflictDoNothing({ target: lifecycleRuns.dedupeKey });

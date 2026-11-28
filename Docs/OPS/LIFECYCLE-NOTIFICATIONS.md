@@ -102,12 +102,20 @@ público y la lista de suscriptores.
 - **Notificar noticias:** `scripts/notify-news.mjs --slug ...` encola in-app/push
   para la audiencia y envía email a suscriptores si es GENERAL.
 - **Editar/eliminar pasos** desde el panel God (además de agregar/pausar).
+- **Métricas:** pixel de apertura, click de CTA y baja por run; el panel muestra
+  abiertos, clicks, bajas y métricas por paso/variante.
+- **A/B:** asunto B, offset B y % de variante B por paso; asignación estable por
+  hash de usuario; métricas por variante.
+- **Winback:** journey para consumidores históricos inactivos (30+ días).
+- **Bienvenida transaccional:** sale aunque el usuario no haya activado el
+  opt-in de marketing; los pasos siguientes sí respetan email.
+- **Email independiente del push:** silenciar marketing en push ya no bloquea
+  el correo; el email depende del toggle de Email.
 
 ## 8. Próximas fases
 
-1. Métricas de apertura/click/baja por paso.
-2. Segmentación de email/push por audiencia con preferencia independiente.
-3. A/B de asunto y horario.
-4. Reglas por evento (`FIRST_BUNZ`, `FIRST_REDEMPTION`, `FIRST_ORDER`) además de
+1. Reglas por evento (`FIRST_BUNZ`, `FIRST_REDEMPTION`, `FIRST_ORDER`) además de
    tiempo desde el alta.
-5. Email transaccional de bienvenida independiente del opt-in de marketing.
+2. A/B de **hora del día** además de offset; medición por franja.
+3. Envío segmentado por audiencia con listas de email independientes.
+4. Apagar automáticamente pasos que no convierten.
