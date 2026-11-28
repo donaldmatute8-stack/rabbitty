@@ -183,6 +183,25 @@ export default function GodLifecyclePage() {
     }
   }, [data, form.journeyId]);
 
+  const toggleJourney = async (journey: Journey) => {
+    setBusy(journey.id);
+    try {
+      const r = await fetch("/api/trpc/god.lifecycleToggleJourney?batch=1", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ "0": { json: { journeyId: journey.id, active: !journey.active } } }),
+      });
+      const json = await r.json();
+      if (json?.[0]?.error) throw new Error(json[0].error?.json?.message || "No se pudo actualizar");
+      toast.success(journey.active ? "Journey pausado" : "Journey activado");
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Error");
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const toggleStep = async (step: Step) => {
     setBusy(step.id);
     try {
@@ -522,9 +541,24 @@ export default function GodLifecyclePage() {
                     {journey.audience} · entrada {journey.entryEvent} · {journey.active ? "activo" : "pausado"}
                   </p>
                 </div>
-                <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[9px] font-black text-gray-400">
-                  {steps.length} pasos
-                </span>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[9px] font-black text-gray-400">
+                    {steps.length} pasos
+                  </span>
+                  <button
+                    type="button"
+                    disabled={busy === journey.id}
+                    onClick={() => void toggleJourney(journey)}
+                    className={cn(
+                      "rounded-lg border px-2 py-1 text-[9px] font-black",
+                      journey.active
+                        ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                        : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+                    )}
+                  >
+                    {journey.active ? "Pausar journey" : "Activar journey"}
+                  </button>
+                </div>
               </div>
 
               <div className="mt-4 space-y-2">

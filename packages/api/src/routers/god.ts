@@ -403,6 +403,25 @@ export const godRouter = router({
     };
   }),
 
+  lifecycleToggleJourney: godAdminProcedure
+    .input(z.object({ journeyId: z.string().min(1), active: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      const [updated] = await ctx.coreDb
+        .update(lifecycleJourneys)
+        .set({ active: input.active, updatedAt: new Date() })
+        .where(eq(lifecycleJourneys.id, input.journeyId))
+        .returning({ id: lifecycleJourneys.id, active: lifecycleJourneys.active });
+      if (!updated) throw new TRPCError({ code: "NOT_FOUND", message: "Journey no encontrado." });
+      logAudit({
+        userId: ctx.userId ?? null,
+        action: input.active ? "LIFECYCLE_JOURNEY_ENABLED" : "LIFECYCLE_JOURNEY_DISABLED",
+        resource: "lifecycle_journeys",
+        resourceId: input.journeyId,
+        details: { active: input.active },
+      });
+      return { success: true, journey: updated };
+    }),
+
   lifecycleCreateStep: godAdminProcedure
     .input(z.object({
       journeyId: z.string().min(1),
