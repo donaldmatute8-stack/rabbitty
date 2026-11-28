@@ -5,6 +5,20 @@ import { useRouter } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
 import { PlatformBridge } from '@/lib/platform';
 
+interface ReleaseInfo {
+  version: string | null;
+  build: number | null;
+  notes: string | null;
+  publishedAt: string | null;
+  downloadUrl?: string;
+  testflightUrl?: string;
+}
+
+interface Releases {
+  android: ReleaseInfo | null;
+  ios: ReleaseInfo | null;
+}
+
 interface UpdatePost {
   slug: string;
   version: string | null;
@@ -37,6 +51,7 @@ function formatDate(value: string) {
 export default function UpdatesPage() {
   const router = useRouter();
   const [posts, setPosts] = useState<UpdatePost[]>([]);
+  const [releases, setReleases] = useState<Releases | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -58,6 +73,34 @@ export default function UpdatesPage() {
       alive = false;
     };
   }, []);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/updates/releases');
+        const data = await res.json();
+        if (alive && res.ok && data?.success) {
+          setReleases({ android: data.android ?? null, ios: data.ios ?? null });
+        }
+      } catch {
+        /* la sección de descarga es opcional */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const openExternal = (url: string | undefined | null) => {
+    if (!url) return;
+    PlatformBridge.hapticFeedback('light');
+    try {
+      void PlatformBridge.openExternalUrl(url);
+    } catch {
+      if (typeof window !== 'undefined') window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  };
 
   return (
     <div
@@ -114,6 +157,77 @@ export default function UpdatesPage() {
         <p style={{ margin: '0 0 22px', fontSize: 13, color: 'rgba(255,255,255,0.55)', lineHeight: 1.6 }}>
           Lo que va cambiando en Rabbitty: producto, mejoras y correcciones. Cada novedad tiene un enlace permanente.
         </p>
+
+        {(releases?.android || releases?.ios) && (
+          <div
+            style={{
+              border: '1px solid rgba(233,30,99,0.30)',
+              background: 'linear-gradient(180deg, rgba(233,30,99,0.12), rgba(139,92,246,0.06))',
+              borderRadius: 20,
+              padding: 16,
+              marginBottom: 22,
+            }}
+          >
+            <p style={{ margin: 0, fontSize: 10, fontWeight: 900, letterSpacing: 1.2, textTransform: 'uppercase', color: '#FF8FB8' }}>
+              Descargar Rabbitty
+            </p>
+            <p style={{ margin: '4px 0 12px', fontSize: 16, fontWeight: 900 }}>
+              {releases?.android?.version
+                ? `Android ${releases.android.version}${releases.android.build ? ` (${releases.android.build})` : ''}`
+                : releases?.ios?.version
+                  ? `iOS ${releases.ios.version}${releases.ios.build ? ` (${releases.ios.build})` : ''}`
+                  : 'Última versión'}
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {releases?.android?.downloadUrl && (
+                <button
+                  type="button"
+                  onClick={() => openExternal(releases.android?.downloadUrl)}
+                  style={{
+                    width: '100%',
+                    border: 'none',
+                    borderRadius: 14,
+                    background: 'linear-gradient(90deg,#E91E63,#8B5CF6)',
+                    color: '#fff',
+                    fontSize: 13,
+                    fontWeight: 900,
+                    padding: '12px 14px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Descargar APK Android
+                </button>
+              )}
+              {releases?.ios?.testflightUrl && (
+                <button
+                  type="button"
+                  onClick={() => openExternal(releases.ios?.testflightUrl)}
+                  style={{
+                    width: '100%',
+                    border: '1px solid rgba(255,255,255,0.16)',
+                    borderRadius: 14,
+                    background: 'rgba(255,255,255,0.06)',
+                    color: '#fff',
+                    fontSize: 13,
+                    fontWeight: 900,
+                    padding: '12px 14px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Abrir TestFlight (iOS)
+                </button>
+              )}
+            </div>
+            {(releases?.android?.notes || releases?.ios?.notes) && (
+              <p style={{ margin: '10px 0 0', fontSize: 11.5, lineHeight: 1.5, color: 'rgba(255,255,255,0.6)' }}>
+                {releases?.android?.notes || releases?.ios?.notes}
+              </p>
+            )}
+            <p style={{ margin: '8px 0 0', fontSize: 10.5, color: 'rgba(255,255,255,0.4)' }}>
+              Android es un build de prueba sin Firebase; el push nativo llegará después. iOS sigue en TestFlight.
+            </p>
+          </div>
+        )}
 
         {loading && <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)' }}>Cargando novedades…</p>}
         {!loading && error && <p style={{ fontSize: 13, color: '#FB7185' }}>{error}</p>}

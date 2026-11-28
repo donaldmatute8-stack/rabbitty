@@ -1,4 +1,4 @@
-import { pgTable, text, integer, real, timestamp, boolean, uuid, jsonb, customType, uniqueIndex, index } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, real, timestamp, boolean, uuid, jsonb, customType, uniqueIndex, index, bigint } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
 
 const id = () => uuid("id").defaultRandom().$defaultFn(() => crypto.randomUUID()).primaryKey();
@@ -1161,6 +1161,34 @@ export const updatePosts = pgTable("updatePosts", {
   ...timestamps,
 }, (table) => [
   index("update_posts_status_published_idx").on(table.status, table.publishedAt),
+]);
+
+/**
+ * ── Releases de la app (Android APK / iOS TestFlight) ──
+ * La landing /updates lee la última fila publicada. Publicar un release no
+ * requiere deploy: se sube el APK al bucket y se inserta la fila.
+ */
+export const appReleases = pgTable("app_releases", {
+  id: id(),
+  /** android | ios */
+  platform: text("platform").notNull(),
+  version: text("version").notNull(),
+  build: integer("build"),
+  notes: text("notes"),
+  s3Key: text("s3Key"),
+  fileSize: bigint("fileSize", { mode: "number" }),
+  testflightUrl: text("testflightUrl"),
+  /** PUBLISHED | DRAFT */
+  status: text("status").default("PUBLISHED").notNull(),
+  publishedAt: timestamp("publishedAt").defaultNow().notNull(),
+  ...timestamps,
+}, (table) => [
+  uniqueIndex("app_releases_platform_version_build_uidx").on(
+    table.platform,
+    table.version,
+    sql`COALESCE(${table.build}, 0)`,
+  ),
+  index("app_releases_platform_status_idx").on(table.platform, table.status, table.publishedAt),
 ]);
 
 /**
