@@ -55,7 +55,7 @@ const KNOWLEDGE_BASE: KnowledgeItem[] = [
   {
     category: 'download',
     keywords: ['descargar', 'app store', 'testflight', 'ios', 'iphone', 'bajar app', 'donde descargo', 'link descarga'],
-    answer: '📲 **Acceso y descarga de Rabbitty:**\n\n• **iOS / TestFlight:** Puedes descargar la versión nativa para iPhone mediante el enlace oficial en https://rabbitty.me/download.\n• **Rabbitty POS:** Para iPad y Mac disponible en App Store.\n• **Web App / Telegram Mini App:** También puedes usarla al instante sin instalar nada entrando a https://app.rabbitty.me o desde nuestro bot en Telegram.',
+    answer: '📲 **Acceso y descarga de Rabbitty:**\n\n• **iOS / App Store:** Descarga Rabbitty para iPhone desde https://apps.apple.com/mx/app/rabbitty/id6823055031.\n• **Rabbitty POS:** Para iPad y Mac disponible en App Store.\n• **Web App / Telegram Mini App:** También puedes usarla al instante sin instalar nada entrando a https://app.rabbitty.me o desde nuestro bot en Telegram.',
   },
   {
     category: 'transfers',

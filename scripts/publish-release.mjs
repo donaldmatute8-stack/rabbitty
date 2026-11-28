@@ -23,7 +23,8 @@
  *   --version <x.y>          (obligatorio)
  *   --build <n>              (opcional)
  *   --file <apk>             Android: obligatorio
- *   --testflight-url <url>   iOS
+ *   --testflight-url <url>   iOS (legacy)
+ *   --app-store-url <url>    iOS App Store
  *   --notes "..."            notas cortas para /updates
  *   --notify                 encola in-app + push + email (opt-in)
  *   --no-notify              no notifica
@@ -49,6 +50,7 @@ const version = String(val('--version', '')).trim();
 const build = val('--build') ? Number(val('--build')) : null;
 const file = val('--file');
 const testflightUrl = val('--testflight-url');
+const appStoreUrl = val('--app-store-url');
 const notes = val('--notes');
 const notify = has('--notify') && !has('--no-notify');
 const dryRun = has('--dry-run');
@@ -145,30 +147,30 @@ try {
           SET "s3Key"=COALESCE($1,"s3Key"),
               "fileSize"=COALESCE($2,"fileSize"),
               "testflightUrl"=COALESCE($3,"testflightUrl"),
-              "notes"=$4,
+              "appStoreUrl"=COALESCE($4,"appStoreUrl"),
+              "notes"=$5,
               "status"='PUBLISHED',
               "updatedAt"=now(),
               "publishedAt"=now()
-        WHERE "id"=$5`,
-      [s3Key, fileSize, testflightUrl, notesText, existing.rows[0].id],
+        WHERE "id"=$6`,
+      [s3Key, fileSize, testflightUrl, appStoreUrl, notesText, existing.rows[0].id],
     );
     console.log(`▸ Release actualizado (${platform} ${version}${build ? ` build ${build}` : ''})`);
   } else {
     await client.query(
       `INSERT INTO "app_releases"
-        ("id","platform","version","build","notes","s3Key","fileSize","testflightUrl","status","publishedAt","createdAt","updatedAt")
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'PUBLISHED',$9,now(),now())`,
-      [id, platform, version, build, notesText, s3Key, fileSize, testflightUrl, publishedAt],
+        ("id","platform","version","build","notes","s3Key","fileSize","testflightUrl","appStoreUrl","status","publishedAt","createdAt","updatedAt")
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'PUBLISHED',$10,now(),now())`,
+      [id, platform, version, build, notesText, s3Key, fileSize, testflightUrl, appStoreUrl, publishedAt],
     );
     console.log(`▸ Release creado (${platform} ${version}${build ? ` build ${build}` : ''})`);
   }
 
   if (notify) {
     const title = `Rabbitty ${version} ya está disponible`;
-    const message =
-      platform === 'android'
-        ? `La nueva app Android ${version}${build ? ` (${build})` : ''} está lista. Entra a Novedades para descargarla.`
-        : `La nueva versión iOS ${version}${build ? ` (${build})` : ''} está en TestFlight. Entra a Novedades para abrirla.`;
+    // Aviso NEUTRO: el usuario puede tener iPhone y Android. El detalle por
+    // plataforma vive en /updates, no en la notificación.
+    const message = `La nueva versión de Rabbitty ya está disponible. Abre Novedades para descargar la versión de tu dispositivo.`;
     const dedupe = `release_${platform}_${version.replace(/[^0-9a-z]/gi, '_')}_${build ?? 0}`;
 
     const q = await client.query(

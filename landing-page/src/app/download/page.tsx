@@ -17,10 +17,13 @@ function DownloadContent() {
   const ref = searchParams?.get('ref') || '';
   const queryBunz = searchParams?.get('bunz');
 
-  // Enlace iOS: Si existe en ENV usa el real, si no usa fallback seguro o TestFlight link
-  // Al publicar en App Store, solo cambia NEXT_PUBLIC_IOS_APP_URL (el texto del botón se adapta solo).
+  // iOS ya está en distribución. Si el env todavía apunta a TestFlight, se
+  // ignora: la landing debe llevar al App Store.
+  const configuredIos = process.env.NEXT_PUBLIC_IOS_APP_URL || '';
   const IOS_APP_URL =
-    process.env.NEXT_PUBLIC_IOS_APP_URL || 'https://testflight.apple.com/join/HyY1eVSU';
+    configuredIos && !configuredIos.includes('testflight.apple.com')
+      ? configuredIos
+      : 'https://apps.apple.com/mx/app/rabbitty/id6823055031';
   const IS_TESTFLIGHT = IOS_APP_URL.includes('testflight.apple.com');
   const ANDROID_APK_URL = process.env.NEXT_PUBLIC_ANDROID_APP_URL || 'https://rabbitty.me/rabbitty-app.apk';
   // Telegram exige A-Za-z0-9_- en startapp — sanitiza el ref (slug o id)

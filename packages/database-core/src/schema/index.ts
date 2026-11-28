@@ -1178,6 +1178,8 @@ export const appReleases = pgTable("app_releases", {
   s3Key: text("s3Key"),
   fileSize: bigint("fileSize", { mode: "number" }),
   testflightUrl: text("testflightUrl"),
+  /** iOS: URL pública de la App Store (iOS ya está en distribución). */
+  appStoreUrl: text("appStoreUrl"),
   /** PUBLISHED | DRAFT */
   status: text("status").default("PUBLISHED").notNull(),
   publishedAt: timestamp("publishedAt").defaultNow().notNull(),

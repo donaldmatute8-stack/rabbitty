@@ -12,6 +12,7 @@ interface ReleaseInfo {
   publishedAt: string | null;
   downloadUrl?: string;
   testflightUrl?: string;
+  appStoreUrl?: string;
 }
 
 interface Releases {
@@ -198,10 +199,10 @@ export default function UpdatesPage() {
                   Descargar APK Android
                 </button>
               )}
-              {releases?.ios?.testflightUrl && (
+              {(releases?.ios?.appStoreUrl || releases?.ios?.testflightUrl) && (
                 <button
                   type="button"
-                  onClick={() => openExternal(releases.ios?.testflightUrl)}
+                  onClick={() => openExternal(releases.ios?.appStoreUrl || releases.ios?.testflightUrl)}
                   style={{
                     width: '100%',
                     border: '1px solid rgba(255,255,255,0.16)',
@@ -214,7 +215,7 @@ export default function UpdatesPage() {
                     cursor: 'pointer',
                   }}
                 >
-                  Abrir TestFlight (iOS)
+                  {releases.ios?.appStoreUrl ? 'Abrir App Store (iOS)' : 'Abrir TestFlight (iOS)'}
                 </button>
               )}
             </div>
@@ -224,7 +225,7 @@ export default function UpdatesPage() {
               </p>
             )}
             <p style={{ margin: '8px 0 0', fontSize: 10.5, color: 'rgba(255,255,255,0.4)' }}>
-              Android es un build de prueba sin Firebase; el push nativo llegará después. iOS sigue en TestFlight.
+              Android es un build de prueba sin Firebase; el push nativo llegará después. iOS ya está en el App Store.
             </p>
           </div>
         )}

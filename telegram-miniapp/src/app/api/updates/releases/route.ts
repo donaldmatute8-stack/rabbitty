@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
  *
  * GET /api/updates/releases
  * Devuelve la última versión publicada de Android y de iOS. La landing
- * /updates la usa para los botones de descarga/TestFlight sin recompilar.
+ * /updates la usa para los botones de descarga/App Store sin recompilar.
  */
 export async function GET() {
   try {
@@ -43,6 +43,7 @@ export async function GET() {
             build: ios.build,
             notes: ios.notes,
             publishedAt: ios.publishedAt,
+            appStoreUrl: ios.appStoreUrl,
             testflightUrl: ios.testflightUrl,
           }
         : {
@@ -50,9 +51,8 @@ export async function GET() {
             build: null,
             notes: null,
             publishedAt: null,
-            testflightUrl:
-              process.env.NEXT_PUBLIC_IOS_APP_URL ||
-              'https://testflight.apple.com/join/HyY1eVSU',
+            appStoreUrl: 'https://apps.apple.com/mx/app/rabbitty/id6823055031',
+            testflightUrl: null,
           },
     });
   } catch (error) {

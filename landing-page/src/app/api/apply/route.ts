@@ -415,7 +415,7 @@ export async function POST(req: Request) {
         const applicantName = nombre || 'Emprendedor';
         const adminLoginUrl =
           process.env.NEXT_PUBLIC_BUSINESS_LOGIN_URL || 'https://admin.rabbitty.me/login';
-        // Canal principal: app nativa (TestFlight mientras no haya App Store).
+        // Canal principal: app nativa (App Store).
         // Telegram queda solo como respaldo, no como ruta de entrada.
         const appDownloadUrl =
           process.env.NEXT_PUBLIC_APP_DOWNLOAD_URL || 'https://rabbitty.me/download';

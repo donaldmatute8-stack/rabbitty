@@ -23,7 +23,7 @@ function detectPlatform(): 'ios' | 'android' | 'desktop' {
 /**
  * Botón "Abrir App" content-aware.
  *
- * - iOS (iPhone/iPad/Mac Catalyst): TestFlight hoy (o App Store al cambiar
+ * - iOS (iPhone/iPad/Mac Catalyst): App Store
  *   NEXT_PUBLIC_IOS_APP_URL).
  * - Android: APK / Play Store vía NEXT_PUBLIC_ANDROID_APP_URL.
  * - Desktop: NO abre la web app embebida; manda a /download con el QR para
@@ -33,7 +33,9 @@ export default function OpenAppButton({ children, className = '', affiliateId }:
   const [platform, setPlatform] = useState<'ios' | 'android' | 'desktop'>('desktop');
 
   const IOS_APP_URL =
-    process.env.NEXT_PUBLIC_IOS_APP_URL || 'https://testflight.apple.com/join/HyY1eVSU';
+    (process.env.NEXT_PUBLIC_IOS_APP_URL && !process.env.NEXT_PUBLIC_IOS_APP_URL.includes('testflight.apple.com')
+      ? process.env.NEXT_PUBLIC_IOS_APP_URL
+      : 'https://apps.apple.com/mx/app/rabbitty/id6823055031');
   const ANDROID_APP_URL =
     process.env.NEXT_PUBLIC_ANDROID_APP_URL || 'https://rabbitty.me/rabbitty-app.apk';
   const downloadUrl = affiliateId
