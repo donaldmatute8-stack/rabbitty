@@ -16,6 +16,8 @@
  *   --local | --prod  destino (default: local :3003)
  *   --draft           publica como DRAFT (no visible en /updates)
  *   --json            imprime el JSON de respuesta (incluye la URL)
+ *   --notify          después de publicar, encola in-app/push y email a
+ *                     suscriptores (requiere CORE_DATABASE_URL; usa railway run)
  *
  * Frontmatter soportado:
  *   title, version, date, category (PRODUCT|IMPROVEMENT|FIX|SECURITY),
@@ -23,6 +25,8 @@
  *   tags: [a, b], summary, slug, coverUrl
  */
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
 const has = (name) => args.includes(name);
@@ -129,4 +133,17 @@ if (has('--json')) {
   console.log('');
   console.log('  Para el broadcast (CTA):');
   console.log(`    --cta-label "Ver la novedad" --cta-url "${json.url}"`);
+
+  if (has('--notify')) {
+    if (!process.env.CORE_DATABASE_URL) {
+      console.error('  ⚠ --notify requiere CORE_DATABASE_URL (usa railway run). No se notificó.');
+    } else {
+      const script = fileURLToPath(new URL('./notify-news.mjs', import.meta.url));
+      const run = spawnSync(process.execPath, [script, '--slug', json.slug], {
+        stdio: 'inherit',
+        env: process.env,
+      });
+      if (run.status !== 0) console.error('  ⚠ La notificación falló; la novedad sí quedó publicada.');
+    }
+  }
 }
