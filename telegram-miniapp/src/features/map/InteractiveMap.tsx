@@ -12,6 +12,7 @@ import { RabbittyMap } from './nativeMapBridge';
 import BunnyInlineLoader from '@/components/ui/BunnyInlineLoader';
 import { createMapEngine, type MapEngine } from './engines';
 import { getIcon } from './markers';
+import { matchesSearch } from '@/lib/searchText';
 import type { MapBusiness } from './engines/types';
 
 export type { MapBusiness } from './engines/types';
@@ -137,15 +138,15 @@ export default function InteractiveMap({
     // Categoría: la fija Bunzy (café, restaurante…) o "Todos".
     let categoryMatch = true;
     if (activeCategory !== 'Todos') {
-      const cat = (b.category || b.device || '').toLowerCase();
-      categoryMatch = cat.includes(activeCategory.toLowerCase());
+      categoryMatch = matchesSearch(`${b.category || ''} ${b.device || ''}`, activeCategory);
     }
 
-    // Buscador: nombre, categoría o nicho.
-    const q = searchQuery.trim().toLowerCase();
-    const textMatch = !q || `${b.name || b.user || ''} ${b.category || b.device || ''}`
-      .toLowerCase()
-      .includes(q);
+    // Buscador: nombre, categoría o nicho. Tolerante a acentos/plurales:
+    // "Cafeteria" tiene que encontrar "626 Café".
+    const textMatch = matchesSearch(
+      `${b.name || b.user || ''} ${b.category || ''} ${b.device || ''}`,
+      searchQuery,
+    );
 
     return categoryMatch && textMatch;
   }), [businesses, activeCategory, searchQuery]);
@@ -239,7 +240,10 @@ export default function InteractiveMap({
     }
     // Default fallback: search query
     else {
-      const match = businesses.find(b => (b.name || '').toLowerCase().includes(lower) || (b.category || '').toLowerCase().includes(lower));
+      const match = businesses.find(b => matchesSearch(
+        `${b.name || ''} ${b.category || ''} ${b.device || ''}`,
+        lower,
+      ));
       if (match && match.lat && match.lng && engineRef.current) {
         const distText = match.distance ? `a ${match.distance} km` : 'en el mapa';
         const reply = `Encontré ${match.name} ${distText} 🐰`;
@@ -557,6 +561,23 @@ export default function InteractiveMap({
 
   const totalBunzInZone = filteredBusinesses.reduce((sum, b) => sum + (b.rewardPercentage || b.reward_percentage || 0), 0);
 
+  // Estado de la tarjeta: mismo criterio content-aware que el pin.
+  const selectedIsClosed = selected?.openState === 'CLOSED' || selected?.openState === 'NO_TILL';
+  const selectedStatusLabel =
+    selected?.openState === 'CLOSED'
+      ? 'Cerrado'
+      : selected?.openState === 'NO_TILL'
+        ? 'Sin caja'
+        : selected?.openState === 'EXTENDED'
+          ? 'Atendiendo'
+          : 'Abierto';
+  const selectedStatusClass =
+    selected?.openState === 'CLOSED'
+      ? 'text-rose-300/80'
+      : selected?.openState === 'NO_TILL'
+        ? 'text-amber-400'
+        : 'text-emerald-400';
+
   return (
     <div 
       className="w-full h-full relative overflow-hidden select-none" 
@@ -566,14 +587,16 @@ export default function InteractiveMap({
         .maplibregl-canvas { outline: none; }
         .rabbitty-map-credit {
           position: absolute;
-          bottom: 6px;
-          left: 8px;
+          bottom: 4px;
+          left: 6px;
           z-index: 3;
-          font-size: 9px;
+          font-size: 8px;
           letter-spacing: 0.02em;
-          padding: 2px 6px;
-          border-radius: 6px;
+          padding: 1px 5px;
+          border-radius: 5px;
           pointer-events: none;
+          white-space: nowrap;
+          opacity: 0.62;
           color: ${isDark ? 'rgba(255,255,255,0.42)' : 'rgba(15,10,20,0.42)'};
           background: ${isDark ? 'rgba(8,5,14,0.45)' : 'rgba(255,255,255,0.6)'};
         }
@@ -639,7 +662,8 @@ export default function InteractiveMap({
         </div>
       )}
 
-      {/* Atribución mínima de los tiles (OpenFreeMap sirve datos de OSM) */}
+      {/* Atribución legal de los tiles (OpenFreeMap sirve datos de OSM). No se
+          puede ocultar sin incumplir sus términos; se deja discreta y legible. */}
       <span className="rabbitty-map-credit">
         {engineKind === 'maplibre' ? '© OpenStreetMap · OpenFreeMap' : '© OpenStreetMap'}
       </span>
@@ -773,6 +797,19 @@ export default function InteractiveMap({
             />
             <button
               type="button"
+              onClick={() => {
+                PlatformBridge.hapticFeedback('light');
+                setBunzyOpen(true);
+              }}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-none text-white transition-transform active:scale-95"
+              style={{ background: 'linear-gradient(135deg, #E91E63 0%, #8E24AA 100%)' }}
+              title="Abrir Bunzy"
+              aria-label="Abrir Bunzy"
+            >
+              <Sparkles size={15} />
+            </button>
+            <button
+              type="button"
               onClick={toggleSpeechRecognition}
               className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-none transition-all active:scale-95 ${
                 isListening ? 'bg-[#E91E63] text-white animate-pulse' : 'bg-(--bg-subtle) text-(--text-primary)'
@@ -792,23 +829,8 @@ export default function InteractiveMap({
         </div>
       </div>
 
-      {/* Bunzy: un botón flotante, no una barra de sugerencias */}
-      <button
-        type="button"
-        onClick={() => {
-          PlatformBridge.hapticFeedback('light');
-          setBunzyOpen(true);
-        }}
-        className="absolute right-4 z-20 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/15 shadow-xl active:scale-90 transition-transform"
-        style={{
-          top: PlatformBridge.isTelegram() ? 175 : 180,
-          background: 'linear-gradient(135deg, #E91E63 0%, #8E24AA 100%)',
-        }}
-        aria-label="Abrir Bunzy"
-        title="Bunzy"
-      >
-        <Sparkles size={20} className="text-white" />
-      </button>
+      {/* Bunzy vive DENTRO del buscador (ver el botón de chispas), no como
+          un FAB suelto que tapaba el mapa. */}
 
       {/* Selected Business Action Card (Positioned cleanly ABOVE the bottom filter dock) */}
       {selected && (
@@ -867,6 +889,8 @@ export default function InteractiveMap({
                   borderColor: isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.08)',
                   background: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.7)',
                   boxShadow: '0 4px 14px rgba(0,0,0,0.18)',
+                  filter: selectedIsClosed ? 'grayscale(1)' : undefined,
+                  opacity: selectedIsClosed ? 0.85 : 1,
                 }}
               >
                 {selected.logoUrl || selected.imageUrl ? (
@@ -931,17 +955,16 @@ export default function InteractiveMap({
               </button>
             </div>
 
-            {/* Micro Details Row: Horario / Dirección */}
-            {(selected.address || selected.startTime) && (
-              <div className="pt-2 border-t border-(--border-subtle) flex items-center justify-between text-[11px] text-(--text-muted) font-medium">
-                <span className="truncate max-w-[70%]">
+            {/* Micro Details Row: Horario / Dirección / Estado real */}
+            {(selected.address || selected.startTime || selected.openState) && (
+              <div className="pt-2 border-t border-(--border-subtle) flex items-center justify-between gap-2 text-[11px] text-(--text-muted) font-medium">
+                <span className="truncate max-w-[58%]">
                   📍 {selected.address || 'Ubicación física'}
                 </span>
-                {selected.startTime && selected.endTime && (
-                  <span className="shrink-0 text-emerald-400 font-bold">
-                    Abierto • {selected.startTime} - {selected.endTime}
-                  </span>
-                )}
+                <span className={`shrink-0 font-bold ${selectedStatusClass}`}>
+                  {selectedStatusLabel}
+                  {selected.startTime && selected.endTime ? ` • ${selected.startTime}–${selected.endTime}` : ''}
+                </span>
               </div>
             )}
           </div>

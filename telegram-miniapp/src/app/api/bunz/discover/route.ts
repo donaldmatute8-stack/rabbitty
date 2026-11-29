@@ -9,6 +9,7 @@ import { withinExtendedGraceForBusiness } from '@/lib/orderingStatus';
 import { resolveBusinessCover } from '@/lib/businessCover';
 import { offerAvailableUnits, pickOfferForCard } from '@rabbitty/api/services/offers';
 import { getAuthenticatedUser } from '@/lib/serverAuth';
+import { matchesSearch } from '@/lib/searchText';
 
 export const dynamic = 'force-dynamic';
 
@@ -166,10 +167,9 @@ export async function GET(req: Request) {
     const items = businesses
       .filter((b) => {
         if (!q) return true;
-        return (
-          b.name?.toLowerCase().includes(q) ||
-          b.category?.toLowerCase().includes(q) ||
-          b.niche?.toLowerCase().includes(q)
+        return matchesSearch(
+          `${b.name || ''} ${b.category || ''} ${b.niche || ''}`,
+          q,
         );
       })
       .map((b) => {
