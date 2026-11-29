@@ -49,11 +49,7 @@ export async function GET() {
       try {
         const [openShifts, posRows] = await Promise.all([
           restaurantDb
-            .select({
-              businessId: restaurants.businessId,
-              branchName: branches.name,
-              isActive: branches.isActive,
-            })
+            .select({ businessId: restaurants.businessId })
             .from(cashShifts)
             .innerJoin(branches, eq(branches.id, cashShifts.branchId))
             .innerJoin(restaurants, eq(restaurants.id, branches.restaurantId))
@@ -63,13 +59,7 @@ export async function GET() {
             .from(restaurants)
             .where(inArray(restaurants.businessId, businessIds)),
         ]);
-        // Una caja abierta en una sucursal sandbox/archivada no hace "abierto"
-        // al negocio: misma regla que discover y el checkout.
-        openShiftByBusiness = new Set(
-          openShifts
-            .filter((r) => r.isActive !== false && !/sandbox|entrenamiento|prueba|test/i.test(r.branchName || ''))
-            .map((r) => r.businessId),
-        );
+        openShiftByBusiness = new Set(openShifts.map((r) => r.businessId));
         hasPosByBusiness = new Set(posRows.map((r) => r.businessId));
       } catch (shiftErr) {
         console.error('[FEED] no se pudo leer el estado de caja:', shiftErr);
