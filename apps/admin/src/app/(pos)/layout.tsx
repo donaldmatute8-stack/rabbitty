@@ -102,6 +102,11 @@ export default function PosLayout({ children }: { children: React.ReactNode }) {
     enabled: operatorGate,
     retry: false,
     staleTime: 30 * 1000,
+    // El turno vence a las 16 h. Sin este poll, una terminal que se queda
+    // abierta conserva el estado "activo" en caché y el candado de PIN nunca
+    // reaparece; al cobrar, el servidor ya no resuelve el turno y responde
+    // "Tu rol (Sin turno) no permite cobrar".
+    refetchInterval: 60 * 1000,
     refetchOnWindowFocus: true,
   });
 

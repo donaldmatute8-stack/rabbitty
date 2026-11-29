@@ -670,6 +670,10 @@ export default function PosPage() {
   const { data: operatorStatus } = trpc.posOperators.status.useQuery(undefined, {
     retry: false,
     enabled: isTerminalDevice,
+    // Mismo poll que el layout: detecta el vencimiento del turno antes de que
+    // el cajero intente cobrar con un token vencido.
+    refetchInterval: 60 * 1000,
+    refetchOnWindowFocus: true,
   });
 
   // Aviso informativo de re-onboarding (no bloquea el POS). Una sola vez por

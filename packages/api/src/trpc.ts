@@ -253,6 +253,14 @@ export function posPermission(permission: PosPermission) {
 
     const role = resolvePosRole(ctx);
     if (!role || !hasPosPermission(role, permission)) {
+      // Terminal sin turno: el mensaje genérico ("Sin turno no permite
+      // cobrar") no le dice al cajero qué hacer. Se le pide abrir turno.
+      if (!role && ctx.posAuth?.method === "terminal") {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Tu turno expiró o no está iniciado. Inicia turno con tu PIN para continuar.",
+        });
+      }
       throw new TRPCError({
         code: "FORBIDDEN",
         message: `Tu rol${role ? ` (${posRoleLabel(role)})` : ""} no permite ${posPermissionLabel(permission)}.`,
