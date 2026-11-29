@@ -34,14 +34,6 @@ export interface MapBusiness {
   logoUrl?: string;
   startTime?: string;
   endTime?: string;
-  timezone?: string;
-  /**
-   * Estado operativo real (horario + caja). `undefined` = desconocido: el pin
-   * no se marca como cerrado si el backend no pudo resolverlo.
-   */
-  openState?: 'OPEN' | 'NO_TILL' | 'EXTENDED' | 'CLOSED';
-  scheduleOpen?: boolean;
-  cashShiftOpen?: boolean | null;
 }
 
 export interface MapEngineOptions {

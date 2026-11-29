@@ -8,7 +8,6 @@ import { PlatformBridge } from '@/lib/platform';
 import FeedCard from '@/components/ui/FeedCard';
 import { SkeletonCard } from '@/components/ui/Skeleton';
 import EmptyState from '@/components/ui/EmptyState';
-import { matchesSearch } from '@/lib/searchText';
 
 /**
  * ── Bunz · feed social + capa Bunz ──────────────────────────────────────────
@@ -26,9 +25,6 @@ interface Biz {
   label: string;
   bunz: number;
   imageUrl: string;
-  logoUrl?: string | null;
-  category?: string;
-  niche?: string;
   hops: number;
   savedCount: number;
   sharedCount: number;
@@ -102,12 +98,12 @@ export default function BunzFeed({ isDark, userLat, userLng, fallbackBalance = 0
   }, [load, refreshKey]);
 
   const filtered = useMemo(() => {
-    if (!query.trim()) return businesses;
-    return businesses.filter((b) =>
-      matchesSearch(
-        `${b.user || ''} ${b.device || ''} ${b.category || ''} ${b.niche || ''}`,
-        query,
-      ),
+    const q = query.trim().toLowerCase();
+    if (!q) return businesses;
+    return businesses.filter(
+      (b) =>
+        b.user?.toLowerCase().includes(q) ||
+        b.device?.toLowerCase().includes(q),
     );
   }, [businesses, query]);
 
@@ -206,7 +202,6 @@ export default function BunzFeed({ isDark, userLat, userLng, fallbackBalance = 0
             label={b.label}
             bunz={b.bunz}
             imageUrl={b.imageUrl}
-            logoUrl={b.logoUrl}
             initialHops={b.hops}
             initialSavedCount={b.savedCount}
             initialSharedCount={b.sharedCount}

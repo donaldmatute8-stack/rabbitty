@@ -56,14 +56,7 @@ interface FeedItem {
   imageUrl?: string;
   distance?: number;
   reward_percentage: number;
-  rewardPercentage?: number;
-  logoUrl?: string;
   logo_base64?: string;
-  category?: string;
-  timezone?: string;
-  openState?: 'OPEN' | 'NO_TILL' | 'EXTENDED' | 'CLOSED';
-  scheduleOpen?: boolean;
-  cashShiftOpen?: boolean | null;
   hops?: number;
   savedCount?: number;
   sharedCount?: number;
@@ -499,40 +492,6 @@ export default function FeedPage() {
       active = false;
     };
   }, [activeTab, refreshKey]);
-
-  // Prefetch del feed: el mapa se abre con datos ya en memoria. Antes el fetch
-  // arrancaba al entrar a Freehands y el pin aparecía después de la red.
-  const feedPrefetched = useRef(false);
-  useEffect(() => {
-    if (feedPrefetched.current) return;
-    feedPrefetched.current = true;
-    let active = true;
-    const timer = setTimeout(() => {
-      fetch('/api/feed')
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (!active || !data?.success || !Array.isArray(data.data)) return;
-          setPosts(data.data);
-          try {
-            localStorage.setItem('rabbitty_feed_cache_v1', JSON.stringify(data.data));
-          } catch {}
-        })
-        .catch(() => {});
-    }, 400);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, []);
-
-  // Preload del chunk del mapa (MapLibre pesa). Así al tocar "Mapa" el motor
-  // ya está descargado y el pin no espera a la red + al chunk.
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      void import('@/features/map/InteractiveMap').catch(() => {});
-    }, 2000);
-    return () => clearTimeout(timer);
-  }, []);
 
   // Refresh compartido: Ra-menu (botón inferior) y pull-to-refresh del home
   // ejecutan EXACTAMENTE esto — sube al tope (aunque estés más abajo), dispara

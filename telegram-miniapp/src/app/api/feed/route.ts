@@ -3,11 +3,7 @@ import { db } from '@/db';
 
 import { ownedBusinesses, affiliateCampaigns } from '@/db/schema';
 import { desc, eq, inArray, and, gt, gte } from 'drizzle-orm';
-import { restaurantDb } from '@/db/restaurant';
-import { branches, restaurants, cashShifts } from '@rabbitty/database-restaurant/schema';
 import { resolveBusinessCover } from '@/lib/businessCover';
-import { isBusinessOpen } from '@/lib/chat';
-import { withinExtendedGraceForBusiness } from '@/lib/orderingStatus';
 
 // H-COVER-SSOT: el feed es dato vivo (cover/negocios cambian). Sin esto Next
 // puede servir la respuesta cacheada del build y la portada nueva no aparece.
@@ -34,37 +30,6 @@ export async function GET() {
 
     const businessIds = businesses.map(b => b.id);
     const boostMap = new Map<string, { rewardPercentage: number; headline: string }>();
-
-    // ── Estado operativo (horario + caja) ────────────────────────────────────
-    // El mapa mostraba "Abierto" mirando SOLO el horario, así que un local con
-    // el turno de caja cerrado seguía pintado como abierto. Se consulta en una
-    // sola pasada qué sucursales tienen caja abierta. Si la DB de restaurante
-    // falla, el estado queda `undefined` (desconocido) en vez de inventar
-    // "cerrado": el mapa enseña el pin normal sin badge.
-    let openShiftByBusiness: Set<string> | null = null;
-    // Qué negocios tienen restaurante/POS: solo esos dependen de la caja.
-    // Un negocio LITE (solo Bunz) no tiene turnos y debe evaluarse por horario.
-    let hasPosByBusiness: Set<string> | null = null;
-    if (businessIds.length > 0) {
-      try {
-        const [openShifts, posRows] = await Promise.all([
-          restaurantDb
-            .select({ businessId: restaurants.businessId })
-            .from(cashShifts)
-            .innerJoin(branches, eq(branches.id, cashShifts.branchId))
-            .innerJoin(restaurants, eq(restaurants.id, branches.restaurantId))
-            .where(and(inArray(restaurants.businessId, businessIds), eq(cashShifts.status, 'OPEN'))),
-          restaurantDb
-            .select({ businessId: restaurants.businessId })
-            .from(restaurants)
-            .where(inArray(restaurants.businessId, businessIds)),
-        ]);
-        openShiftByBusiness = new Set(openShifts.map((r) => r.businessId));
-        hasPosByBusiness = new Set(posRows.map((r) => r.businessId));
-      } catch (shiftErr) {
-        console.error('[FEED] no se pudo leer el estado de caja:', shiftErr);
-      }
-    }
 
     if (businessIds.length > 0) {
       const now = new Date();
@@ -101,33 +66,6 @@ export async function GET() {
       const boost = boostMap.get(b.id);
       const effectiveReward = boost ? Math.max(b.rewardPercentage, boost.rewardPercentage) : b.rewardPercentage;
 
-      // Estado content-aware: mismo criterio que la ficha y el checkout.
-      const scheduleOpen = isBusinessOpen(b);
-      const scheduleOnly = b.participationModel === 'LITE';
-      const hasPos = hasPosByBusiness?.has(b.id) ?? false;
-      const stateKnown = openShiftByBusiness !== null && hasPosByBusiness !== null;
-      const cashShiftOpen = hasPos
-        ? (openShiftByBusiness ? openShiftByBusiness.has(b.id) : null)
-        : null;
-      let openState: 'OPEN' | 'NO_TILL' | 'EXTENDED' | 'CLOSED' | undefined;
-      if (scheduleOnly) {
-        // Solo perfil Bunz: manda el horario, no la caja.
-        openState = scheduleOpen ? 'OPEN' : 'CLOSED';
-      } else if (!stateKnown) {
-        openState = undefined; // DB de restaurante caída: no inventar estado
-      } else if (!hasPos) {
-        // Sin POS no hay turno de caja: se evalúa por horario.
-        openState = scheduleOpen ? 'OPEN' : 'CLOSED';
-      } else if (scheduleOpen && cashShiftOpen) {
-        openState = 'OPEN';
-      } else if (scheduleOpen && !cashShiftOpen) {
-        openState = 'NO_TILL';
-      } else if (!scheduleOpen && cashShiftOpen && withinExtendedGraceForBusiness(b)) {
-        openState = 'EXTENDED';
-      } else {
-        openState = 'CLOSED';
-      }
-
       return {
         id: b.id,
         user: b.name,
@@ -155,11 +93,7 @@ export async function GET() {
         sharedCount: b.sharedCount || 0,
         activeDays,
         startTime: b.startTime,
-        endTime: b.endTime,
-        timezone: b.timezone,
-        scheduleOpen,
-        cashShiftOpen,
-        openState,
+        endTime: b.endTime
       };
     });
 

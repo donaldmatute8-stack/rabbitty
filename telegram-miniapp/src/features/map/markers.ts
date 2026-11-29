@@ -68,13 +68,10 @@ export interface PinBusiness {
   givesBunz?: boolean;
   gives_bunz?: boolean;
   logoUrl?: string | null;
-  openState?: 'OPEN' | 'NO_TILL' | 'EXTENDED' | 'CLOSED';
 }
 
 /** Color del pin según la recompensa (lo usan pines y clusters). */
 export function pinColor(a: PinBusiness): string {
-  // Cerrado / sin caja: el cluster también pierde el color de recompensa.
-  if (a.openState === 'CLOSED' || a.openState === 'NO_TILL') return '#8C8C99';
   const rw = a.rewardPercentage || a.reward_percentage || 0;
   const isStockOnly = (a.acceptsBunz || a.accepts_bunz) && !(a.givesBunz || a.gives_bunz);
   return isStockOnly ? '#E91E63' : RARITY[getRarity(rw)].color;
@@ -86,20 +83,11 @@ export function markerHTML(a: PinBusiness, selected: boolean, isDark: boolean) {
   const rwRaw = Number(a.rewardPercentage ?? a.reward_percentage ?? 0);
   const rw = Number.isFinite(rwRaw) ? Math.max(0, Math.min(100, rwRaw)) : 0;
   const isStockOnly = (a.acceptsBunz || a.accepts_bunz) && !(a.givesBunz || a.gives_bunz);
-  const base = isStockOnly ? { color: '#E91E63', label: 'Stock' } : RARITY[getRarity(rw)];
-
-  // ── Content-aware: un local cerrado no se pinta como una recompensa viva ──
-  // `undefined` = estado desconocido (backend sin caja / error): pin normal.
-  const offDuty = a.openState === 'CLOSED' || a.openState === 'NO_TILL';
-  const offLabel = a.openState === 'NO_TILL' ? 'SIN CAJA' : 'CERRADO';
-  const color = offDuty ? '#8C8C99' : base.color;
-
+  const r = isStockOnly ? { color: '#E91E63', label: 'Stock' } : RARITY[getRarity(rw)];
   const sz = selected ? 52 : 44;
-  const glowSize = offDuty
-    ? `0 0 0 2px ${isDark ? '#0D0914' : '#FFFFFF'}, 0 0 10px rgba(0,0,0,0.22)`
-    : selected
-      ? `0 0 0 3px ${isDark ? '#0D0914' : '#FFFFFF'}, 0 0 18px ${color}, 0 0 32px ${color}77`
-      : `0 0 0 2px ${isDark ? '#0D0914' : '#FFFFFF'}, 0 0 10px ${color}88, 0 0 18px ${color}33`;
+  const glowSize = selected
+    ? `0 0 0 3px ${isDark ? '#0D0914' : '#FFFFFF'}, 0 0 18px ${r.color}, 0 0 32px ${r.color}77`
+    : `0 0 0 2px ${isDark ? '#0D0914' : '#FFFFFF'}, 0 0 10px ${r.color}88, 0 0 18px ${r.color}33`;
   const scale = selected ? 'scale(1.15)' : 'scale(1)';
   const icon = isStockOnly ? '🎁' : getIcon(a.category || a.device);
   const logo = safeLogoUrl(a.logoUrl);
@@ -107,20 +95,18 @@ export function markerHTML(a: PinBusiness, selected: boolean, isDark: boolean) {
     ? `<img src="${logo}" alt="" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block" />`
     : icon;
 
-  const badgeHtml = offDuty
-    ? `<div style="position:absolute;top:-20px;left:50%;transform:translateX(-50%);background:#3A3A46;color:#E8E8EF;border:1px solid rgba(255,255,255,0.18);font-size:9px;font-weight:900;padding:2px 8px;border-radius:100px;white-space:nowrap;letter-spacing:.4px;box-shadow:0 2px 10px rgba(0,0,0,0.45)">${offLabel}</div>`
-    : isStockOnly
-      ? `<div style="position:absolute;top:-20px;left:50%;transform:translateX(-50%);background:#E91E63;color:#fff;font-size:9px;font-weight:900;padding:2px 8px;border-radius:100px;white-space:nowrap;letter-spacing:.3px;box-shadow:0 2px 10px rgba(233,30,99,0.5)">STOCK</div>`
-      : `<div style="position:absolute;top:-20px;left:50%;transform:translateX(-50%);background:${color};color:${getRarity(rw) === 'legendary' ? '#111' : '#0D0D1A'};font-size:9px;font-weight:900;padding:2px 8px;border-radius:100px;white-space:nowrap;letter-spacing:.3px;box-shadow:0 2px 10px ${color}88">+${rw}%</div>`;
+  const badgeHtml = isStockOnly
+    ? `<div style="position:absolute;top:-20px;left:50%;transform:translateX(-50%);background:#E91E63;color:#fff;font-size:9px;font-weight:900;padding:2px 8px;border-radius:100px;white-space:nowrap;letter-spacing:.3px;box-shadow:0 2px 10px rgba(233,30,99,0.5)">STOCK</div>`
+    : `<div style="position:absolute;top:-20px;left:50%;transform:translateX(-50%);background:${r.color};color:${getRarity(rw) === 'legendary' ? '#111' : '#0D0D1A'};font-size:9px;font-weight:900;padding:2px 8px;border-radius:100px;white-space:nowrap;letter-spacing:.3px;box-shadow:0 2px 10px ${r.color}88">+${rw}%</div>`;
 
   return `
     <div style="position:relative;display:flex;flex-direction:column;align-items:center;transform:${scale};transition:transform 0.25s cubic-bezier(.34,1.56,.64,1)">
       ${badgeHtml}
-      <div style="width:${sz}px;height:${sz}px;border-radius:50%;background:${isDark ? 'linear-gradient(145deg,#1E142B,#0F0A18)' : '#FFFFFF'};display:flex;align-items:center;justify-content:center;font-size:${selected ? 22 : 18}px;box-shadow:${glowSize};border:2px solid ${color};transition:all .25s;overflow:hidden;filter:${offDuty ? 'grayscale(1) brightness(0.78)' : 'none'};opacity:${offDuty ? 0.86 : 1}">
+      <div style="width:${sz}px;height:${sz}px;border-radius:50%;background:${isDark ? 'linear-gradient(145deg,#1E142B,#0F0A18)' : '#FFFFFF'};display:flex;align-items:center;justify-content:center;font-size:${selected ? 22 : 18}px;box-shadow:${glowSize};border:2px solid ${r.color};transition:all .25s;overflow:hidden">
         ${inner}
       </div>
-      <div style="width:2px;height:9px;background:linear-gradient(${color},transparent);margin-top:-1px"></div>
-      <div style="width:6px;height:6px;border-radius:50%;background:${color};box-shadow:0 0 8px ${color};margin-top:-2px"></div>
+      <div style="width:2px;height:9px;background:linear-gradient(${r.color},transparent);margin-top:-1px"></div>
+      <div style="width:6px;height:6px;border-radius:50%;background:${r.color};box-shadow:0 0 8px ${r.color};margin-top:-2px"></div>
     </div>`;
 }
 

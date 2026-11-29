@@ -178,7 +178,7 @@ export async function createMapLibreEngine(opts: MapEngineOptions): Promise<MapE
     const signature = businesses
       .map((b) => {
         const p = coordsOf(b);
-        return p ? `${b.id}:${p.lat.toFixed(5)}:${p.lng.toFixed(5)}:${pinColor(b)}:${b.openState ?? ''}` : '';
+        return p ? `${b.id}:${p.lat.toFixed(5)}:${p.lng.toFixed(5)}` : '';
       })
       .join('|');
     // Cambiar solo la selección no debe reenviar el dataset al worker.
@@ -258,7 +258,7 @@ export async function createMapLibreEngine(opts: MapEngineOptions): Promise<MapE
 
     for (const v of visible) {
       const isSel = selectedId === v.b.id;
-      const signature = `${isSel ? 1 : 0}|${isDark ? 1 : 0}|${v.b.logoUrl || ''}|${v.b.rewardPercentage ?? v.b.reward_percentage ?? 0}|${v.b.openState ?? ''}`;
+      const signature = `${isSel ? 1 : 0}|${isDark ? 1 : 0}|${v.b.logoUrl || ''}|${v.b.rewardPercentage ?? v.b.reward_percentage ?? 0}`;
       const existing = markers.get(v.b.id);
 
       if (existing) {
@@ -303,10 +303,6 @@ export async function createMapLibreEngine(opts: MapEngineOptions): Promise<MapE
   map.on('moveend', scheduleSync);
   map.on('zoomend', scheduleSync);
   map.on('resize', scheduleSync);
-  // Durante un flyTo/fit el pin debe aparecer mientras el mapa se mueve, no
-  // solo al terminar la animación (era la causa del "ratito" sin pin).
-  map.on('move', scheduleSync);
-  map.on('idle', scheduleSync);
 
   map.on('style.load', () => {
     ensureLayers();
@@ -421,11 +417,7 @@ export async function createMapLibreEngine(opts: MapEngineOptions): Promise<MapE
       businesses = items;
       selectedId = sel;
       pushData();
-      // Si el estilo aún no está listo, `syncMarkers` sale temprano: se
-      // reintenta en el siguiente idle para que el pin no espere a un move.
-      if (map.isStyleLoaded()) syncMarkers();
-      else map.once('idle', scheduleSync);
-      scheduleSync();
+      syncMarkers();
     },
   };
 }
