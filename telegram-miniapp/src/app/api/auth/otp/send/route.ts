@@ -6,11 +6,10 @@ import crypto from 'crypto';
 import { sendEmail, getOtpEmailTemplate } from '@/lib/email';
 import { rateLimit, getClientIp, hashOtp } from '@/lib/otp';
 import {
-  isOtpSmsConfigured,
+  isSmsConfiguredFor,
   isTelegramGatewayConfigured,
-  sendSignalWireSms,
+  sendSms,
   sendTelegramGatewayCode,
-  signalWireOtpFrom,
 } from '@/lib/sms';
 
 const EMAIL_RESEND_COOLDOWN_MS = 60 * 1000;
@@ -163,7 +162,7 @@ export async function POST(req: NextRequest) {
     const isDev = process.env.NODE_ENV === 'development';
     const hasEmail = !isGenericPhoneEmail && Boolean(email);
     const hasTelegramBot = Boolean(telegramId && process.env.TELEGRAM_BOT_TOKEN);
-    const hasSms = Boolean(phone && isOtpSmsConfigured());
+    const hasSms = Boolean(phone && isSmsConfiguredFor(phone));
     const hasGateway = Boolean(phone && isTelegramGatewayConfigured());
 
     let delivered = false;
@@ -210,10 +209,9 @@ export async function POST(req: NextRequest) {
 
     const deliverSms = async (): Promise<boolean> => {
       if (!hasSms || !phone) return false;
-      const result = await sendSignalWireSms({
+      const result = await sendSms({
         to: phone,
         body: `Rabbitty: tu código es ${code}. Vence en 10 min. No lo compartas.`,
-        from: signalWireOtpFrom(),
       });
       if (!result.ok) {
         console.error('[OTP SEND] SMS dispatch failed:', result.error);

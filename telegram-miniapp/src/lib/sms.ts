@@ -41,6 +41,79 @@ export function isTelegramGatewayConfigured(): boolean {
   return Boolean(process.env.TELEGRAM_GATEWAY_TOKEN);
 }
 
+/** TextBee: gateway SMS open source con un Android + SIM (México). */
+export function isTextbeeConfigured(): boolean {
+  return Boolean(process.env.TEXTBEE_API_KEY);
+}
+
+export type SmsProvider = 'textbee' | 'signalwire';
+
+/**
+ * Elige el proveedor por destino:
+ * - México (+52): TextBee (SignalWire NO envía a MX; soporte lo confirmó).
+ * - EE. UU./Canadá (+1): SignalWire primero; TextBee como respaldo.
+ * - Resto: TextBee; si no, SignalWire.
+ */
+export function smsProviderFor(phone: string): SmsProvider | null {
+  if (!phone) return null;
+  if (phone.startsWith('+52')) return isTextbeeConfigured() ? 'textbee' : null;
+  if (phone.startsWith('+1')) {
+    if (isSignalWireConfigured()) return 'signalwire';
+    return isTextbeeConfigured() ? 'textbee' : null;
+  }
+  if (isTextbeeConfigured()) return 'textbee';
+  return isSignalWireConfigured() ? 'signalwire' : null;
+}
+
+export function isSmsConfiguredFor(phone: string): boolean {
+  return smsProviderFor(phone) !== null;
+}
+
+async function sendTextbeeSms(opts: {
+  to: string;
+  body: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const key = process.env.TEXTBEE_API_KEY;
+  if (!key) return { ok: false, error: 'textbee_not_configured' };
+  const base = (process.env.TEXTBEE_BASE_URL || 'https://api.textbee.dev/api/v1').replace(/\/+$/, '');
+  const deviceId = process.env.TEXTBEE_DEVICE_ID;
+
+  try {
+    const res = await fetch(`${base}/gateway/send-sms`, {
+      method: 'POST',
+      headers: { 'x-api-key': key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        recipients: [opts.to],
+        message: opts.body,
+        ...(deviceId ? { deviceId } : {}),
+      }),
+    });
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => '')).slice(0, 200);
+      console.error('[SMS] TextBee error', res.status, maskPhone(opts.to), detail);
+      return { ok: false, error: `textbee_${res.status}` };
+    }
+    return { ok: true };
+  } catch (err) {
+    console.error('[SMS] TextBee exception', maskPhone(opts.to), err);
+    return { ok: false, error: 'textbee_exception' };
+  }
+}
+
+/** Envía por el proveedor correcto según el país del destinatario. */
+export async function sendSms(opts: {
+  to: string;
+  body: string;
+  from?: string | null;
+}): Promise<{ ok: boolean; error?: string; provider?: SmsProvider }> {
+  const provider = smsProviderFor(opts.to);
+  if (!provider) return { ok: false, error: 'sms_not_configured' };
+  if (provider === 'textbee') {
+    return { ...(await sendTextbeeSms(opts)), provider };
+  }
+  return { ...(await sendSignalWireSms(opts)), provider };
+}
+
 function maskPhone(phone: string): string {
   const tail = phone.replace(/\D/g, '').slice(-4);
   return `***${tail}`;

@@ -6,7 +6,7 @@ import { db } from '@/db';
 import { users, verificationTokens } from '@/db/schema';
 import { sendEmail, getTwoFactorEmailTemplate } from '@/lib/email';
 import { hashOtp, rateLimit } from '@/lib/otp';
-import { isSignalWireConfigured, sendSignalWireSms } from '@/lib/sms';
+import { isSmsConfiguredFor, sendSms } from '@/lib/sms';
 
 export type TwoFactorMethod = 'email' | 'phone' | 'totp';
 export type UserRow = typeof users.$inferSelect;
@@ -146,7 +146,7 @@ function challengeId(userId: string, method: 'email' | 'phone') {
 }
 
 export function phoneChannel(user: Pick<UserRow, 'phoneNumber' | 'telegramId'>): 'sms' | 'telegram' | null {
-  if (user.phoneNumber && isSignalWireConfigured()) return 'sms';
+  if (user.phoneNumber && isSmsConfiguredFor(user.phoneNumber)) return 'sms';
   if (user.telegramId && process.env.TELEGRAM_BOT_TOKEN) return 'telegram';
   return null;
 }
@@ -200,7 +200,7 @@ export async function sendChallenge(
     if (ch === 'sms') {
       channel = 'sms';
       hint = maskPhone(user.phoneNumber!);
-      delivered = (await sendSignalWireSms({ to: user.phoneNumber!, body: text })).ok;
+      delivered = (await sendSms({ to: user.phoneNumber!, body: text })).ok;
     } else {
       channel = 'telegram';
       hint = 'tu Telegram';
