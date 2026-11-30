@@ -5,6 +5,13 @@ import { eq, or, sql } from 'drizzle-orm';
 import crypto from 'crypto';
 import { sendEmail, getOtpEmailTemplate } from '@/lib/email';
 import { rateLimit, getClientIp, hashOtp } from '@/lib/otp';
+import {
+  isOtpSmsConfigured,
+  isTelegramGatewayConfigured,
+  sendSignalWireSms,
+  sendTelegramGatewayCode,
+  signalWireOtpFrom,
+} from '@/lib/sms';
 
 const EMAIL_RESEND_COOLDOWN_MS = 60 * 1000;
 const IP_SEND_LIMIT = 20;
@@ -14,6 +21,14 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const rawInput = (body?.input || body?.email || '').trim();
+    // Canal preferido por el usuario. `auto` conserva el comportamiento actual:
+    // correo si la cuenta lo tiene, luego Telegram vinculado y al final SMS.
+    const requestedChannel = typeof body?.channel === 'string' ? body.channel : 'auto';
+    const otpChannel: 'auto' | 'sms' | 'telegram' | 'email' = ['auto', 'sms', 'telegram', 'email'].includes(
+      requestedChannel,
+    )
+      ? requestedChannel
+      : 'auto';
 
     if (!rawInput) {
       return NextResponse.json({ error: 'Por favor ingresa un correo o número celular válido.' }, { status: 400 });
@@ -139,50 +154,105 @@ export async function POST(req: NextRequest) {
       } catch {}
     }
 
-    console.log(`[MINIAPP OTP GENERATED] Mode: ${mode} | Target: ${rawInput} | Code: ${code.slice(0, 2)}****`);
+    const maskTarget = rawInput.includes('@')
+      ? rawInput.replace(/^(.)(.*)(@.*)$/, (_match: string, first: string, _middle: string, domain: string) => `${first}***${domain}`)
+      : `***${rawInput.replace(/\D/g, '').slice(-4)}`;
+    console.log(`[MINIAPP OTP GENERATED] Mode: ${mode} | Channel: ${otpChannel} | Target: ${maskTarget}`);
 
-    // Entregar el código por el canal disponible: email real o bot de Telegram.
     const isGenericPhoneEmail = email.endsWith('@phone.rabbitty.me');
-    let delivered = false;
-    let deliveryChannel: 'email' | 'telegram' | 'dev' = 'dev';
+    const isDev = process.env.NODE_ENV === 'development';
+    const hasEmail = !isGenericPhoneEmail && Boolean(email);
+    const hasTelegramBot = Boolean(telegramId && process.env.TELEGRAM_BOT_TOKEN);
+    const hasSms = Boolean(phone && isOtpSmsConfigured());
+    const hasGateway = Boolean(phone && isTelegramGatewayConfigured());
 
-    if (!isGenericPhoneEmail) {
+    let delivered = false;
+    let deliveryChannel: 'email' | 'telegram' | 'telegram_gateway' | 'sms' | 'dev' = 'dev';
+    let fallbackFrom: 'sms' | 'telegram' | null = null;
+
+    const deliverEmail = async (): Promise<boolean> => {
+      if (!hasEmail) return false;
       const emailResult = await sendEmail({
         to: email,
         subject: `🔑 ${code} es tu código de acceso Rabbitty`,
         html: getOtpEmailTemplate(code),
       });
-      if (emailResult.ok) {
-        delivered = true;
-        deliveryChannel = 'email';
-      } else {
+      if (!emailResult.ok) {
         console.error('[OTP SEND] Email dispatch failed:', emailResult.error);
+        return false;
       }
-    } else if (telegramId) {
-      const botToken = process.env.TELEGRAM_BOT_TOKEN;
-      if (botToken) {
-        try {
-          const botRes = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              chat_id: telegramId,
-              text: `🔑 Tu código de acceso Rabbitty es: ${code}\n\nExpira en 10 minutos. No lo compartas con nadie.`,
-            }),
-          });
-          if (botRes.ok) {
-            delivered = true;
-            deliveryChannel = 'telegram';
-          } else {
-            console.error('[OTP SEND] Telegram dispatch failed:', botRes.status);
-          }
-        } catch (botErr) {
-          console.error('[OTP SEND] Telegram dispatch error:', botErr);
+      deliveryChannel = 'email';
+      return true;
+    };
+
+    const deliverTelegramBot = async (): Promise<boolean> => {
+      if (!hasTelegramBot) return false;
+      try {
+        const botRes = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: telegramId,
+            text: `🔑 Tu código de acceso Rabbitty es: ${code}\n\nExpira en 10 minutos. No lo compartas con nadie.`,
+          }),
+        });
+        if (!botRes.ok) {
+          console.error('[OTP SEND] Telegram dispatch failed:', botRes.status);
+          return false;
         }
+        deliveryChannel = 'telegram';
+        return true;
+      } catch (botErr) {
+        console.error('[OTP SEND] Telegram dispatch error:', botErr);
+        return false;
       }
+    };
+
+    const deliverSms = async (): Promise<boolean> => {
+      if (!hasSms || !phone) return false;
+      const result = await sendSignalWireSms({
+        to: phone,
+        body: `Rabbitty: tu código es ${code}. Vence en 10 min. No lo compartas.`,
+        from: signalWireOtpFrom(),
+      });
+      if (!result.ok) {
+        console.error('[OTP SEND] SMS dispatch failed:', result.error);
+        return false;
+      }
+      deliveryChannel = 'sms';
+      return true;
+    };
+
+    const deliverTelegramGateway = async (): Promise<boolean> => {
+      if (!hasGateway || !phone) return false;
+      const result = await sendTelegramGatewayCode({ phone, code });
+      if (!result.ok) {
+        console.error('[OTP SEND] Telegram Gateway failed:', result.reason);
+        return false;
+      }
+      deliveryChannel = 'telegram_gateway';
+      return true;
+    };
+
+    if (mode === 'email' || otpChannel === 'email') {
+      delivered = await deliverEmail();
+    } else if (otpChannel === 'sms') {
+      delivered = await deliverSms();
+      if (!delivered && hasEmail) {
+        fallbackFrom = 'sms';
+        delivered = await deliverEmail();
+      }
+    } else if (otpChannel === 'telegram') {
+      delivered = await deliverTelegramBot();
+      if (!delivered) delivered = await deliverTelegramGateway();
+    } else {
+      // auto: conserva el orden actual (correo → Telegram → SMS) para no
+      // encarecer el login de cuentas que ya tienen correo vinculado.
+      delivered = await deliverEmail();
+      if (!delivered) delivered = await deliverTelegramBot();
+      if (!delivered) delivered = await deliverSms();
     }
 
-    const isDev = process.env.NODE_ENV === 'development';
     if (isDev && !delivered) {
       delivered = true;
       deliveryChannel = 'dev';
@@ -197,26 +267,42 @@ export async function POST(req: NextRequest) {
           phone ? eq(verificationTokens.identifier, phone) : sql`false`
         )
       );
-      return NextResponse.json(
-        { error: 'No podemos enviar el código a ese número todavía. Inicia sesión con tu correo electrónico o vincúlalo desde Telegram.' },
-        { status: 502 }
-      );
+      const errorMessage =
+        mode === 'phone' && otpChannel === 'telegram'
+          ? 'Ese número no tiene Telegram vinculado. Elige SMS o correo.'
+          : mode === 'phone' && otpChannel === 'sms' && !hasSms && !hasEmail
+            ? 'El envío por SMS aún no está configurado. Usa correo o Telegram.'
+            : mode === 'phone' && (hasSms || hasEmail || hasTelegramBot || hasGateway)
+              ? 'No pudimos entregar el código por el canal elegido. Intenta con otro.'
+              : 'No podemos enviar el código a ese número todavía. Inicia sesión con tu correo electrónico o vincúlalo desde Telegram.';
+      return NextResponse.json({ error: errorMessage }, { status: 502 });
     }
 
-    const maskedEmail = email.replace(/^(.)(.*)(@.*)$/, (_, first, middle, domain) => `${first}***${domain}`);
+    const maskedEmail = email.replace(/^(.)(.*)(@.*)$/, (_match: string, first: string, _middle: string, domain: string) => `${first}***${domain}`);
+    // El narrowing no ve las asignaciones dentro de los helpers async.
+    const finalChannel = deliveryChannel as 'email' | 'telegram' | 'telegram_gateway' | 'sms' | 'dev';
+    const channelLabel =
+      finalChannel === 'telegram'
+        ? 'tu Telegram vinculado'
+        : finalChannel === 'telegram_gateway'
+          ? 'tu Telegram'
+          : finalChannel === 'sms'
+            ? `tu celular ${phone}`
+            : finalChannel === 'email'
+              ? mode === 'phone'
+                ? `tu correo vinculado (${maskedEmail})`
+                : email
+              : 'el modo de prueba';
 
     return NextResponse.json({
       success: true,
       mode,
       target: rawInput,
       resolvedEmail: maskedEmail,
-      channel: deliveryChannel,
+      channel: finalChannel,
+      fallbackFrom: fallbackFrom ?? undefined,
       otpCode: isDev ? code : undefined,
-      message: deliveryChannel === 'telegram'
-        ? `Enviamos un código de 6 dígitos a tu Telegram vinculado`
-        : mode === 'phone'
-          ? `Enviamos un código de 6 dígitos a tu correo vinculado (${maskedEmail})`
-          : `Enviamos un código de 6 dígitos a ${email}`,
+      message: `Enviamos un código de 6 dígitos a ${channelLabel}.${fallbackFrom ? ` No se pudo entregar por ${fallbackFrom.toUpperCase()}.` : ''}`,
     });
   } catch (error) {
     console.error('[OTP SEND ERROR]', error);

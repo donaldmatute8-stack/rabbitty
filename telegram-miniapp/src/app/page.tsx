@@ -56,7 +56,7 @@ interface FeedItem {
   imageUrl?: string;
   distance?: number;
   reward_percentage: number;
-  logo_base64?: string;
+  logoUrl?: string;
   hops?: number;
   savedCount?: number;
   sharedCount?: number;

@@ -42,6 +42,7 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
   const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
 
   const [otpCode, setOtpCode] = useState('');
+  const [otpChannel, setOtpChannel] = useState<'auto' | 'sms' | 'telegram'>('auto');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -276,7 +277,11 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
       const res = await fetch('/api/auth/otp/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ input: recipient }),
+        body: JSON.stringify({
+          input: recipient,
+          // Solo aplica a teléfono; el correo ignora el canal.
+          channel: isEmail ? undefined : otpChannel,
+        }),
       });
       const data = await res.json();
 
@@ -567,6 +572,41 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
                   />
                 </div>
               </div>
+
+              {isPhoneNumber && (
+                <div className="mt-4">
+                  <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                    ¿Cómo quieres recibir el código?
+                  </p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {([
+                      { id: 'auto', label: 'Automático', hint: 'Mejor canal' },
+                      { id: 'telegram', label: 'Telegram', hint: 'Si está vinculado' },
+                      { id: 'sms', label: 'SMS', hint: 'A tu celular' },
+                    ] as const).map((opt) => {
+                      const active = otpChannel === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setOtpChannel(opt.id)}
+                          className={`rounded-2xl border px-2 py-2.5 text-center transition-colors ${
+                            active
+                              ? 'border-[#E91E63] bg-[#E91E63]/10 text-white'
+                              : 'border-neutral-800 bg-neutral-900/60 text-neutral-400 hover:border-neutral-700'
+                          }`}
+                        >
+                          <span className="block text-[12px] font-bold">{opt.label}</span>
+                          <span className="mt-0.5 block text-[10px] opacity-70">{opt.hint}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-2 text-[10px] leading-relaxed text-neutral-500">
+                    Telegram es más rápido; SMS llega a cualquier número.
+                  </p>
+                </div>
+              )}
 
               {error && (
                 <motion.p

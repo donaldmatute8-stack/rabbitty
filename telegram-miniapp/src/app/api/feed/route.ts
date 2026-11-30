@@ -84,8 +84,8 @@ export async function GET() {
         hasStockOffer: Boolean(b.acceptsBunz && (b.bunzBalance || 0) >= 5),
         distance: 0,
         imageUrl,
-        logo_base64: b.logoUrl,
-        logoUrl: b.logoUrl,
+        // El logo se sirve como imagen cacheable; nunca como data URI en el JSON.
+        logoUrl: b.logoUrl ? `/api/business/logo/${b.id}` : undefined,
         lat: b.lat,
         lng: b.lng,
         hops: b.hops || 0,
@@ -97,7 +97,16 @@ export async function GET() {
       };
     });
 
-    return NextResponse.json({ success: true, data: feedItems });
+    return NextResponse.json(
+      { success: true, data: feedItems },
+      {
+        headers: {
+          // El catálogo cambia poco; cachear 30 s en navegador y 60 s en CDN
+          // evita reenviar cientos de KB en cada apertura del mapa.
+          "cache-control": "public, max-age=30, s-maxage=60, stale-while-revalidate=300",
+        },
+      },
+    );
   } catch (error: unknown) {
     console.error('Feed API Error:', error);
     const message = error instanceof Error ? error.message : String(error);

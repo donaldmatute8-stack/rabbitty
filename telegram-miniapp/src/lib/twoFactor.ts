@@ -6,6 +6,7 @@ import { db } from '@/db';
 import { users, verificationTokens } from '@/db/schema';
 import { sendEmail, getTwoFactorEmailTemplate } from '@/lib/email';
 import { hashOtp, rateLimit } from '@/lib/otp';
+import { isSignalWireConfigured, sendSignalWireSms } from '@/lib/sms';
 
 export type TwoFactorMethod = 'email' | 'phone' | 'totp';
 export type UserRow = typeof users.$inferSelect;
@@ -144,42 +145,10 @@ function challengeId(userId: string, method: 'email' | 'phone') {
   return `2fa:${userId}:${method}`;
 }
 
-/** SignalWire (API LaML, compatible con Twilio). Requiere SIGNALWIRE_PROJECT_ID, SIGNALWIRE_API_TOKEN, SIGNALWIRE_SPACE_URL y SIGNALWIRE_FROM_NUMBER. */
-function smsConfigured() {
-  return Boolean(
-    process.env.SIGNALWIRE_PROJECT_ID &&
-    process.env.SIGNALWIRE_API_TOKEN &&
-    process.env.SIGNALWIRE_SPACE_URL &&
-    process.env.SIGNALWIRE_FROM_NUMBER,
-  );
-}
-
 export function phoneChannel(user: Pick<UserRow, 'phoneNumber' | 'telegramId'>): 'sms' | 'telegram' | null {
-  if (user.phoneNumber && smsConfigured()) return 'sms';
+  if (user.phoneNumber && isSignalWireConfigured()) return 'sms';
   if (user.telegramId && process.env.TELEGRAM_BOT_TOKEN) return 'telegram';
   return null;
-}
-
-async function sendSms(to: string, body: string): Promise<boolean> {
-  const project = process.env.SIGNALWIRE_PROJECT_ID!;
-  const token = process.env.SIGNALWIRE_API_TOKEN!;
-  const space = process.env.SIGNALWIRE_SPACE_URL!.replace(/^https?:\/\//, '').replace(/\/$/, '');
-  const form = new URLSearchParams({ To: to, From: process.env.SIGNALWIRE_FROM_NUMBER!, Body: body });
-  try {
-    const res = await fetch(`https://${space}/api/laml/2010-04-01/Accounts/${project}/Messages.json`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Basic ${Buffer.from(`${project}:${token}`).toString('base64')}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: form,
-    });
-    if (!res.ok) console.error('[2FA] SignalWire error', res.status);
-    return res.ok;
-  } catch (err) {
-    console.error('[2FA] SignalWire exception', err);
-    return false;
-  }
 }
 
 async function sendTelegram(chatId: string, text: string): Promise<boolean> {
@@ -231,7 +200,7 @@ export async function sendChallenge(
     if (ch === 'sms') {
       channel = 'sms';
       hint = maskPhone(user.phoneNumber!);
-      delivered = await sendSms(user.phoneNumber!, text);
+      delivered = (await sendSignalWireSms({ to: user.phoneNumber!, body: text })).ok;
     } else {
       channel = 'telegram';
       hint = 'tu Telegram';

@@ -15,7 +15,7 @@ type FeedItem = {
   bunz: number;
   reward_percentage: number;
   imageUrl: string | null;
-  logo_base64: string | null;
+  logoUrl?: string | null;
   distance: number | null;
 };
 
@@ -86,8 +86,14 @@ export default function SocialPage() {
               <div className="p-4 flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#E91E63] to-[#C2185B] flex items-center justify-center text-white text-sm font-bold">
-                    {item.logo_base64 ? (
-                      <img src={item.logo_base64} alt={item.user} className="w-full h-full rounded-full object-cover" />
+                    {item.logoUrl ? (
+                      <img
+                        src={item.logoUrl}
+                        alt={item.user}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-full rounded-full object-cover"
+                      />
                     ) : (
                       item.user?.[0] || '?'
                     )}
