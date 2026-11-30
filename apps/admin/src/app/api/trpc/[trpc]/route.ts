@@ -293,6 +293,8 @@ const handler = async (req: Request) => {
               terminalName: posTerminal.terminalName,
             }
           : { method: effectiveUserId ? ("admin" as const) : ("none" as const) },
+        ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null,
+        userAgent: req.headers.get("user-agent")?.slice(0, 500) || null,
         god2faVerified: verifyGod2faCookieValue(
           req.headers.get("cookie")?.split(";").map((c) => c.trim()).find((c) => c.startsWith("god2fa="))?.slice(7)
         ),

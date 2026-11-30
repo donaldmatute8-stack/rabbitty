@@ -13,6 +13,11 @@ import {
   ownedBusinesses,
   users as coreUsers,
 } from "@rabbitty/database-core/schema";
+import {
+  listOwnerPosShifts,
+  renewPosShift,
+  PosShiftError,
+} from "../services/posShiftRenewal";
 
 /**
  * ── Terminales POS (Fase 1 del ADR-014) ──
@@ -769,6 +774,67 @@ export const posTerminalsRouter = router({
     const now = Date.now();
     return rows.filter((r) => new Date(r.expiresAt).getTime() > now);
   }),
+
+  /** Turnos abiertos del propietario (para aviso/renovación). */
+  expiringShifts: protectedProcedure
+    .input(
+      z
+        .object({
+          sessionId: z.string().uuid().optional(),
+          expiringWithinHours: z.number().int().min(1).max(72).optional(),
+          includeExpired: z.boolean().optional(),
+        })
+        .optional(),
+    )
+    .query(async ({ ctx, input }) => {
+      if (!ctx.userId) return [];
+      return listOwnerPosShifts(ctx.coreDb, ctx.restaurantDb, ctx.userId, input ?? {});
+    }),
+
+  /**
+   * Renueva el turno de una terminal. Solo el propietario del negocio puede
+   * hacerlo y debe aceptar la versión vigente de los términos.
+   */
+  renewOperatorShift: protectedProcedure
+    .input(
+      z.object({
+        sessionId: z.string().uuid(),
+        termsVersion: z.string().min(4).max(40),
+        acceptTerms: z.boolean(),
+        /** Expiración vista por el cliente; evita doble extensión por reintento. */
+        expectedExpiresAt: z.string().datetime().optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      if (!ctx.userId) {
+        throw new TRPCError({ code: "UNAUTHORIZED", message: "Sesión requerida." });
+      }
+      try {
+        const renewed = await renewPosShift({
+          coreDb: ctx.coreDb,
+          restaurantDb: ctx.restaurantDb,
+          sessionId: input.sessionId,
+          ownerId: ctx.userId,
+          termsVersion: input.termsVersion,
+          acceptTerms: input.acceptTerms,
+          source: "admin",
+          ipAddress: ctx.ip ?? null,
+          userAgent: ctx.userAgent ?? null,
+          expectedExpiresAt: input.expectedExpiresAt ? new Date(input.expectedExpiresAt) : null,
+        });
+        return {
+          success: true as const,
+          sessionId: renewed.sessionId,
+          newExpiresAt: renewed.newExpiresAt.toISOString(),
+          extensionHours: renewed.extensionHours,
+        };
+      } catch (error) {
+        if (error instanceof PosShiftError) {
+          throw new TRPCError({ code: error.code, message: error.message });
+        }
+        throw error;
+      }
+    }),
 
   /**
    * ── Vista de administración (Fase 5) ──

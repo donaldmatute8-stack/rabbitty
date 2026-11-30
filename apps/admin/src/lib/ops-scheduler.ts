@@ -199,6 +199,44 @@ async function expireStaleChargeRequests(restaurantDb: { execute: (q: any) => Pr
 }
 
 
+/** Corta una promesa lenta para que un ciclo no arrastre al siguiente. */
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label}: timeout ${ms} ms`)), ms);
+    timer.unref?.();
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
+/**
+ * ── Avisos de vencimiento de turno POS ──────────────────────────────────────
+ * El turno del empleado dura 16 h. Avisamos al dueño del negocio 8 h, 2 h y
+ * 30 min antes para que pueda renovar con un clic (aceptando términos). La
+ * dedupe vive en pos_shift_notices: si el turno se renueva, la nueva fecha
+ * genera aviso nuevo.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function notifyPosShiftExpiries(coreDb: any, restaurantDb: any) {
+  try {
+    const { notifyExpiringPosShifts } = await import("@rabbitty/api/services/posShiftExpiryNotifier");
+    const r = await withTimeout(
+      notifyExpiringPosShifts(coreDb, restaurantDb),
+      20_000,
+      "pos-shift notices",
+    );
+    if (r.notified > 0) {
+      console.log(`[ops-scheduler] pos-shift notices: scanned=${r.scanned} notified=${r.notified} skipped=${r.skipped}`);
+    }
+    return r;
+  } catch (e) {
+    console.warn("[ops-scheduler] pos-shift notices falló:", e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
 /**
  * ── Drenar la cola de notificaciones ────────────────────────────────────────
  * El worker vive en el miniapp y lo dispara un cron de GitHub que, como los
@@ -210,18 +248,21 @@ async function expireStaleChargeRequests(restaurantDb: { execute: (q: any) => Pr
  * que no genera tráfico si la cola está vacía.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function drainNotifications(coreDb: { execute: (q: any) => Promise<unknown> }) {
+async function drainNotifications(coreDb: { execute: (q: any) => Promise<unknown> }, force = false) {
   try {
-    const { sql } = await import("drizzle-orm");
-    const res = (await coreDb.execute(
-      sql.raw(
-        `select count(*)::int as n from "notifications_outbox"
-          where "status" = 'QUEUED' and "runAfter" < now() - interval '2 minutes'`,
-      ),
-    )) as { rows?: Array<{ n: number }> } | Array<{ n: number }>;
-    const rows = Array.isArray(res) ? res : res.rows ?? [];
-    const backlog = Number(rows[0]?.n ?? 0);
-    if (backlog === 0) return;
+    let backlog = 0;
+    if (!force) {
+      const { sql } = await import("drizzle-orm");
+      const res = (await coreDb.execute(
+        sql.raw(
+          `select count(*)::int as n from "notifications_outbox"
+            where "status" = 'QUEUED' and "runAfter" < now() - interval '2 minutes'`,
+        ),
+      )) as { rows?: Array<{ n: number }> } | Array<{ n: number }>;
+      const rows = Array.isArray(res) ? res : res.rows ?? [];
+      backlog = Number(rows[0]?.n ?? 0);
+      if (backlog === 0) return;
+    }
 
     const base = process.env.RABBITTY_MINIAPP_URL;
     const secret = process.env.CRON_SECRET || process.env.RABBITTY_API_SECRET;
@@ -229,8 +270,12 @@ async function drainNotifications(coreDb: { execute: (q: any) => Promise<unknown
 
     const r = await fetch(`${base.replace(/\/$/, "")}/api/cron/notifications-worker?limit=40`, {
       headers: { Authorization: `Bearer ${secret}` },
+      // Nunca dejar colgado el tick por un worker lento o caído.
+      signal: AbortSignal.timeout(20_000),
     });
-    console.log(`[ops-scheduler] cola de notificaciones: ${backlog} atascadas · worker ${r.status}`);
+    console.log(
+      `[ops-scheduler] cola de notificaciones: ${force ? "forzada" : `${backlog} atascadas`} · worker ${r.status}`,
+    );
   } catch (e) {
     console.warn("[ops-scheduler] no pude drenar notificaciones:", e instanceof Error ? e.message : e);
   }
@@ -295,8 +340,16 @@ async function tick(reason: string) {
     // 15 min sólo quema cuota.
     const inBusiness = isOperatingHours();
     const backupSlot = [0, 6, 12, 18].includes(businessHourLocal());
+
+    // Los turnos POS vencen también de madrugada. Dormir el aviso hasta las 9
+    // am convierte un "vence en 30 min" en un aviso inútil, así que esta
+    // revisión corre en cada ciclo (1 consulta/hora de noche) y, si encoló
+    // algo, empuja el worker de inmediato en vez de esperar al horario hábil.
+    const notices = await notifyPosShiftExpiries(coreDb, restaurantDb);
+
     if (!inBusiness && !backupSlot) {
-      console.log("[ops-scheduler] fuera de horario: sin consultas a la base");
+      if (notices && notices.notified > 0) await drainNotifications(coreDb, true);
+      console.log("[ops-scheduler] fuera de horario: solo avisos de turno POS");
       return;
     }
 

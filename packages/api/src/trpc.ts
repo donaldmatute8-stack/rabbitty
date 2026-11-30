@@ -25,6 +25,9 @@ export interface Context {
   restaurantDb: ReturnType<typeof getRestaurantDb>;
   coreDb: ReturnType<typeof getCoreDb>;
   branchId: string;
+  /** Datos técnicos de la conexión para evidencia de consentimiento. */
+  ip?: string | null;
+  userAgent?: string | null;
   god2faVerified?: boolean; // cookie firmada de 2FA God Admin válida en esta sesión
   impersonating?: { businessId: string; branchId: string } | null; // Vista Tenant (God → afiliado)
   /**

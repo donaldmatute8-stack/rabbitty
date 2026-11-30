@@ -16,6 +16,11 @@ import Link from "next/link";
 import { trpc } from "../../../../lib/trpc-client";
 import { Card, Badge, Button, toast } from "@rabbitty/ui";
 import {
+  POS_SHIFT_TERMS_VERSION,
+  POS_SHIFT_TERMS_TITLE,
+  POS_SHIFT_TERMS_SECTIONS,
+} from "@rabbitty/api/services/posShiftTerms";
+import {
   Ban,
   AlertTriangle,
   CheckCircle2,
@@ -24,9 +29,10 @@ import {
   KeyRound,
   Loader2,
   MonitorSmartphone,
-  Store,
   RefreshCw,
+  ShieldCheck,
   ShieldOff,
+  Store,
   UserRound,
   Wifi,
 } from "lucide-react";
@@ -46,6 +52,8 @@ function statusBadge(status: string, expired: boolean) {
 
 export default function PosTerminalsPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [renewSessionId, setRenewSessionId] = useState<string | null>(null);
+  const [renewAccepted, setRenewAccepted] = useState(false);
   const [newCode, setNewCode] = useState("");
   const [newName, setNewName] = useState("");
 
@@ -56,6 +64,12 @@ export default function PosTerminalsPage() {
     retry: false,
     refetchInterval: 60_000,
   });
+  const expiringShifts = trpc.posTerminals.expiringShifts.useQuery(
+    // Incluye los vencidos dentro de la ventana de gracia (24 h): el owner
+    // todavía puede renovar antes de que el empleado tenga que usar su PIN.
+    { expiringWithinHours: 72, includeExpired: true },
+    { retry: false, refetchInterval: 60_000 },
+  );
 
   const utils = trpc.useUtils();
 
@@ -93,6 +107,17 @@ export default function PosTerminalsPage() {
     onSettled: () => setBusyId(null),
   });
 
+  const renewShift = trpc.posTerminals.renewOperatorShift.useMutation({
+    onSuccess: (res) => {
+      toast.success(`Turno renovado hasta ${fmt(res.newExpiresAt)}`);
+      setRenewSessionId(null);
+      setRenewAccepted(false);
+      utils.posTerminals.overview.invalidate();
+      utils.posTerminals.expiringShifts.invalidate();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
   const registersList = trpc.registers.list.useQuery(undefined, { retry: false });
   const createRegister = trpc.registers.create.useMutation({
     onSuccess: () => {
@@ -116,6 +141,8 @@ export default function PosTerminalsPage() {
   const terminals = overview.data?.terminals ?? [];
   const shifts = history.data?.pages.flatMap((p) => p.items) ?? [];
   const pending = overview.data?.pendingRequests ?? [];
+  const expiring = expiringShifts.data ?? [];
+  const renewTarget = expiring.find((s) => s.sessionId === renewSessionId) ?? null;
   const enabled = feature.data?.enabled === true;
 
   return (
@@ -289,6 +316,62 @@ export default function PosTerminalsPage() {
           </Link>
         </p>
       </Card>
+
+      {/* Turnos por vencer */}
+      {expiring.length > 0 && (
+        <Card className="p-4 border-amber-500/30 bg-amber-500/5">
+          <div className="mb-3 flex items-center gap-2">
+            <Clock className="h-4 w-4 text-amber-500" />
+            <p className="m-0 text-sm font-black">Turnos POS por vencer</p>
+            <Badge variant="warning">{expiring.length}</Badge>
+          </div>
+          <p className="m-0 mb-3 text-xs text-gray-500">
+            Los turnos de empleados vencen automáticamente. El propietario puede renovarlos con un clic aceptando los términos.
+          </p>
+          <div className="space-y-2">
+            {expiring.map((s) => {
+              const ms = s.remainingMs ?? 0;
+              const urgent = ms <= 30 * 60_000;
+              const soon = ms <= 2 * 3_600_000;
+              return (
+                <div
+                  key={s.sessionId}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 px-3 py-2.5 dark:border-white/10"
+                >
+                  <div className="min-w-0">
+                    <p className="m-0 truncate text-sm font-bold">
+                      {s.staffName} · {s.terminalName}
+                    </p>
+                    <p className="m-0 text-[11px] text-gray-500">
+                      {s.businessName ? `${s.businessName} · ` : ""}
+                      vence {fmt(s.expiresAt)}
+                      {s.expired ? " · vencido" : ` · ${Math.max(1, Math.round(ms / 60_000))} min`}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={urgent ? "danger" : soon ? "warning" : "default"}>
+                      {s.expired ? "Vencido" : urgent ? "Urgente" : soon ? "Pronto" : "Aviso"}
+                    </Badge>
+                    {s.canRenew ? (
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setRenewSessionId(s.sessionId);
+                          setRenewAccepted(false);
+                        }}
+                      >
+                        <ShieldCheck className="mr-1 h-3.5 w-3.5" /> Renovar
+                      </Button>
+                    ) : (
+                      <span className="text-[11px] text-gray-400">{s.reason ?? "No renovable"}</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
 
       {/* Solicitudes pendientes */}
       {pending.length > 0 && (
@@ -568,6 +651,99 @@ export default function PosTerminalsPage() {
           </p>
         </div>
       </Card>
+
+      {renewTarget && (
+        <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/50 p-4 sm:items-center">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-gray-200 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-[#121214]">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <p className="m-0 text-[10px] font-black uppercase tracking-widest text-amber-500">Autorización requerida</p>
+                <h2 className="m-0 mt-1 text-lg font-black">{POS_SHIFT_TERMS_TITLE}</h2>
+                <p className="m-0 mt-1 text-xs text-gray-500">
+                  {renewTarget.staffName} · {renewTarget.terminalName}
+                  {renewTarget.businessName ? ` · ${renewTarget.businessName}` : ""}
+                </p>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setRenewSessionId(null);
+                  setRenewAccepted(false);
+                }}
+              >
+                Cerrar
+              </Button>
+            </div>
+
+            <div className="mb-4 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-800 dark:text-amber-200">
+              <p className="m-0 font-bold">Vencimiento actual: {fmt(renewTarget.expiresAt)}</p>
+              <p className="m-0 mt-1">
+                Al autorizar, el turno se extenderá por 8 horas desde el vencimiento actual si aún no vence, o desde ahora si ya venció.
+              </p>
+            </div>
+
+            <div className="space-y-4 rounded-xl border border-gray-200 p-4 text-sm dark:border-white/10">
+              <p className="m-0 text-[11px] font-bold uppercase tracking-wider text-gray-400">Versión {POS_SHIFT_TERMS_VERSION}</p>
+              {POS_SHIFT_TERMS_SECTIONS.map((section) => (
+                <section key={section.title}>
+                  <h3 className="m-0 text-sm font-black">{section.title}</h3>
+                  <div className="mt-1 space-y-2 text-xs leading-relaxed text-gray-600 dark:text-gray-300">
+                    {section.paragraphs.map((p) => (
+                      <p key={p} className="m-0">{p}</p>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+
+            <label className="mt-4 flex items-start gap-3 rounded-xl border border-gray-200 p-3 text-xs dark:border-white/10">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4"
+                checked={renewAccepted}
+                onChange={(e) => setRenewAccepted(e.target.checked)}
+              />
+              <span>
+                Soy el propietario o tengo facultades para autorizar esta renovación. He leído y acepto la{" "}
+                <strong>{POS_SHIFT_TERMS_TITLE}</strong> versión {POS_SHIFT_TERMS_VERSION}. Entiendo que la autorización queda registrada con fecha, usuario, turno, terminal, IP y agente de usuario.
+              </span>
+            </label>
+
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setRenewSessionId(null);
+                  setRenewAccepted(false);
+                }}
+              >
+                Cancelar
+              </Button>
+              <Button
+                disabled={!renewAccepted || renewShift.isPending}
+                onClick={() =>
+                  renewShift.mutate({
+                    sessionId: renewTarget.sessionId,
+                    termsVersion: POS_SHIFT_TERMS_VERSION,
+                    acceptTerms: true,
+                    expectedExpiresAt: renewTarget.expiresAt
+                      ? new Date(renewTarget.expiresAt).toISOString()
+                      : undefined,
+                  })
+                }
+              >
+                {renewShift.isPending ? (
+                  <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                ) : (
+                  <ShieldCheck className="mr-1 h-4 w-4" />
+                )}
+                Autorizar y renovar 8 h
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

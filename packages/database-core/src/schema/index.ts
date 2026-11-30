@@ -843,6 +843,53 @@ export const posAuthRequests = pgTable("pos_auth_requests", {
   resolvedBy: uuid("resolvedBy"),
 });
 
+/**
+ * ── Renovación de turno POS por el propietario ──────────────────────────────
+ *
+ * Extiende la vigencia del turno del empleado sin pedirle el PIN otra vez.
+ * La autorización es explícita (términos + casilla) y se guarda como evidencia:
+ * quién la dio, para qué turno/terminal/empleado, versión del texto, horas,
+ * fecha, IP y user-agent.
+ */
+export const posShiftRenewals = pgTable("pos_shift_renewals", {
+  id: id(),
+  sessionId: uuid("sessionId").notNull(),
+  terminalId: uuid("terminalId").notNull(),
+  businessId: text("businessId"),
+  ownerId: fkId("ownerId").references(() => users.id),
+  staffId: text("staffId").notNull(),
+  termsVersion: text("termsVersion").notNull(),
+  extensionHours: integer("extensionHours").notNull(),
+  previousExpiresAt: timestamp("previousExpiresAt"),
+  newExpiresAt: timestamp("newExpiresAt").notNull(),
+  /** admin | app */
+  source: text("source").default("admin").notNull(),
+  ipAddress: text("ipAddress"),
+  userAgent: text("userAgent"),
+  acceptedAt: timestamp("acceptedAt").defaultNow().notNull(),
+}, (t) => [
+  index("pos_shift_renewals_session_idx").on(t.sessionId),
+  index("pos_shift_renewals_owner_idx").on(t.ownerId, t.acceptedAt),
+]);
+
+/**
+ * Idempotencia de avisos de vencimiento (in-app / email). Un aviso por turno,
+ * por fecha de expiración y por canal: si el turno se renueva, la nueva fecha
+ * genera un aviso nuevo; el mismo vencimiento no se repite.
+ */
+export const posShiftNotices = pgTable("pos_shift_notices", {
+  id: id(),
+  sessionId: uuid("sessionId").notNull(),
+  /** 8h | 2h | 30m | manual */
+  kind: text("kind").notNull(),
+  /** inApp | email */
+  channel: text("channel").notNull(),
+  dedupeKey: text("dedupeKey").notNull().unique(),
+  sentAt: timestamp("sentAt").defaultNow().notNull(),
+}, (t) => [
+  index("pos_shift_notices_session_idx").on(t.sessionId, t.sentAt),
+]);
+
 export const treasury = pgTable("treasury", {
   id: id(),
   concept: text("concept").notNull(),

@@ -1,4 +1,5 @@
 export * from "./documents";
+export * from "./posShiftTerms";
 export {
   CONTRACT_APPROVED_AT,
   CONTRACT_SECTIONS,
