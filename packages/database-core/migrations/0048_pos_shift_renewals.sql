@@ -13,7 +13,9 @@ CREATE TABLE IF NOT EXISTS "pos_shift_renewals" (
   "sessionId"         uuid NOT NULL,
   "terminalId"        uuid NOT NULL,
   "businessId"        text,
-  "ownerId"           uuid NOT NULL REFERENCES "users"("id"),
+  -- Sin FK: en producción `users.id` es text (heredado) y el esquema lo declara
+  -- uuid. Todos los ids son UUID válidos; la evidencia no debe bloquear bajas.
+  "ownerId"           uuid NOT NULL,
   "staffId"           text NOT NULL,
   "termsVersion"      text NOT NULL,
   "extensionHours"    integer NOT NULL,

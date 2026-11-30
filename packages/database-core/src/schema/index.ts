@@ -856,7 +856,13 @@ export const posShiftRenewals = pgTable("pos_shift_renewals", {
   sessionId: uuid("sessionId").notNull(),
   terminalId: uuid("terminalId").notNull(),
   businessId: text("businessId"),
-  ownerId: fkId("ownerId").references(() => users.id),
+  /**
+   * Sin FK a `users.id` a propósito: en producción `users.id` es `text`
+   * (heredado) mientras el esquema Drizzle lo declara `uuid`. La tabla es
+   * evidencia de auditoría y no debe impedir borrar/anonimizar un usuario.
+   * Todos los ids productivos son UUID válidos, así que la columna es uuid.
+   */
+  ownerId: uuid("ownerId").notNull(),
   staffId: text("staffId").notNull(),
   termsVersion: text("termsVersion").notNull(),
   extensionHours: integer("extensionHours").notNull(),
