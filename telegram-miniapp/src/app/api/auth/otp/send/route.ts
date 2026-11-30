@@ -227,7 +227,10 @@ export async function POST(req: NextRequest) {
       if (!hasGateway || !phone) return false;
       const result = await sendTelegramGatewayCode({ phone, code });
       if (!result.ok) {
-        console.error('[OTP SEND] Telegram Gateway failed:', result.reason);
+        // `no_telegram` es normal (no se cobra); solo los errores reales se loguean.
+        if (result.reason === 'error') {
+          console.error('[OTP SEND] Telegram Gateway failed:', result.reason);
+        }
         return false;
       }
       deliveryChannel = 'telegram_gateway';
@@ -246,10 +249,12 @@ export async function POST(req: NextRequest) {
       delivered = await deliverTelegramBot();
       if (!delivered) delivered = await deliverTelegramGateway();
     } else {
-      // auto: conserva el orden actual (correo → Telegram → SMS) para no
-      // encarecer el login de cuentas que ya tienen correo vinculado.
+      // auto: correo → Telegram vinculado (gratis) → Telegram Gateway
+      // ($0.01, solo si el número tiene Telegram) → SMS. El Gateway reduce el
+      // costo frente al SMS sin obligar al usuario a elegir canal.
       delivered = await deliverEmail();
       if (!delivered) delivered = await deliverTelegramBot();
+      if (!delivered) delivered = await deliverTelegramGateway();
       if (!delivered) delivered = await deliverSms();
     }
 
