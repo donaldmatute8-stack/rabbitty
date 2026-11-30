@@ -35,7 +35,7 @@ const TITLE = "La Silla, ahora completa";
 const MESSAGE =
   "Cobro en el POS con tarjeta o efectivo e IVA por renglón, audiencia por radio, " +
   "staff extra con costo, reporte propio con CSV y créditos con historial. " +
-  "Entra a tu panel para verlo.";
+  "Abre Rabbitty Admin para verlo.";
 
 const EMAIL_HTML = `
 <div style="font-family:system-ui,-apple-system,sans-serif;line-height:1.6;color:#111;max-width:580px;margin:0 auto">

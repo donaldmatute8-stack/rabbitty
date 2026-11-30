@@ -29,11 +29,11 @@ if (!url) {
 const resendKey =
   process.env.RESEND_API_KEY || process.env.AUTH_RESEND_KEY || process.env.RESEND_KEY;
 
-const TITLE = "Rabbit Chair: la experiencia ya está en tu panel";
+const TITLE = "Rabbit Chair ya está disponible para tu negocio";
 const MESSAGE =
   "Ya puedes activar Rabbit Chair (La Silla): una silla, una luz, diez minutos y diez lugares. " +
   "Configura formato, cupo, carta y bartender; lanza el aviso con push y cobra el aporte en caja. " +
-  "Entra a Marketing → Rabbit Chair para activarla.";
+  "Abre Rabbitty Admin → Marketing → Rabbit Chair para activarla.";
 
 const EMAIL_HTML = `
 <div style="font-family:system-ui,-apple-system,sans-serif;line-height:1.6;color:#111;max-width:560px;margin:0 auto">
@@ -42,7 +42,7 @@ const EMAIL_HTML = `
   </p>
   <h1 style="font-size:26px;line-height:1.2;margin:0 0 10px">Una silla. Una luz. Diez minutos.</h1>
   <p style="margin:0 0 16px;color:#444">
-    Ya está disponible en tu panel. Es una activación secreta: el cliente no habla, configura su bebida
+    Ya está disponible en Rabbitty Admin. Es una activación secreta: el cliente no habla, configura su bebida
     desde el teléfono, paga con tarjeta y se va cuando suena el final.
   </p>
 
