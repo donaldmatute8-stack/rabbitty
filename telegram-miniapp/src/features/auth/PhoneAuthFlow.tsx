@@ -43,6 +43,7 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
 
   const [otpCode, setOtpCode] = useState('');
   const [otpChannel, setOtpChannel] = useState<'auto' | 'sms' | 'telegram'>('auto');
+  const [smsMxAvailable, setSmsMxAvailable] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -166,10 +167,24 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
   const isMexicoPhone =
     isPhoneNumber && (selectedCountry.code === 'MX' || inputVal.trim().startsWith('+52'));
 
-  // El SMS a México aún no está disponible. Si venía seleccionado, cae a auto.
+  // El SMS a México depende de TextBee. La UI se entera sin redeploy.
   useEffect(() => {
-    if (isMexicoPhone && otpChannel === 'sms') setOtpChannel('auto');
-  }, [isMexicoPhone, otpChannel]);
+    let alive = true;
+    fetch('/api/auth/otp/config', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        if (alive) setSmsMxAvailable(Boolean(d?.smsMx));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Si México aún no tiene SMS, no dejar el canal SMS seleccionado.
+  useEffect(() => {
+    if (isMexicoPhone && !smsMxAvailable && otpChannel === 'sms') setOtpChannel('auto');
+  }, [isMexicoPhone, smsMxAvailable, otpChannel]);
 
   // Chequeo de entorno local derivado
   const isLocalDev =
@@ -592,7 +607,7 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
                       { id: 'sms', label: 'SMS', hint: 'A tu celular' },
                     ] as const).map((opt) => {
                       const active = otpChannel === opt.id;
-                      const disabled = isMexicoPhone && opt.id === 'sms';
+                      const disabled = isMexicoPhone && !smsMxAvailable && opt.id === 'sms';
                       return (
                         <button
                           key={opt.id}
@@ -617,7 +632,7 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
                       );
                     })}
                   </div>
-                  {isMexicoPhone ? (
+                  {isMexicoPhone && !smsMxAvailable ? (
                     <p className="mt-2 rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
                       El SMS a México aún no está disponible. Usa <strong>Telegram</strong> o tu <strong>correo</strong>.
                     </p>
