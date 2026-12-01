@@ -9,6 +9,7 @@ import {
   verifyGod2faCookieValue,
 } from "@rabbitty/api/services/god2fa";
 import { isMobileAdminEnabled } from "@rabbitty/api/services/mobileAdmin";
+import { MobileShell } from "@/components/mobile/MobileShell";
 
 export const dynamic = "force-dynamic";
 
@@ -38,8 +39,8 @@ export default async function MobileAdminLayout({ children }: { children: React.
   }
 
   return (
-    <div className="min-h-dvh bg-[#0A0A0A] text-white">
+    <MobileShell>
       {children}
-    </div>
+    </MobileShell>
   );
 }
