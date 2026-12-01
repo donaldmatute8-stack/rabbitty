@@ -329,7 +329,7 @@ export default function ScanPage() {
       const res = await fetch('/api/auth/qr/scan', {
         method: 'POST',
         headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ qrToken }),
+        body: JSON.stringify({ qrToken, origin: origin.includes('admin') ? 'admin' : 'impresos' }),
       });
       const data = await res.json();
       if (data.success) {

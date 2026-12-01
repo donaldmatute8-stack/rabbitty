@@ -203,6 +203,8 @@ export default function ProfilePage() {
           app.showScanQrPopup({ text: "Escanea el código QR de tu PC" }, (qrText: string) => {
             (async () => {
               let qrToken = qrText;
+              let qrOrigin = 'admin';
+              if (qrText.includes('origin=impresos')) qrOrigin = 'impresos';
               if (qrText.includes('qrlogin_')) {
                 qrToken = qrText.split('qrlogin_')[1].split('&')[0].split('?')[0];
               } else if (qrText.startsWith('{')) {
@@ -216,7 +218,7 @@ export default function ProfilePage() {
                 const res = await fetch('/api/auth/qr/scan', {
                   method: 'POST',
                   headers: { ...headers, 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ qrToken }),
+                  body: JSON.stringify({ qrToken, origin: qrOrigin }),
                 });
                 const data = await res.json();
                 if (data.success) {

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/db';
-import { webSessions } from '@/db/schema';
+import { webSessions, ownedBusinesses, users } from '@/db/schema';
 import { eq, and, isNull } from 'drizzle-orm';
 import crypto from 'crypto';
 import { getAuthenticatedUser } from '@/lib/serverAuth';
@@ -13,12 +13,33 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { qrToken } = body;
+    const { qrToken, origin } = body;
 
     const userId = caller.id;
 
     if (!qrToken) {
       return NextResponse.json({ error: 'Parámetros faltantes' }, { status: 400 });
+    }
+
+    // El QR de admin solo puede vincularse a un dueño real o rol ADMIN/AFFILIATE.
+    // El magic-link vuelve a validarlo; aquí evitamos un "autorizado" falso en el teléfono.
+    if (origin === 'admin') {
+      const [owner] = await db
+        .select({ id: ownedBusinesses.id })
+        .from(ownedBusinesses)
+        .where(eq(ownedBusinesses.ownerId, userId))
+        .limit(1);
+      const [u] = await db
+        .select({ role: users.role })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+      if (!owner && u?.role !== 'ADMIN' && u?.role !== 'AFFILIATE') {
+        return NextResponse.json(
+          { error: 'Tu cuenta no tiene acceso al panel de administración.' },
+          { status: 403 },
+        );
+      }
     }
 
     // NOTA DE SEGURIDAD: el "reconocimiento óptico" del QR Neón (RabbittyCode) es
