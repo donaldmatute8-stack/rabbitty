@@ -9,7 +9,7 @@ import {
   Package,
   TrendingUp,
 } from "lucide-react";
-import { useMobileAdmin } from "@/components/mobile/MobileShell";
+import { useMobileAdmin, useMobileBranches } from "@/components/mobile/MobileShell";
 import { MOBILE_MODULES, moduleMeta } from "@/components/mobile/modules";
 import {
   EmptyState,
@@ -31,20 +31,8 @@ import { trpc } from "@/lib/trpc-client";
 export default function MobileAdminHome() {
   const data = useMobileAdmin();
   const modules = new Set(data.mobileModules);
+  const { branchId } = useMobileBranches();
   const today = todayKey();
-
-  const branches = trpc.admin.getBranches.useQuery(undefined, { staleTime: 5 * 60_000 });
-  const branchRows = branches.data ?? [];
-  const branchId =
-    (branchRows.find(
-      (b) =>
-        !String(b.name ?? "")
-          .toLowerCase()
-          .includes("sandbox") &&
-        !String(b.name ?? "")
-          .toLowerCase()
-          .includes("entrenamiento"),
-    ) ?? branchRows[0])?.id ?? "";
 
   const orders = trpc.kds.getOrders.useQuery(undefined, {
     enabled: modules.has("orders"),
@@ -98,7 +86,7 @@ export default function MobileAdminHome() {
           <StatCard
             label="Ventas de hoy"
             value={
-              branches.error || sales.error
+              sales.error
                 ? "—"
                 : !branchId
                   ? "—"
@@ -107,7 +95,7 @@ export default function MobileAdminHome() {
                     : money(salesToday?.totalSales ?? 0)
             }
             hint={
-              branches.error || sales.error
+              sales.error
                 ? "no se pudo cargar"
                 : !branchId
                   ? "sin sucursal"

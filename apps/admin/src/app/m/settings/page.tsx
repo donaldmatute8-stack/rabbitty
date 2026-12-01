@@ -19,7 +19,7 @@ export default function MobileSettingsPage() {
   const data = useMobileAdmin();
   const enabled = data.mobileModules.includes("settings");
 
-  const profile = trpc.settings.getBusinessProfile.useQuery(undefined, { enabled });
+  const profile = trpc.mobileAdmin.businessProfile.useQuery(undefined, { enabled });
   const participation = trpc.settings.getParticipationModel.useQuery(undefined, { enabled });
   const security = trpc.settings.getSecuritySettings.useQuery(undefined, { enabled });
 

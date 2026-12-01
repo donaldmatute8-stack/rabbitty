@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ExternalLink, Loader2, ReceiptText, TrendingUp } from "lucide-react";
-import { useMobileAdmin } from "@/components/mobile/MobileShell";
+import { useMobileAdmin, useMobileBranches } from "@/components/mobile/MobileShell";
 import {
   EmptyState,
   ErrorBlock,
@@ -21,19 +21,8 @@ export default function MobileReportsPage() {
   const enabled = data.mobileModules.includes("reports");
   const today = todayKey();
 
-  const branches = trpc.admin.getBranches.useQuery(undefined, { staleTime: 5 * 60_000 });
-  const branchRows = branches.data ?? [];
-  const branch =
-    branchRows.find(
-      (row) =>
-        !String(row.name ?? "")
-          .toLowerCase()
-          .includes("sandbox") &&
-        !String(row.name ?? "")
-          .toLowerCase()
-          .includes("entrenamiento"),
-    ) ?? branchRows[0];
-  const branchId = branch?.id ?? "";
+  const { branches, branchId, isLoading: branchesLoading } = useMobileBranches();
+  const branch = branches.find((row) => row.id === branchId);
 
   const trends = trpc.analytics.getSalesTrends.useQuery(
     { branchId, from: today, to: today },
@@ -50,8 +39,8 @@ export default function MobileReportsPage() {
 
   if (!enabled) return <ModuleUnavailable label="Reportes" />;
 
-  const loading = branches.isLoading || trends.isLoading;
-  const error = branches.error || trends.error;
+  const loading = branchesLoading || trends.isLoading;
+  const error = trends.error;
   const day = trends.data?.[0];
   const sales = Number(day?.totalSales ?? 0);
   const orderCount = Number(day?.orderCount ?? 0);
@@ -60,7 +49,6 @@ export default function MobileReportsPage() {
   const paymentsTotal = payments.reduce((sum, row) => sum + Number(row.amount ?? 0), 0);
 
   const refresh = () => {
-    void branches.refetch();
     void trends.refetch();
     void topProducts.refetch();
     void paymentMethods.refetch();

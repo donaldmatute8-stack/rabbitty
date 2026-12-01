@@ -1,10 +1,12 @@
 /**
  * ── Acceso al admin móvil de respaldo (`/m`) ────────────────────────────────
  *
- * El piloto no se abre a todos los tenants con un flag global: se habilita por
- * allowlist (`MOBILE_ADMIN_TENANTS`, ids de `ownedBusinesses` separados por
- * coma). `MOBILE_ADMIN_V1=1` sigue existiendo, pero solo para un rollout
- * completo deliberado.
+ * Regla de apertura (2026-12):
+ * - Dueños y gerentes de negocios **aprobados/verificados y no sandbox** entran
+ *   automáticamente; no hace falta activar tenant por tenant.
+ * - `MOBILE_ADMIN_TENANTS` queda como allowlist de pilotos sandbox (Ka13).
+ * - `MOBILE_ADMIN_V1=1` abre a todos (override global).
+ * - `MOBILE_ADMIN_KILL_SWITCH=1` apaga `/m` sin desplegar.
  *
  * La decisión vive en el servidor; ni el layout ni el router confían en ids
  * enviados por el cliente. `packages/api` es la fuente única para que el gate
@@ -12,6 +14,16 @@
  */
 
 const ALLOWLIST_ENV = "MOBILE_ADMIN_TENANTS";
+const KILL_SWITCH_ENV = "MOBILE_ADMIN_KILL_SWITCH";
+
+/** Estados con acceso móvil abierto. */
+const OPEN_STATUSES = new Set(["APPROVED", "VERIFIED", "ACTIVE"]);
+
+export type MobileAdminBusiness = {
+  id: string;
+  status?: string | null;
+  sandbox?: boolean | null;
+};
 
 export function mobileAdminTenantAllowlist(): string[] {
   return (process.env[ALLOWLIST_ENV] ?? "")
@@ -24,14 +36,24 @@ export function isMobileAdminGloballyEnabled(): boolean {
   return process.env.MOBILE_ADMIN_V1 === "1";
 }
 
-/** ¿Existe al menos un tenant habilitado? (el layout no conoce la sesión). */
+/** ¿Está encendida la superficie móvil? (el negocio se valida en el router). */
 export function isMobileAdminEnabled(): boolean {
-  return isMobileAdminGloballyEnabled() || mobileAdminTenantAllowlist().length > 0;
+  return process.env[KILL_SWITCH_ENV] !== "1";
 }
 
-/** ¿Este negocio puede entrar al admin móvil? */
-export function isMobileAdminTenantAllowed(businessId: string | null | undefined): boolean {
+/**
+ * ¿Este negocio puede entrar al admin móvil?
+ *
+ * Acepta un id (compatibilidad) o el negocio completo. El sandbox nunca entra
+ * por la regla abierta: solo por allowlist, para que un negocio de prueba no
+ * aparezca como producción.
+ */
+export function isMobileAdminTenantAllowed(business: string | MobileAdminBusiness): boolean {
   if (isMobileAdminGloballyEnabled()) return true;
-  if (!businessId) return false;
-  return mobileAdminTenantAllowlist().includes(businessId);
+  const allowlist = mobileAdminTenantAllowlist();
+  if (typeof business === "string") return allowlist.includes(business);
+  if (allowlist.includes(business.id)) return true;
+  if (business.sandbox) return false;
+  const status = String(business.status ?? "").toUpperCase();
+  return OPEN_STATUSES.has(status);
 }

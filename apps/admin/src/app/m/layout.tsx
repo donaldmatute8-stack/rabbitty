@@ -10,16 +10,17 @@ import {
 } from "@rabbitty/api/services/god2fa";
 import { isMobileAdminEnabled } from "@rabbitty/api/services/mobileAdmin";
 import { MobileShell } from "@/components/mobile/MobileShell";
+import { BusinessConsentGate } from "@/components/BusinessConsentGate";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Admin móvil de respaldo (Fase 1).
+ * Admin móvil de respaldo (Fase 1/2).
  *
- * Misma sesión que el admin. Se abre por allowlist de tenants
- * (`MOBILE_ADMIN_TENANTS`) o con el rollout global `MOBILE_ADMIN_V1=1`; no
- * reemplaza al dashboard desktop. El tenant exacto se valida en
- * `mobileAdmin.capabilities`, porque el layout aún no conoce el negocio.
+ * Misma sesión que el admin. Abierto a dueños y gerentes de negocios
+ * aprobados/verificados (no sandbox); los pilotos sandbox entran por
+ * `MOBILE_ADMIN_TENANTS`. `MOBILE_ADMIN_KILL_SWITCH=1` apaga `/m` sin desplegar.
+ * El negocio y el rol se validan en `mobileAdmin.capabilities`.
  */
 export default async function MobileAdminLayout({ children }: { children: React.ReactNode }) {
   if (!isMobileAdminEnabled()) {
@@ -41,6 +42,7 @@ export default async function MobileAdminLayout({ children }: { children: React.
   return (
     <MobileShell>
       {children}
+      <BusinessConsentGate />
     </MobileShell>
   );
 }
