@@ -806,27 +806,22 @@ export default function InteractiveMap({
                 <MicOff size={15} className="opacity-60" />
               )}
             </button>
+            {/* Bunzy vive dentro del buscador, no como FAB flotante. */}
+            <button
+              type="button"
+              onClick={() => {
+                PlatformBridge.hapticFeedback('light');
+                setBunzyOpen(true);
+              }}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-none bg-[#E91E63]/15 text-[#E91E63] transition-all active:scale-95"
+              aria-label="Abrir Bunzy"
+              title="Bunzy"
+            >
+              <Sparkles size={15} />
+            </button>
           </div>
         </div>
       </div>
-
-      {/* Bunzy: un botón flotante, no una barra de sugerencias */}
-      <button
-        type="button"
-        onClick={() => {
-          PlatformBridge.hapticFeedback('light');
-          setBunzyOpen(true);
-        }}
-        className="absolute right-4 z-20 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/15 shadow-xl active:scale-90 transition-transform"
-        style={{
-          top: PlatformBridge.isTelegram() ? 175 : 180,
-          background: 'linear-gradient(135deg, #E91E63 0%, #8E24AA 100%)',
-        }}
-        aria-label="Abrir Bunzy"
-        title="Bunzy"
-      >
-        <Sparkles size={20} className="text-white" />
-      </button>
 
       {/* Selected Business Action Card (Positioned cleanly ABOVE the bottom filter dock) */}
       {selected && (

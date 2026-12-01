@@ -303,6 +303,10 @@ export async function createMapLibreEngine(opts: MapEngineOptions): Promise<MapE
   map.on('moveend', scheduleSync);
   map.on('zoomend', scheduleSync);
   map.on('resize', scheduleSync);
+  // Durante flyTo/fit el pin debe aparecer mientras el mapa se mueve, no solo
+  // al terminar la animación.
+  map.on('move', scheduleSync);
+  map.on('idle', scheduleSync);
 
   map.on('style.load', () => {
     ensureLayers();
@@ -417,7 +421,11 @@ export async function createMapLibreEngine(opts: MapEngineOptions): Promise<MapE
       businesses = items;
       selectedId = sel;
       pushData();
-      syncMarkers();
+      // Si el estilo aún no está listo, syncMarkers sale temprano: reintentar
+      // en el siguiente idle y agendar un sync.
+      if (map.isStyleLoaded()) syncMarkers();
+      else map.once('idle', scheduleSync);
+      scheduleSync();
     },
   };
 }

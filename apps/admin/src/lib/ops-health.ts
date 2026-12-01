@@ -132,6 +132,57 @@ export async function clientAppConfigInvariant(): Promise<Invariant> {
   return { metric, value: null, status: "critical", detail: lastDetail };
 }
 
+function rowsOf(res: unknown): Record<string, unknown>[] {
+  if (Array.isArray(res)) return res as Record<string, unknown>[];
+  const maybe = res as { rows?: Record<string, unknown>[] };
+  return Array.isArray(maybe?.rows) ? maybe.rows : [];
+}
+
+/**
+ * Sucursales de negocios sandbox/archivados: sus cajas y ventas no deben
+ * disparar invariantes de producción (Ka13 quedó abierto desde oct-2026).
+ * Si la consulta falla, devuelve vacío para no romper el chequeo.
+ */
+async function excludedBranchFilters(
+  restaurantDb: Db,
+  coreDb: Db,
+): Promise<{ branch: string; payment: string }> {
+  const empty = { branch: "", payment: "" };
+  try {
+    const excluded = rowsOf(
+      await coreDb.execute(
+        sql.raw(`select "id" from "ownedBusinesses" where "sandbox" = true or "status" = 'ARCHIVED'`),
+      ),
+    );
+    const businessIds = excluded
+      .map((r) => String(r.id ?? ""))
+      .filter((id) => /^[A-Za-z0-9_-]{1,80}$/.test(id));
+    if (businessIds.length === 0) return empty;
+
+    const branches = rowsOf(
+      await restaurantDb.execute(
+        sql.raw(`select br."id" from "branches" br
+                 join "restaurants" r on r."id" = br."restaurantId"
+                 where r."businessId" in (${businessIds.map((id) => `'${id}'`).join(",")})`),
+      ),
+    );
+    // Los branchId legacy pueden ser `br_ka13_...`, no UUID.
+    const branchIds = branches
+      .map((r) => String(r.id ?? ""))
+      .filter((id) => /^[A-Za-z0-9_-]{1,80}$/.test(id));
+    if (branchIds.length === 0) return empty;
+    const inList = branchIds.map((id) => `'${id}'`).join(",");
+    return {
+      branch: ` and "branchId" not in (${inList})`,
+      // payments no tiene branchId: se excluye por la orden.
+      payment: ` and "orderId" not in (select "id" from "orders" where "branchId" in (${inList}))`,
+    };
+  } catch (e) {
+    console.warn("[ops-health] no pude excluir sandbox/archivados:", e instanceof Error ? e.message : e);
+    return empty;
+  }
+}
+
 export async function collectInvariants({
   restaurantDb,
   coreDb,
@@ -140,6 +191,7 @@ export async function collectInvariants({
   coreDb: Db;
 }): Promise<Invariant[]> {
   const out: Invariant[] = [];
+  const branchFilters = await excludedBranchFilters(restaurantDb, coreDb);
 
   // ── 0. Configuración de la app del cliente (Vercel) ──
   // Se consulta el endpoint en modo `config`: valida que las variables de
@@ -229,7 +281,7 @@ export async function collectInvariants({
   // ── 2. Turnos de caja abiertos (y turnos olvidados) ──
   const openShifts = await scalar(
     restaurantDb,
-    sql.raw(`select count(*)::int from "cash_shifts" where "status" = 'OPEN'`),
+    sql.raw(`select count(*)::int from "cash_shifts" where "status" = 'OPEN'${branchFilters.branch}`),
   );
   // Un turno abierto desde hace días es basura de datos, no una caída: se avisa
   // como warn para que alguien lo cierre, sin gritar.
@@ -237,7 +289,7 @@ export async function collectInvariants({
     restaurantDb,
     sql.raw(
       `select count(*)::int from "cash_shifts"
-        where "status" = 'OPEN' and "openedAt" < now() - interval '24 hours'`,
+        where "status" = 'OPEN' and "openedAt" < now() - interval '24 hours'${branchFilters.branch}`,
     ),
   );
   out.push({
@@ -260,15 +312,15 @@ export async function collectInvariants({
   // sin un solo cobro con la caja abierta en horario de operación.
   const payments1h = await scalar(
     restaurantDb,
-    sql.raw(`select count(*)::int from "payments" where "createdAt" > now() - interval '60 minutes'`),
+    sql.raw(`select count(*)::int from "payments" where "createdAt" > now() - interval '60 minutes'${branchFilters.payment}`),
   );
   const payments3h = await scalar(
     restaurantDb,
-    sql.raw(`select count(*)::int from "payments" where "createdAt" > now() - interval '180 minutes'`),
+    sql.raw(`select count(*)::int from "payments" where "createdAt" > now() - interval '180 minutes'${branchFilters.payment}`),
   );
   const orders1h = await scalar(
     restaurantDb,
-    sql.raw(`select count(*)::int from "orders" where "createdAt" > now() - interval '60 minutes'`),
+    sql.raw(`select count(*)::int from "orders" where "createdAt" > now() - interval '60 minutes'${branchFilters.branch}`),
   );
 
   const business = inBusinessHours();
