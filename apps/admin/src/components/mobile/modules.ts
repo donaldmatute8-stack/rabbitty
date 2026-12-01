@@ -5,6 +5,7 @@ import {
   Home,
   Package,
   Settings,
+  Ticket,
   Users,
   UsersRound,
   UtensilsCrossed,
@@ -36,6 +37,7 @@ export const MOBILE_MODULES: Record<string, MobileModuleMeta> = {
   clients: { href: "/m/clients", label: "Clientes", hint: "Audiencias y segmentos", Icon: UsersRound },
   reports: { href: "/m/reports", label: "Reportes", hint: "Ventas del día", Icon: BarChart3 },
   bookings: { href: "/m/bookings", label: "Reservas", hint: "Agenda del día", Icon: CalendarCheck },
+  memberships: { href: "/m/memberships", label: "Membresías", hint: "Planes y miembros", Icon: Ticket },
   settings: { href: "/m/settings", label: "Configuración", hint: "Negocio y seguridad", Icon: Settings },
   // Alias de nicho: servicios usan la misma pantalla de catálogo.
   services: { href: "/m/catalog", label: "Servicios", hint: "Servicios y precios", Icon: UtensilsCrossed },

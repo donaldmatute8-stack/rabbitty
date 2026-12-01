@@ -55,6 +55,7 @@ const TITLES: Record<string, string> = {
   "/m/clients": "Clientes",
   "/m/reports": "Reportes",
   "/m/bookings": "Reservas",
+  "/m/memberships": "Membresías",
   "/m/settings": "Configuración",
   "/m/more": "Más",
 };
