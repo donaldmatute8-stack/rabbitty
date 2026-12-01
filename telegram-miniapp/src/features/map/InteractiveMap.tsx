@@ -557,6 +557,23 @@ export default function InteractiveMap({
 
   const totalBunzInZone = filteredBusinesses.reduce((sum, b) => sum + (b.rewardPercentage || b.reward_percentage || 0), 0);
 
+  // Solo CLOSED es cierre real; "sin caja" y "atendiendo" siguen abiertos.
+  const selectedIsClosed = selected?.openState === 'CLOSED';
+  const selectedStatusLabel =
+    selected?.openState === 'CLOSED'
+      ? 'Cerrado'
+      : selected?.openState === 'NO_TILL'
+        ? 'Abierto · sin caja'
+        : selected?.openState === 'EXTENDED'
+          ? 'Atendiendo'
+          : 'Abierto';
+  const selectedStatusClass =
+    selected?.openState === 'CLOSED'
+      ? 'text-rose-300/80'
+      : selected?.openState === 'NO_TILL'
+        ? 'text-amber-400'
+        : 'text-emerald-400';
+
   return (
     <div 
       className="w-full h-full relative overflow-hidden select-none" 
@@ -875,6 +892,7 @@ export default function InteractiveMap({
                     src={selected.logoUrl || selected.imageUrl}
                     alt={selected.name || 'Comercio'}
                     className="w-full h-full object-cover"
+                    style={{ filter: selectedIsClosed ? 'grayscale(1)' : undefined, opacity: selectedIsClosed ? 0.85 : 1 }}
                   />
                 ) : (
                   <span className="text-2xl">{getIcon(selected.category || selected.device)}</span>
@@ -931,17 +949,16 @@ export default function InteractiveMap({
               </button>
             </div>
 
-            {/* Micro Details Row: Horario / Dirección */}
-            {(selected.address || selected.startTime) && (
-              <div className="pt-2 border-t border-(--border-subtle) flex items-center justify-between text-[11px] text-(--text-muted) font-medium">
-                <span className="truncate max-w-[70%]">
+            {/* Micro Details Row: Horario / Dirección / Estado real */}
+            {(selected.address || selected.startTime || selected.openState) && (
+              <div className="pt-2 border-t border-(--border-subtle) flex items-center justify-between gap-2 text-[11px] text-(--text-muted) font-medium">
+                <span className="truncate max-w-[58%]">
                   📍 {selected.address || 'Ubicación física'}
                 </span>
-                {selected.startTime && selected.endTime && (
-                  <span className="shrink-0 text-emerald-400 font-bold">
-                    Abierto • {selected.startTime} - {selected.endTime}
-                  </span>
-                )}
+                <span className={`shrink-0 font-bold ${selectedStatusClass}`}>
+                  {selectedStatusLabel}
+                  {selected.startTime && selected.endTime ? ` • ${selected.startTime}–${selected.endTime}` : ''}
+                </span>
               </div>
             )}
           </div>

@@ -57,6 +57,10 @@ interface FeedItem {
   distance?: number;
   reward_percentage: number;
   logoUrl?: string;
+  timezone?: string;
+  openState?: 'OPEN' | 'NO_TILL' | 'EXTENDED' | 'CLOSED';
+  scheduleOpen?: boolean;
+  cashShiftOpen?: boolean | null;
   hops?: number;
   savedCount?: number;
   sharedCount?: number;

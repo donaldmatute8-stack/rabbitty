@@ -3,7 +3,11 @@ import { db } from '@/db';
 
 import { ownedBusinesses, affiliateCampaigns } from '@/db/schema';
 import { desc, eq, inArray, and, gt, gte } from 'drizzle-orm';
+import { restaurantDb } from '@/db/restaurant';
+import { branches, restaurants, cashShifts } from '@rabbitty/database-restaurant/schema';
 import { resolveBusinessCover } from '@/lib/businessCover';
+import { isBusinessOpen } from '@/lib/chat';
+import { resolveMapOpenState } from '@/lib/mapOpenState';
 
 // H-COVER-SSOT: el feed es dato vivo (cover/negocios cambian). Sin esto Next
 // puede servir la respuesta cacheada del build y la portada nueva no aparece.
@@ -30,6 +34,43 @@ export async function GET() {
 
     const businessIds = businesses.map(b => b.id);
     const boostMap = new Map<string, { rewardPercentage: number; headline: string }>();
+
+    // ── Estado operativo (horario + caja) ────────────────────────────────────
+    // Solo CLOSED pinta gris. NO_TILL (sin caja) y EXTENDED (fuera de horario
+    // con caja abierta) siguen abiertos. Si la DB de restaurante falla, el
+    // estado queda undefined (desconocido) en vez de inventar "cerrado".
+    let openShiftByBusiness: Set<string> | null = null;
+    let hasPosByBusiness: Set<string> | null = null;
+    if (businessIds.length > 0) {
+      try {
+        const [openShifts, posRows] = await Promise.all([
+          restaurantDb
+            .select({
+              businessId: restaurants.businessId,
+              branchName: branches.name,
+              isActive: branches.isActive,
+            })
+            .from(cashShifts)
+            .innerJoin(branches, eq(branches.id, cashShifts.branchId))
+            .innerJoin(restaurants, eq(restaurants.id, branches.restaurantId))
+            .where(and(inArray(restaurants.businessId, businessIds), eq(cashShifts.status, 'OPEN'))),
+          restaurantDb
+            .select({ businessId: restaurants.businessId })
+            .from(restaurants)
+            .where(inArray(restaurants.businessId, businessIds)),
+        ]);
+        // Una caja abierta en sucursal sandbox/archivada no hace "abierto" al
+        // negocio; misma regla que discover y checkout.
+        openShiftByBusiness = new Set(
+          openShifts
+            .filter((r) => r.isActive !== false && !/sandbox|entrenamiento|prueba|test/i.test(r.branchName || ''))
+            .map((r) => r.businessId),
+        );
+        hasPosByBusiness = new Set(posRows.map((r) => r.businessId));
+      } catch (shiftErr) {
+        console.error('[FEED] no se pudo leer el estado de caja:', shiftErr);
+      }
+    }
 
     if (businessIds.length > 0) {
       const now = new Date();
@@ -66,6 +107,21 @@ export async function GET() {
       const boost = boostMap.get(b.id);
       const effectiveReward = boost ? Math.max(b.rewardPercentage, boost.rewardPercentage) : b.rewardPercentage;
 
+      const scheduleOpen = isBusinessOpen(b);
+      const scheduleOnly = b.participationModel === 'LITE';
+      const hasPos = hasPosByBusiness?.has(b.id) ?? false;
+      const stateKnown = openShiftByBusiness !== null && hasPosByBusiness !== null;
+      const cashShiftOpen = hasPos
+        ? (openShiftByBusiness ? openShiftByBusiness.has(b.id) : null)
+        : null;
+      const openState = resolveMapOpenState({
+        scheduleOpen,
+        scheduleOnly,
+        hasPos,
+        cashShiftOpen,
+        stateKnown,
+      });
+
       return {
         id: b.id,
         user: b.name,
@@ -93,7 +149,11 @@ export async function GET() {
         sharedCount: b.sharedCount || 0,
         activeDays,
         startTime: b.startTime,
-        endTime: b.endTime
+        endTime: b.endTime,
+        timezone: b.timezone,
+        scheduleOpen,
+        cashShiftOpen,
+        openState,
       };
     });
 

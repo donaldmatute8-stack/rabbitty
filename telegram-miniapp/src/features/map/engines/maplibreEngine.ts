@@ -178,7 +178,7 @@ export async function createMapLibreEngine(opts: MapEngineOptions): Promise<MapE
     const signature = businesses
       .map((b) => {
         const p = coordsOf(b);
-        return p ? `${b.id}:${p.lat.toFixed(5)}:${p.lng.toFixed(5)}` : '';
+        return p ? `${b.id}:${p.lat.toFixed(5)}:${p.lng.toFixed(5)}:${pinColor(b)}:${b.openState ?? ''}` : '';
       })
       .join('|');
     // Cambiar solo la selección no debe reenviar el dataset al worker.
@@ -258,7 +258,7 @@ export async function createMapLibreEngine(opts: MapEngineOptions): Promise<MapE
 
     for (const v of visible) {
       const isSel = selectedId === v.b.id;
-      const signature = `${isSel ? 1 : 0}|${isDark ? 1 : 0}|${v.b.logoUrl || ''}|${v.b.rewardPercentage ?? v.b.reward_percentage ?? 0}`;
+      const signature = `${isSel ? 1 : 0}|${isDark ? 1 : 0}|${v.b.logoUrl || ''}|${v.b.rewardPercentage ?? v.b.reward_percentage ?? 0}|${v.b.openState ?? ''}`;
       const existing = markers.get(v.b.id);
 
       if (existing) {

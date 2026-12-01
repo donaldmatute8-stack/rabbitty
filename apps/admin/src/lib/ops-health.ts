@@ -78,7 +78,7 @@ export async function backupAgeHours(): Promise<number | null> {
       service: "s3",
     });
     const host = new URL(endpoint).host;
-    const url = `https://${bucket}.${host}/?list-type=2&prefix=${encodeURIComponent("db/restaurant/6h/")}&max-keys=5`;
+    const url = `https://${bucket}.${host}/?list-type=2&prefix=${encodeURIComponent("db/restaurant/6h/")}&max-keys=1000`;
     const res = await aws.fetch(url);
     if (!res.ok) return null;
     const xml = await res.text();
