@@ -90,9 +90,16 @@ export const webSessions = pgTable("webSessions", {
   origin: text("origin"),
   ipAddress: text("ipAddress"),
   userAgent: text("userAgent"),
+  /**
+   * Código corto de emparejamiento (alternativa al QR). Solo se guarda el HMAC
+   * con el secreto compartido; el valor en claro se muestra una vez en el admin
+   * y se limpia al reclamar la sesión.
+   */
+  pairingCodeHash: text("pairingCodeHash"),
 }, (t) => [
   index("webSessions_ip_created_idx").on(t.ipAddress, t.createdAt),
   index("webSessions_expires_idx").on(t.expiresAt),
+  index("webSessions_pairing_hash_idx").on(t.pairingCodeHash),
 ]);
 
 export const auditEntries = pgTable("auditEntries", {

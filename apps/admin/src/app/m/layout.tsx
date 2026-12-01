@@ -8,17 +8,20 @@ import {
   isGodAdminIdentity,
   verifyGod2faCookieValue,
 } from "@rabbitty/api/services/god2fa";
+import { isMobileAdminEnabled } from "@rabbitty/api/services/mobileAdmin";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Admin móvil de respaldo (Fase 1).
  *
- * Misma sesión que el admin. El flag `MOBILE_ADMIN_V1` lo mantiene apagado
- * hasta el piloto; no reemplaza al dashboard desktop.
+ * Misma sesión que el admin. Se abre por allowlist de tenants
+ * (`MOBILE_ADMIN_TENANTS`) o con el rollout global `MOBILE_ADMIN_V1=1`; no
+ * reemplaza al dashboard desktop. El tenant exacto se valida en
+ * `mobileAdmin.capabilities`, porque el layout aún no conoce el negocio.
  */
 export default async function MobileAdminLayout({ children }: { children: React.ReactNode }) {
-  if (process.env.MOBILE_ADMIN_V1 !== "1") {
+  if (!isMobileAdminEnabled()) {
     redirect("/");
   }
 

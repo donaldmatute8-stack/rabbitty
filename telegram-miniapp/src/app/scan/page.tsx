@@ -124,8 +124,10 @@ export default function ScanPage() {
 
   const [manualCode, setManualCode] = useState('');
   const [showManualInput, setShowManualInput] = useState(false);
+  const [manualSubmitting, setManualSubmitting] = useState(false);
+  const [manualError, setManualError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'scan' | 'my-code'>(initialTab);
-  const [qrConfirm, setQrConfirm] = useState<{ qrToken: string; origin: string; audience?: string } | null>(null);
+  const [qrConfirm, setQrConfirm] = useState<{ qrToken?: string; code?: string; origin: string; audience?: string } | null>(null);
   const [qrAuthorized, setQrAuthorized] = useState<{ origin: string } | null>(null);
   const [presenceSheet, setPresenceSheet] = useState<{ businessId: string; businessName: string; already: boolean; logoUrl?: string | null } | null>(null);
   // Fase D: pago in-app — escanes que apuntan a /pay/[orderId] (QR digital de mostrador / cuenta enviada por el POS)
@@ -348,13 +350,43 @@ export default function ScanPage() {
     }
   };
 
-  const bindQrSession = async (qrToken: string, origin: string, onDone?: () => void) => {
+  /** Inspección del código corto: muestra el origen real antes de autorizar. */
+  const inspectPairingCode = async (code: string) => {
+    try {
+      const res = await fetch(`/api/auth/qr/inspect?code=${encodeURIComponent(code)}`, {
+        cache: 'no-store',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        setManualError(data?.error || 'Código inválido o expirado.');
+        return null;
+      }
+      return {
+        code,
+        origin: qrOriginLabel(data.origin),
+        audience: typeof data.audience === 'string' ? data.audience : undefined,
+      };
+    } catch {
+      setManualError('No se pudo verificar el código. Revisa tu conexión.');
+      return null;
+    }
+  };
+
+  const bindQrSession = async (
+    payload: { qrToken?: string; code?: string },
+    origin: string,
+    onDone?: () => void,
+  ) => {
     try {
       const headers = await PlatformBridge.getAuthHeaders();
       const res = await fetch('/api/auth/qr/scan', {
         method: 'POST',
         headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ qrToken, origin: origin.includes('admin') ? 'admin' : 'impresos' }),
+        body: JSON.stringify(
+          payload.code
+            ? { code: payload.code }
+            : { qrToken: payload.qrToken, origin: origin.includes('admin') ? 'admin' : 'impresos' },
+        ),
       });
       const data = await res.json();
       if (data.success) {
@@ -362,14 +394,34 @@ export default function ScanPage() {
         setQrConfirm(null);
         setQrAuthorized({ origin });
       } else {
-        alert('Error de autorización QR: ' + (data.error || 'Token inválido o expirado'));
+        alert('Error de autorización: ' + (data.error || 'Token o código inválido o expirado'));
         setQrConfirm(null);
       }
     } catch {
-      alert('Error de conexión al autorizar el acceso QR.');
+      alert('Error de conexión al autorizar el acceso.');
       setQrConfirm(null);
     }
     onDone?.();
+  };
+
+  /** Alternativa al escaneo: valida el código y pide confirmación del origen. */
+  const submitPairingCode = async () => {
+    const code = manualCode.replace(/\D/g, '').slice(0, 6);
+    if (code.length !== 6) {
+      setManualError('Escribe los 6 dígitos que aparecen en el admin.');
+      return;
+    }
+    setManualSubmitting(true);
+    setManualError(null);
+    try {
+      const inspected = await inspectPairingCode(code);
+      if (!inspected) return;
+      setShowManualInput(false);
+      setManualCode('');
+      setQrConfirm(inspected);
+    } finally {
+      setManualSubmitting(false);
+    }
   };
 
   const stopScanning = useCallback(async () => {
@@ -958,10 +1010,14 @@ export default function ScanPage() {
           <h2 className="mt-4 text-lg font-black text-white">¿Autorizar el acceso?</h2>
           <p className="mt-2 text-xs text-neutral-400 leading-relaxed">
             Se dará acceso a <strong className="text-white">{qrConfirm.origin}</strong> en la pantalla donde se mostró el código.<br />
-            <span className="text-neutral-500">Sesión: {qrConfirm.qrToken.slice(0, 8)}… · un solo uso · expira pronto</span>
+            <span className="text-neutral-500">
+              {qrConfirm.qrToken
+                ? `Sesión: ${qrConfirm.qrToken.slice(0, 8)}… · un solo uso · expira pronto`
+                : 'Código de 6 dígitos · un solo uso · expira pronto'}
+            </span>
           </p>
           <button
-            onClick={async () => { await bindQrSession(qrConfirm.qrToken, qrConfirm.origin); }}
+            onClick={async () => { await bindQrSession(qrConfirm, qrConfirm.origin); }}
             className="mt-6 w-full py-3.5 rounded-2xl bg-[#E91E63] text-white font-black text-sm active:scale-95 transition-transform cursor-pointer"
           >
             Autorizar acceso
@@ -1246,6 +1302,20 @@ export default function ScanPage() {
                 </button>
               </div>
 
+              {/* Alternativa al escaneo: código de 6 dígitos del admin */}
+              <button
+                type="button"
+                onClick={() => {
+                  PlatformBridge.hapticFeedback('light');
+                  setManualError(null);
+                  setShowManualInput(true);
+                }}
+                className="absolute inset-x-0 z-[45] mx-auto w-fit rounded-full border border-white/25 bg-black/45 px-4 py-2 text-[11px] font-bold text-white backdrop-blur-md active:scale-95"
+                style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 108px)' }}
+              >
+                Usar código de 6 dígitos
+              </button>
+
               {scannerNotice && (
                 <div
                   className="absolute inset-x-0 z-30 flex justify-center px-6"
@@ -1275,6 +1345,58 @@ export default function ScanPage() {
                 </div>
               )}
             </div>
+
+            {showManualInput && (
+              <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/95 px-6">
+                <div className="w-full max-w-xs rounded-[1.75rem] border border-white/10 bg-[#12121B] p-6 text-center">
+                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-[#E91E63]/30 bg-[#E91E63]/15 text-2xl">
+                    🔢
+                  </div>
+                  <h2 className="mt-4 text-base font-black text-white">Código de acceso</h2>
+                  <p className="mt-1 text-[11px] leading-snug text-neutral-400">
+                    Escríbelo tal como aparece en la pantalla del admin.
+                  </p>
+                  <input
+                    value={manualCode}
+                    onChange={(e) => {
+                      setManualError(null);
+                      setManualCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') void submitPairingCode();
+                    }}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    placeholder="000000"
+                    aria-label="Código de 6 dígitos"
+                    className="mt-4 w-full rounded-2xl border border-white/15 bg-black/40 px-4 py-3 text-center font-mono text-2xl font-black tracking-[0.35em] text-white outline-none placeholder:text-white/20 focus:border-[#E91E63]/60"
+                  />
+                  {manualError && (
+                    <p className="mt-2 text-[11px] font-bold leading-snug text-rose-400">{manualError}</p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void submitPairingCode()}
+                    disabled={manualSubmitting || manualCode.length !== 6}
+                    className="mt-4 w-full rounded-2xl bg-[#E91E63] py-3.5 text-sm font-black text-white transition-transform active:scale-95 disabled:opacity-40"
+                  >
+                    {manualSubmitting ? 'Verificando…' : 'Autorizar código'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowManualInput(false);
+                      setManualCode('');
+                      setManualError(null);
+                    }}
+                    className="mt-2 w-full rounded-2xl border border-white/10 bg-white/5 py-3 text-xs font-bold text-neutral-400 active:scale-95"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+            )}
 
             <AnimatePresence>
               {result && (

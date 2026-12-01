@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
 import { getCoreDb } from "@rabbitty/api/db";
 import { webSessions } from "@rabbitty/database-core";
+import {
+  generatePairingCode,
+  hashPairingCode,
+  pairingCodeSecret,
+} from "@rabbitty/api/services/pairingCode";
 import crypto from "crypto";
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 
 export async function POST(req: Request) {
   try {
@@ -58,22 +63,57 @@ export async function POST(req: Request) {
     const tokenHash = crypto.createHash("sha256").update(qrToken).digest("hex");
     const db = getCoreDb();
 
+    // Código corto opcional: mismo TTL que el QR, hash HMAC, un solo uso.
+    // Si no hay secreto compartido configurado, se omite (el QR sigue solo).
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+    const secret = pairingCodeSecret();
+    let pairingCode: string | null = null;
+    let pairingCodeHash: string | null = null;
+    if (secret) {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const candidate = generatePairingCode();
+        const candidateHash = hashPairingCode(candidate, secret);
+        const [clash] = await db
+          .select({ id: webSessions.id })
+          .from(webSessions)
+          .where(
+            and(
+              eq(webSessions.pairingCodeHash, candidateHash),
+              isNull(webSessions.userId),
+              gt(webSessions.expiresAt, new Date()),
+            ),
+          )
+          .limit(1);
+        if (!clash) {
+          pairingCode = candidate;
+          pairingCodeHash = candidateHash;
+          break;
+        }
+      }
+    }
+
     const [session] = await db.insert(webSessions).values({
       id: crypto.randomUUID(),
       jwtToken: tokenHash,
-      expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+      expiresAt,
       audience: "admin",
       origin: hostname || "admin.rabbitty.me",
       ipAddress: ip,
       userAgent,
+      pairingCodeHash,
     }).returning();
 
-    return NextResponse.json({ 
-      success: true, 
-      sessionId: session.id,
-      qrToken: qrToken,
-      expiresAt: session.expiresAt
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        sessionId: session.id,
+        qrToken: qrToken,
+        // Se muestra una sola vez; el servidor solo conserva el HMAC.
+        pairingCode,
+        expiresAt: session.expiresAt,
+      },
+      { headers: { "cache-control": "no-store" } },
+    );
   } catch (error) {
     console.error("QR Generate Error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

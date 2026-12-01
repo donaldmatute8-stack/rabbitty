@@ -1,0 +1,124 @@
+name: Publish Update Log
+
+# Publica `updates/*.md` en /updates al llegar a main y notifica solo esa novedad.
+#
+# Optimización de recursos (importante: este workflow no debe competir con CI):
+#   · `paths` + exclusión de README: un push que no toca novedades no lo despierta.
+#   · Job `detect` sin dependencias: si el diff no trae markdown, `publish` no
+#     arranca y no se instala nada.
+#   · `concurrency` serializa publicaciones (sin carreras de upsert/notificación).
+#   · Solo instala `pg` en el runner (no un `pnpm install` completo).
+#   · El entorno real (DB, Resend, secretos) se inyecta con `railway run` usando
+#     el RAILWAY_TOKEN que ya existe para auto-rollback.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'updates/*.md'
+      - '!updates/README.md'
+  workflow_dispatch:
+    inputs:
+      file:
+        description: 'Archivo a publicar (ej. updates/2026-12-01-mejoras.md). Vacío = todos los no-README.'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-update-log
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    name: Detectar novedades
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      has: ${{ steps.files.outputs.has }}
+      files: ${{ steps.files.outputs.files }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # HEAD^..HEAD basta para pushes a main; el path filter ya acotó el run.
+          fetch-depth: 2
+
+      - id: files
+        name: Listar markdown cambiado
+        shell: bash
+        env:
+          INPUT_FILE: ${{ inputs.file }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "${INPUT_FILE:-}" ]; then
+            files="$INPUT_FILE"
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            files=$(ls updates/*.md 2>/dev/null | grep -v '^updates/README\.md$' || true)
+          else
+            files=$(git diff --name-only HEAD^ HEAD -- 'updates/*.md' \
+              | grep -v '^updates/README\.md$' || true)
+          fi
+
+          files=$(printf '%s\n' "$files" | sed '/^[[:space:]]*$/d')
+          if [ -z "$files" ]; then
+            echo "Sin cambios publicables."
+            echo "has=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "Publicables:"
+          echo "$files"
+          echo "has=true" >> "$GITHUB_OUTPUT"
+          {
+            echo "files<<UPDATE_FILES_EOF"
+            echo "$files"
+            echo "UPDATE_FILES_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publicar y notificar
+    needs: detect
+    if: needs.detect.outputs.has == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FILES: ${{ needs.detect.outputs.files }}
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar dependencias mínimas de publicación
+        run: npm install --no-save --no-package-lock pg@8.21.0
+
+      - name: Instalar Railway CLI
+        run: npm install -g @railway/cli
+
+      - name: Publicar cada novedad
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${RAILWAY_TOKEN:-}" ]; then
+            echo "::error::Falta el secret RAILWAY_TOKEN: no puedo inyectar DB/Resend/UPDATE_LOG_SECRET."
+            exit 1
+          fi
+
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            if [ ! -f "$file" ]; then
+              echo "::warning::$file no existe en este commit; se omite."
+              continue
+            fi
+            echo "▸ Publicando $file"
+            # `railway run` inyecta CORE_DATABASE_URL, UPDATE_LOG_SECRET/BUNZY_CONNECT_SECRET
+            # y RESEND_API_KEY del servicio admin. --email cubre audience BUSINESS;
+            # GENERAL usa la lista de suscriptores dentro de notify-news.
+            railway run -s rabbitty-admin -e production -- \
+              node scripts/update-log.mjs --prod --file "$file" --notify --email
+          done <<< "$FILES"

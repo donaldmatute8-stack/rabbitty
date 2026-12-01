@@ -1,7 +1,13 @@
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { ownedBusinesses, niches } from "@rabbitty/database-core";
 import { TRPCError } from "@trpc/server";
 import { router, protectedProcedure } from "../trpc";
+import {
+  isMobileAdminEnabled,
+  isMobileAdminGloballyEnabled,
+  isMobileAdminTenantAllowed,
+  mobileAdminTenantAllowlist,
+} from "../services/mobileAdmin";
 
 /**
  * ── Admin móvil de respaldo (Fase 1) ────────────────────────────────────────
@@ -22,6 +28,23 @@ export const mobileAdminRouter = router({
       throw new TRPCError({ code: "UNAUTHORIZED", message: "Sesión requerida." });
     }
 
+    if (!isMobileAdminEnabled()) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: "El admin móvil no está habilitado para este entorno.",
+      });
+    }
+
+    // Sin rollout global, solo se consulta el negocio del piloto. Así un owner
+    // con varios negocios no cae en el primero por azar (Ka13 es único).
+    const allowlist = mobileAdminTenantAllowlist();
+    const globallyEnabled = isMobileAdminGloballyEnabled();
+    const ownerScope = eq(ownedBusinesses.ownerId, ctx.userId);
+    const businessWhere =
+      globallyEnabled || allowlist.length === 0
+        ? ownerScope
+        : and(ownerScope, inArray(ownedBusinesses.id, allowlist));
+
     const [business] = await ctx.coreDb
       .select({
         id: ownedBusinesses.id,
@@ -33,13 +56,20 @@ export const mobileAdminRouter = router({
         sandbox: ownedBusinesses.sandbox,
       })
       .from(ownedBusinesses)
-      .where(eq(ownedBusinesses.ownerId, ctx.userId))
+      .where(businessWhere)
       .limit(1);
 
     if (!business) {
       throw new TRPCError({
         code: "FORBIDDEN",
         message: "Solo el propietario del negocio puede usar el admin móvil.",
+      });
+    }
+
+    if (!isMobileAdminTenantAllowed(business.id)) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: "El admin móvil no está habilitado para este negocio.",
       });
     }
 
@@ -85,7 +115,10 @@ export const mobileAdminRouter = router({
       roleScope: "OWNER" as const,
       stepUp: "passkey" as const,
       flags: {
-        mobileAdminV1: process.env.MOBILE_ADMIN_V1 === "1",
+        // `mobileAdminV1` conserva el significado histórico (rollout global);
+        // `mobileAdminEnabled` refleja el acceso real del tenant por allowlist.
+        mobileAdminV1: globallyEnabled,
+        mobileAdminEnabled: true,
       },
     };
   }),

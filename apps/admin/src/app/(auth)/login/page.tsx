@@ -112,6 +112,7 @@ export default function LoginPage() {
 
   const [qrToken, setQrToken] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [pairingCode, setPairingCode] = useState<string | null>(null);
   const [recentEmails, setRecentEmails] = useState<string[]>([]);
   const [isLocalDev, setIsLocalDev] = useState(false);
 
@@ -168,6 +169,7 @@ export default function LoginPage() {
         if (data.success && data.qrToken) {
           setQrToken(data.qrToken);
           setSessionId(data.sessionId);
+          setPairingCode(typeof data.pairingCode === "string" ? data.pairingCode : null);
         }
       })
       .catch(() => {});
@@ -480,6 +482,25 @@ export default function LoginPage() {
               </div>
             )}
           </div>
+
+          {pairingCode ? (
+            <div className="w-full max-w-xs rounded-2xl border border-white/10 bg-black/30 p-3 text-center">
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-gray-500">
+                O escribe este código en tu app
+              </p>
+              <p className="mt-1 font-mono text-2xl font-black tracking-[0.35em] text-white">
+                {pairingCode}
+              </p>
+              <p className="mt-1 text-[10px] leading-snug text-gray-500">
+                Perfil → Escanear → “Usar código” · válido 5 min, un solo uso
+              </p>
+            </div>
+          ) : qrToken ? (
+            <p className="max-w-xs text-[10px] leading-snug text-amber-400/70">
+              Código de 6 dígitos no configurado: falta PAIRING_CODE_SECRET (o
+              BUNZY_CONNECT_SECRET) en el servidor.
+            </p>
+          ) : null}
         </div>
 
         {/* LADO DERECHO: FORMULARIO CORREO / TELÉFONO Y OTP */}

@@ -18,6 +18,8 @@
  *   --json            imprime el JSON de respuesta (incluye la URL)
  *   --notify          después de publicar, encola in-app/push y email a
  *                     suscriptores (requiere CORE_DATABASE_URL; usa railway run)
+ *   --email           con --notify y audience BUSINESS, envía correo a los
+ *                     owners aprobados (lo usa el workflow de publicación)
  *
  * Frontmatter soportado:
  *   title, version, date, category (PRODUCT|IMPROVEMENT|FIX|SECURITY),
@@ -139,7 +141,11 @@ if (has('--json')) {
       console.error('  ⚠ --notify requiere CORE_DATABASE_URL (usa railway run). No se notificó.');
     } else {
       const script = fileURLToPath(new URL('./notify-news.mjs', import.meta.url));
-      const run = spawnSync(process.execPath, [script, '--slug', json.slug], {
+      const notifyArgs = [script, '--slug', json.slug];
+      // BUSINESS: avisa también a los owners por correo (GENERAL ya usa la
+      // lista de suscriptores). Sin --email, el post BUSINESS queda solo in-app.
+      if (has('--email')) notifyArgs.push('--email');
+      const run = spawnSync(process.execPath, notifyArgs, {
         stdio: 'inherit',
         env: process.env,
       });
