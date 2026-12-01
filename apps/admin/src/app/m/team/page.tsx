@@ -31,6 +31,7 @@ export default function MobileTeamPage() {
   if (!enabled) return <ModuleUnavailable label="Equipo" />;
 
   const rows = (staff.data ?? []).filter((person) => (showInactive ? true : person.isActive));
+  const activeCount = (staff.data ?? []).filter((person) => person.isActive).length;
   const inactiveCount = (staff.data ?? []).filter((person) => !person.isActive).length;
 
   return (
@@ -38,7 +39,7 @@ export default function MobileTeamPage() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[11px] text-white/40">Personal de la sucursal</p>
-          <p className="text-lg font-black">{rows.length} activos</p>
+          <p className="text-lg font-black">{activeCount} activos</p>
         </div>
         <button
           type="button"

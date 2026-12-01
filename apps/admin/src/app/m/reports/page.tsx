@@ -108,7 +108,12 @@ export default function MobileReportsPage() {
 
           <section>
             <SectionTitle>Métodos de pago</SectionTitle>
-            {payments.length === 0 ? (
+            {paymentMethods.error ? (
+              <ErrorBlock
+                message={paymentMethods.error.message}
+                onRetry={() => void paymentMethods.refetch()}
+              />
+            ) : payments.length === 0 ? (
               <EmptyState title="Sin cobros hoy" hint="Cuando se registre un pago aparecerá aquí." />
             ) : (
               <MobileCard className="space-y-3 p-4">
@@ -136,7 +141,12 @@ export default function MobileReportsPage() {
 
           <section>
             <SectionTitle>Productos más vendidos</SectionTitle>
-            {topProducts.isLoading ? (
+            {topProducts.error ? (
+              <ErrorBlock
+                message={topProducts.error.message}
+                onRetry={() => void topProducts.refetch()}
+              />
+            ) : topProducts.isLoading ? (
               <LoadingBlock label="Cargando productos…" />
             ) : (topProducts.data ?? []).length === 0 ? (
               <EmptyState title="Sin ventas de productos hoy" />

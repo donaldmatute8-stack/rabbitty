@@ -87,7 +87,17 @@ export function StatCard({
       <p
         className={cn(
           "mt-1 text-xl font-black leading-tight",
-          tone === "red" ? "text-rose-300" : tone === "amber" ? "text-amber-300" : "text-white",
+          tone === "red"
+            ? "text-rose-300"
+            : tone === "amber"
+              ? "text-amber-300"
+              : tone === "green"
+                ? "text-emerald-300"
+                : tone === "pink"
+                  ? "text-pink-300"
+                  : tone === "cyan"
+                    ? "text-cyan-300"
+                    : "text-white",
         )}
       >
         {value}
