@@ -9,6 +9,7 @@
  * - Encola in-app/push para la audiencia del post (GENERAL/RABBITTER/BUSINESS).
  * - Si es GENERAL, manda email a los suscriptores confirmados de /updates.
  * - Dedupe: news_<slug>_<userId>; correrlo dos veces no duplica.
+ * - `--email` con audience BUSINESS: envía correo a la cuenta del owner.
  */
 import pg from 'pg';
 
@@ -23,6 +24,7 @@ const val = (f, d = null) => {
 
 const slug = String(val('--slug', '')).trim();
 const noEmail = has('--no-email');
+const emailBusiness = has('--email');
 if (!slug) {
   console.error('✗ Falta --slug');
   process.exit(1);
@@ -104,6 +106,55 @@ if (!noEmail && audience === 'GENERAL' && resendKey) {
   await c.query(`UPDATE "release_subscribers" SET "lastNotifiedAt"=now() WHERE status='CONFIRMED'`);
 } else if (!noEmail && audience === 'GENERAL') {
   console.log('▸ Sin RESEND_API_KEY: no se enviaron correos de suscriptores');
+}
+
+// Email explícito para dueños de negocio (`--email`). BUSINESS no usa la
+// lista de suscriptores de /updates; se manda a la cuenta del owner.
+if (emailBusiness && audience === 'BUSINESS') {
+  if (!resendKey) {
+    console.log('▸ Sin RESEND_API_KEY: no se enviaron correos a negocios');
+  } else {
+    const { rows: owners } = await c.query(
+      `SELECT DISTINCT u."email"
+         FROM "users" u
+         JOIN "ownedBusinesses" b ON b."ownerId" = u."id"
+        WHERE COALESCE(u."sandbox", false) = false
+          AND b."status" IN ('APPROVED','VERIFIED')
+          AND u."email" IS NOT NULL
+          AND btrim(u."email") <> ''`,
+    );
+    let sent = 0;
+    let failed = 0;
+    const url = `https://app.rabbitty.me${route}`;
+    for (const o of owners) {
+      const html = `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;background:#0A0314;padding:24px;color:#fff">
+        <div style="max-width:560px;margin:0 auto;background:#130725;border:1px solid rgba(244,63,94,.35);border-radius:24px;padding:24px">
+          <p style="margin:0;font-size:10px;letter-spacing:.25em;color:#F43F5E;font-weight:900">RABBITTY · NEGOCIOS</p>
+          <h1 style="margin:8px 0 0;font-size:21px">${post.title}</h1>
+          <p style="margin:12px 0 18px;color:#CBD5E1;font-size:14px;line-height:1.6">${post.summary}</p>
+          <a href="${url}" style="display:block;text-align:center;background:#F43F5E;color:#fff;font-weight:800;font-size:13px;padding:13px;border-radius:12px;text-decoration:none">Leer la actualización</a>
+          <p style="margin:18px 0 0;font-size:11px;color:#94A3B8">Recibes este correo por tu cuenta de negocio en Rabbitty.</p>
+        </div></div>`;
+      try {
+        const r = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            from: 'Rabbitty <hola@rabbitty.me>',
+            to: [o.email],
+            subject: post.title,
+            html,
+          }),
+        });
+        if (r.ok) sent++;
+        else failed++;
+      } catch {
+        failed++;
+      }
+      await new Promise((res) => setTimeout(res, 350));
+    }
+    console.log(`▸ Negocios: ${sent} correos · ${failed} fallidos`);
+  }
 }
 
 const secret = process.env.CRON_SECRET;
