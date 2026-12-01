@@ -1,0 +1,42 @@
+import React from "react";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { auth } from "@rabbitty/auth";
+import { getEnv } from "@/env";
+import {
+  GOD_2FA_COOKIE,
+  isGodAdminIdentity,
+  verifyGod2faCookieValue,
+} from "@rabbitty/api/services/god2fa";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Admin móvil de respaldo (Fase 1).
+ *
+ * Misma sesión que el admin. El flag `MOBILE_ADMIN_V1` lo mantiene apagado
+ * hasta el piloto; no reemplaza al dashboard desktop.
+ */
+export default async function MobileAdminLayout({ children }: { children: React.ReactNode }) {
+  if (process.env.MOBILE_ADMIN_V1 !== "1") {
+    redirect("/");
+  }
+
+  getEnv();
+  const session = await auth();
+  if (!session) redirect("/login");
+
+  // God Admin conserva su gate 2FA aunque entre por /m.
+  if (isGodAdminIdentity(session.user?.email, session.user?.name)) {
+    const cookieStore = await cookies();
+    if (!verifyGod2faCookieValue(cookieStore.get(GOD_2FA_COOKIE)?.value)) {
+      redirect("/verify-2fa");
+    }
+  }
+
+  return (
+    <div className="min-h-dvh bg-[#0A0A0A] text-white">
+      {children}
+    </div>
+  );
+}

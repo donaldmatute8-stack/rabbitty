@@ -34,6 +34,7 @@ import { reconciliationRouter } from "./reconciliation";
 import { loyaltyRouter } from "./loyalty";
 import { tableLayoutRouter } from "./tableLayout";
 import { settingsRouter } from "./settings";
+import { mobileAdminRouter } from "./mobileAdmin";
 import { totpRouter } from "./totp";
 import { passkeysRouter } from "./passkeys";
 import { trustedSessionsRouter } from "./trustedSessions";
@@ -91,6 +92,7 @@ export const appRouter = router({
   loyalty: loyaltyRouter,
   tableLayout: tableLayoutRouter,
   settings: settingsRouter,
+  mobileAdmin: mobileAdminRouter,
   totp: totpRouter,
   passkeys: passkeysRouter,
   trustedSessions: trustedSessionsRouter,
