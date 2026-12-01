@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@rabbitty/auth";
@@ -13,6 +14,21 @@ import { MobileShell } from "@/components/mobile/MobileShell";
 import { BusinessConsentGate } from "@/components/BusinessConsentGate";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * PWA propia de `/m`: sin esto, “Agregar a pantalla de inicio” usaba el
+ * manifest del POS (`start_url=/pos`, landscape).
+ */
+export const metadata: Metadata = {
+  title: "Admin móvil · Rabbitty",
+  applicationName: "Rabbitty Admin",
+  manifest: "/m.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Rabbitty Admin",
+  },
+};
 
 /**
  * Admin móvil de respaldo (Fase 1/2).
