@@ -23,6 +23,11 @@ on:
         description: 'Archivo a publicar (ej. updates/2026-12-01-mejoras.md). Vacío = todos los no-README.'
         required: false
         type: string
+      dry_run:
+        description: 'Solo comprobar secretos/entorno (no publica ni notifica).'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -87,6 +92,7 @@ jobs:
     env:
       FILES: ${{ needs.detect.outputs.files }}
       RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      DRY_RUN: ${{ inputs.dry_run }}
     steps:
       - uses: actions/checkout@v4
 
@@ -107,6 +113,17 @@ jobs:
           if [ -z "${RAILWAY_TOKEN:-}" ]; then
             echo "::error::Falta el secret RAILWAY_TOKEN: no puedo inyectar DB/Resend/UPDATE_LOG_SECRET."
             exit 1
+          fi
+
+          if [ "${DRY_RUN:-false}" = "true" ]; then
+            echo "Dry run: comprobando inyección de entorno (sin publicar)."
+            railway run -s rabbitty-admin -e production -- node -e '
+              console.log("core", !!process.env.CORE_DATABASE_URL);
+              console.log("updateSecret", !!(process.env.UPDATE_LOG_SECRET || process.env.BUNZY_CONNECT_SECRET));
+              console.log("resend", !!process.env.RESEND_API_KEY);
+              console.log("cron", !!process.env.CRON_SECRET);
+            '
+            exit 0
           fi
 
           while IFS= read -r file; do
