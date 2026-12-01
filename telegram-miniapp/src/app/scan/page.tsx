@@ -126,6 +126,7 @@ export default function ScanPage() {
   const [showManualInput, setShowManualInput] = useState(false);
   const [activeTab, setActiveTab] = useState<'scan' | 'my-code'>(initialTab);
   const [qrConfirm, setQrConfirm] = useState<{ qrToken: string; origin: string } | null>(null);
+  const [qrAuthorized, setQrAuthorized] = useState<{ origin: string } | null>(null);
   const [presenceSheet, setPresenceSheet] = useState<{ businessId: string; businessName: string; already: boolean; logoUrl?: string | null } | null>(null);
   // Fase D: pago in-app — escanes que apuntan a /pay/[orderId] (QR digital de mostrador / cuenta enviada por el POS)
   const [inAppPayOrderId, setInAppPayOrderId] = useState<string | null>(null);
@@ -162,7 +163,7 @@ export default function ScanPage() {
       // Confirmación EXPLÍCITA: el usuario ve a QUÉ pantalla está autorizando
       setScanLoader(null);
       setScanLoaderCode(null);
-      setQrConfirm({ qrToken: urlQrLogin, origin: 'www.rabbitty.me/impresos' });
+      setQrConfirm({ qrToken: urlQrLogin, origin: qrOriginLabel(searchParams.get('origin')) });
       return;
     }
 
@@ -315,7 +316,14 @@ export default function ScanPage() {
   };
 
 
-  const bindQrSession = async (qrToken: string, onDone?: () => void) => {
+  const qrOriginLabel = (raw?: string | null) => {
+    const value = (raw || '').trim();
+    if (value === 'impresos' || value.includes('impresos')) return 'www.rabbitty.me/impresos';
+    if (value) return value.replace(/^https?:\/\//, '').replace(/\/$/, '').slice(0, 80);
+    return 'admin.rabbitty.me';
+  };
+
+  const bindQrSession = async (qrToken: string, origin: string, onDone?: () => void) => {
     try {
       const headers = await PlatformBridge.getAuthHeaders();
       const res = await fetch('/api/auth/qr/scan', {
@@ -326,9 +334,8 @@ export default function ScanPage() {
       const data = await res.json();
       if (data.success) {
         PlatformBridge.hapticFeedback('success');
-        alert('¡Acceso autorizado en tu pantalla! 🪄');
         setQrConfirm(null);
-        router.push('/profile');
+        setQrAuthorized({ origin });
       } else {
         alert('Error de autorización QR: ' + (data.error || 'Token inválido o expirado'));
         setQrConfirm(null);
@@ -504,7 +511,7 @@ export default function ScanPage() {
       //    prioridad de render y taparía el modal de confirmación si sigue activo ──
       setScanLoader(null);
       setScanLoaderCode(null);
-      setQrConfirm({ qrToken: res.qrLogin.qrToken, origin: 'www.rabbitty.me' });
+      setQrConfirm({ qrToken: res.qrLogin.qrToken, origin: qrOriginLabel(res.qrLogin.origin) });
       return true;
     }
 
@@ -874,6 +881,42 @@ export default function ScanPage() {
   }
 
   // ── Modal: ¿Autorizar el acceso? (qrlogin gate) ──
+  if (qrAuthorized) {
+    const isAdmin = qrAuthorized.origin.includes('admin');
+    return (
+      <div className="min-h-dvh flex flex-col items-center justify-center bg-black px-6 relative overflow-hidden">
+        <div className="absolute top-[-15%] w-64 h-64 rounded-full bg-emerald-500/15 blur-[80px] pointer-events-none" />
+        <motion.div
+          initial={{ scale: 0.92, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          className="relative z-10 w-full max-w-sm rounded-[2rem] border border-emerald-500/20 bg-[#12121B] p-7 text-center"
+        >
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-3xl">
+            ✅
+          </div>
+          <h2 className="mt-4 text-lg font-black text-white">Acceso autorizado</h2>
+          <p className="mt-2 text-xs text-neutral-400 leading-relaxed">
+            Se autorizó <strong className="text-white">{qrAuthorized.origin}</strong>. Ya puedes continuar en la pantalla donde escaneaste.
+          </p>
+          {isAdmin && (
+            <button
+              onClick={() => window.open('https://admin.rabbitty.me', '_blank', 'noopener,noreferrer')}
+              className="mt-6 w-full py-3.5 rounded-2xl bg-[#E91E63] text-white font-black text-sm active:scale-95 transition-transform cursor-pointer"
+            >
+              Abrir admin.rabbitty.me
+            </button>
+          )}
+          <button
+            onClick={() => setQrAuthorized(null)}
+            className="mt-2 w-full py-3 rounded-2xl bg-white/5 border border-white/10 text-neutral-400 font-bold text-xs cursor-pointer"
+          >
+            Listo
+          </button>
+        </motion.div>
+      </div>
+    );
+  }
+
   if (qrConfirm) {
     return (
       <div className="min-h-dvh flex flex-col items-center justify-center bg-black px-6 relative overflow-hidden">
@@ -892,7 +935,7 @@ export default function ScanPage() {
             <span className="text-neutral-500">Sesión: {qrConfirm.qrToken.slice(0, 8)}… · un solo uso · expira pronto</span>
           </p>
           <button
-            onClick={async () => { await bindQrSession(qrConfirm.qrToken); }}
+            onClick={async () => { await bindQrSession(qrConfirm.qrToken, qrConfirm.origin); }}
             className="mt-6 w-full py-3.5 rounded-2xl bg-[#E91E63] text-white font-black text-sm active:scale-95 transition-transform cursor-pointer"
           >
             Autorizar acceso

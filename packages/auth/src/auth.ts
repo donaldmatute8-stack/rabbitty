@@ -611,7 +611,8 @@ const authResult = NextAuth({
           const jwtToken = createHash("sha256").update(credentials.token as string).digest("hex");
 
           const result = await pool.query(
-            `SELECT ws."userId", u."telegramId", u."firstName", u."lastName", u."username"
+            `SELECT ws."userId", u."id", u."email", u."phoneNumber", u."role",
+                    u."firstName", u."lastName", u."username", u."telegramId"
              FROM "webSessions" ws
              JOIN "users" u ON u."id" = ws."userId"
              WHERE ws."id" = $1 AND ws."jwtToken" = $2 AND ws."expiresAt" > NOW()
@@ -619,18 +620,52 @@ const authResult = NextAuth({
             [credentials.sid, jwtToken]
           );
 
-          await pool.end();
-
           if (result.rows.length === 0) {
+            await pool.end();
             console.warn('[Magic Link Auth] Session not found or expired:', { sid: credentials.sid });
             return null;
           }
 
           const user = result.rows[0];
+          const phoneDigits = String(user.phoneNumber || "").replace(/\D/g, "").slice(-10);
+          const identityEmail =
+            (user.email || "").trim().toLowerCase() ||
+            (phoneDigits ? `${phoneDigits}@phone.rabbitty.me` : `${user.id}@telegram.rabbitty`);
+
+          // Autoridad del lado servidor: el QR no puede iniciar sesión de admin
+          // para cualquier Rabbiter. Solo God, rol ADMIN/AFFILIATE o dueño real.
+          const owner = await pool.query(
+            `SELECT 1 FROM "ownedBusinesses" WHERE "ownerId" = $1 LIMIT 1`,
+            [user.id]
+          );
+          const allowed =
+            isGodAdminIdentity(identityEmail) ||
+            user.role === "ADMIN" ||
+            user.role === "AFFILIATE" ||
+            (owner.rowCount ?? 0) > 0;
+
+          if (!allowed) {
+            await pool.end();
+            console.warn("[Magic Link Auth] Identidad sin acceso al admin:", identityEmail);
+            return null;
+          }
+
+          // Mantener la fila de identidad del admin (best-effort).
+          await pool
+            .query(
+              `INSERT INTO "adminAuthUsers" ("id", "email", "emailVerified")
+               VALUES (gen_random_uuid()::text, $1, NOW())
+               ON CONFLICT ("email") DO UPDATE SET "emailVerified" = NOW()`,
+              [identityEmail]
+            )
+            .catch(() => undefined);
+
+          await pool.end();
+
           return {
-            id: user.telegramId,
-            name: [user.firstName, user.lastName].filter(Boolean).join(" "),
-            email: `${user.telegramId}@telegram.rabbitty`,
+            id: user.id,
+            name: [user.firstName, user.lastName].filter(Boolean).join(" ") || identityEmail,
+            email: identityEmail,
           };
         } catch (err) {
           console.error('[Magic Link Auth Error]:', err);

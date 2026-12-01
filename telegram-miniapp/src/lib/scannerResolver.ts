@@ -34,6 +34,8 @@ export interface ScanTable {
 export interface ScanQrLogin {
   qrToken: string;
   sessionId: string;
+  /** admin | impresos | host que muestra el QR (para el aviso de autorización). */
+  origin?: string;
 }
 
 export type ScanType =
@@ -250,7 +252,9 @@ export async function resolveScannedPayload(input: string | number): Promise<Sca
   if (rawText.includes('qrlogin_')) {
     const qrToken = rawText.split('qrlogin_')[1]?.split('&')[0]?.split('?')[0] || '';
     if (qrToken) {
-      return { success: true, type: 'qrlogin', raw: rawText, qrLogin: { qrToken, sessionId: '' } };
+      const originMatch = /[?&]origin=([^&#]+)/.exec(rawText);
+      const origin = originMatch ? decodeURIComponent(originMatch[1]) : undefined;
+      return { success: true, type: 'qrlogin', raw: rawText, qrLogin: { qrToken, sessionId: '', origin } };
     }
   }
 

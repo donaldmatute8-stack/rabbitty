@@ -455,7 +455,7 @@ export default function LoginPage() {
           <div className="p-4 bg-white/5 border border-pink-500/30 rounded-2xl shadow-[0_0_30px_rgba(236,72,153,0.15)] relative min-w-53 min-h-53 flex flex-col items-center justify-center gap-3">
             {qrToken ? (
               <QRDiscovery
-                value={`https://app.rabbitty.me/scan?qrlogin_${qrToken}`}
+                value={`https://app.rabbitty.me/scan?qrlogin_${qrToken}&origin=admin`}
                 variant="admin"
                 size={210}
                 revealMode="discovery"

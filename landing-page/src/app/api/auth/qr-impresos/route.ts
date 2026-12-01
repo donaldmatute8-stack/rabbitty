@@ -212,7 +212,7 @@ export async function POST(req: Request) {
     // ── Gate scaneable por NEÓN: mapear el código de 6 dígitos del RabbittyCode
     //    de esta sesión → {sessionId, token}, para que el decoder de la App
     //    vincule la sesión sin QR cuadrado. ──
-    const gateUrl = `https://app.rabbitty.me/scan?qrlogin_${qrToken}`;
+    const gateUrl = `https://app.rabbitty.me/scan?qrlogin_${qrToken}&origin=impresos`;
     const gateCode = code6FromData(gateUrl);
     const cfgRows = await sql`SELECT value FROM "systemSettings" WHERE key = 'impresos_pending_codes' LIMIT 1`;
     let pending: Record<string, { sessionId: string; token: string; expiresAt: string }> = {};
