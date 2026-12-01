@@ -71,7 +71,7 @@ const enq = await c.query(
   `INSERT INTO "notifications_outbox"
     ("id","userId","type","title","message","route","data","dedupeKey","priority","runAfter")
    SELECT gen_random_uuid()::text, x."id", 'NEWS', $1, $2, $3,
-          jsonb_build_object('channel','apns','audience',$4),
+          jsonb_build_object('channel','apns','audience',$4::text),
           'news_${post.slug}_' || x."id"::text, 'normal', now()
      FROM (${usersSql}) x
    ON CONFLICT ("dedupeKey") DO NOTHING`,
