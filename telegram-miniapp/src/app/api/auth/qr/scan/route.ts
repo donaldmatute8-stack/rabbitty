@@ -21,27 +21,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Parámetros faltantes' }, { status: 400 });
     }
 
-    // El QR de admin solo puede vincularse a un dueño real o rol ADMIN/AFFILIATE.
-    // El magic-link vuelve a validarlo; aquí evitamos un "autorizado" falso en el teléfono.
-    if (origin === 'admin') {
-      const [owner] = await db
-        .select({ id: ownedBusinesses.id })
-        .from(ownedBusinesses)
-        .where(eq(ownedBusinesses.ownerId, userId))
-        .limit(1);
-      const [u] = await db
-        .select({ role: users.role })
-        .from(users)
-        .where(eq(users.id, userId))
-        .limit(1);
-      if (!owner && u?.role !== 'ADMIN' && u?.role !== 'AFFILIATE') {
-        return NextResponse.json(
-          { error: 'Tu cuenta no tiene acceso al panel de administración.' },
-          { status: 403 },
-        );
-      }
-    }
-
     // NOTA DE SEGURIDAD: el "reconocimiento óptico" del QR Neón (RabbittyCode) es
     // decorativo — el patrón es un hash visual y NO transporta el token de sesión.
     // Vincular el escaneo a "la sesión pendiente más reciente" permitía un hijack
@@ -74,6 +53,28 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'QR code already used' }, { status: 400 });
     }
 
+    // La audiencia guardada por el servidor manda; el body solo es fallback
+    // para sesiones creadas antes de esta versión.
+    const audience = session.audience || (origin === 'admin' ? 'admin' : null);
+    if (audience === 'admin') {
+      const [owner] = await db
+        .select({ id: ownedBusinesses.id })
+        .from(ownedBusinesses)
+        .where(eq(ownedBusinesses.ownerId, userId))
+        .limit(1);
+      const [u] = await db
+        .select({ role: users.role })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+      if (!owner && u?.role !== 'ADMIN' && u?.role !== 'AFFILIATE') {
+        return NextResponse.json(
+          { error: 'Tu cuenta no tiene acceso al panel de administración.' },
+          { status: 403 },
+        );
+      }
+    }
+
     // Vinculación ATÓMICA: solo reclama si la sesión sigue sin dueño
     // (doble escaneo / dos teléfonos: el segundo pierde, nunca roba la sesión)
     const claimed = await db
@@ -86,7 +87,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'QR code already used' }, { status: 400 });
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, origin: session.origin ?? null, audience });
   } catch (error) {
     console.error('QR Scan Error:', error);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });

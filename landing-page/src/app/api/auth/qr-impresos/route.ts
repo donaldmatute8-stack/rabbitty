@@ -205,8 +205,8 @@ export async function POST(req: Request) {
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutos
 
     await sql`
-      INSERT INTO "webSessions" (id, "jwtToken", "expiresAt")
-      VALUES (${sessionId}, ${tokenHash}, ${expiresAt})
+      INSERT INTO "webSessions" (id, "jwtToken", "expiresAt", "audience", "origin")
+      VALUES (${sessionId}, ${tokenHash}, ${expiresAt}, 'impresos', 'www.rabbitty.me/impresos')
     `;
 
     // ── Gate scaneable por NEÓN: mapear el código de 6 dígitos del RabbittyCode

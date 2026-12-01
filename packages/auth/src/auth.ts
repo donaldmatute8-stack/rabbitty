@@ -611,7 +611,7 @@ const authResult = NextAuth({
           const jwtToken = createHash("sha256").update(credentials.token as string).digest("hex");
 
           const result = await pool.query(
-            `SELECT ws."userId", u."id", u."email", u."phoneNumber", u."role",
+            `SELECT ws."userId", ws."audience", u."id", u."email", u."phoneNumber", u."role",
                     u."firstName", u."lastName", u."username", u."telegramId"
              FROM "webSessions" ws
              JOIN "users" u ON u."id" = ws."userId"
@@ -627,6 +627,12 @@ const authResult = NextAuth({
           }
 
           const user = result.rows[0];
+          // Una sesión generada por impresos/business no puede autenticar el admin.
+          if (user.audience && user.audience !== "admin") {
+            await pool.end();
+            console.warn("[Magic Link Auth] Audiencia no admin:", user.audience);
+            return null;
+          }
           const phoneDigits = String(user.phoneNumber || "").replace(/\D/g, "").slice(-10);
           const identityEmail =
             (user.email || "").trim().toLowerCase() ||

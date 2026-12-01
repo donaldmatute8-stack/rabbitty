@@ -125,7 +125,7 @@ export default function ScanPage() {
   const [manualCode, setManualCode] = useState('');
   const [showManualInput, setShowManualInput] = useState(false);
   const [activeTab, setActiveTab] = useState<'scan' | 'my-code'>(initialTab);
-  const [qrConfirm, setQrConfirm] = useState<{ qrToken: string; origin: string } | null>(null);
+  const [qrConfirm, setQrConfirm] = useState<{ qrToken: string; origin: string; audience?: string } | null>(null);
   const [qrAuthorized, setQrAuthorized] = useState<{ origin: string } | null>(null);
   const [presenceSheet, setPresenceSheet] = useState<{ businessId: string; businessName: string; already: boolean; logoUrl?: string | null } | null>(null);
   // Fase D: pago in-app — escanes que apuntan a /pay/[orderId] (QR digital de mostrador / cuenta enviada por el POS)
@@ -160,10 +160,14 @@ export default function ScanPage() {
       searchParams.get('qrlogin') ||
       (rawSearch.includes('qrlogin_') ? rawSearch.split('qrlogin_')[1]?.split('&')[0]?.split('?')[0] : null);
     if (urlQrLogin) {
-      // Confirmación EXPLÍCITA: el usuario ve a QUÉ pantalla está autorizando
+      // Confirmación EXPLÍCITA: el usuario ve a QUÉ pantalla está autorizando.
+      // El origen se pide al servidor; nunca se confía en el query string.
       setScanLoader(null);
       setScanLoaderCode(null);
-      setQrConfirm({ qrToken: urlQrLogin, origin: qrOriginLabel(searchParams.get('origin')) });
+      void (async () => {
+        const inspected = await inspectQr(urlQrLogin, searchParams.get('origin'));
+        if (inspected) setQrConfirm(inspected);
+      })();
       return;
     }
 
@@ -321,6 +325,27 @@ export default function ScanPage() {
     if (value === 'impresos' || value.includes('impresos')) return 'www.rabbitty.me/impresos';
     if (value) return value.replace(/^https?:\/\//, '').replace(/\/$/, '').slice(0, 80);
     return 'admin.rabbitty.me';
+  };
+
+  const inspectQr = async (qrToken: string, fallbackOrigin?: string | null) => {
+    try {
+      const res = await fetch(`/api/auth/qr/inspect?token=${encodeURIComponent(qrToken)}`, {
+        cache: 'no-store',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        alert(data?.error || 'El QR expiró o no es válido. Genera uno nuevo.');
+        return null;
+      }
+      return {
+        qrToken,
+        origin: qrOriginLabel(data.origin || fallbackOrigin),
+        audience: typeof data.audience === 'string' ? data.audience : undefined,
+      };
+    } catch {
+      alert('No se pudo verificar el QR. Revisa tu conexión.');
+      return null;
+    }
   };
 
   const bindQrSession = async (qrToken: string, origin: string, onDone?: () => void) => {
@@ -511,7 +536,8 @@ export default function ScanPage() {
       //    prioridad de render y taparía el modal de confirmación si sigue activo ──
       setScanLoader(null);
       setScanLoaderCode(null);
-      setQrConfirm({ qrToken: res.qrLogin.qrToken, origin: qrOriginLabel(res.qrLogin.origin) });
+      const inspected = await inspectQr(res.qrLogin.qrToken, res.qrLogin.origin);
+      if (inspected) setQrConfirm(inspected);
       return true;
     }
 

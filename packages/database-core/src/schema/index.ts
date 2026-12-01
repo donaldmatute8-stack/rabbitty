@@ -80,7 +80,20 @@ export const webSessions = pgTable("webSessions", {
   userId: fkIdOpt("userId").references(() => users.id),
   expiresAt: timestamp("expiresAt").notNull(),
   createdAt: timestamp("createdAt").defaultNow(),
-});
+  /**
+   * Contexto del QR de acceso. `audience` distingue admin de impresos para que
+   * una sesión de impresos no pueda usarse contra el panel de administración.
+   * `origin` es el host que generó el QR y se muestra al teléfono desde el
+   * servidor (no desde el query string, que un atacante puede falsificar).
+   */
+  audience: text("audience"),
+  origin: text("origin"),
+  ipAddress: text("ipAddress"),
+  userAgent: text("userAgent"),
+}, (t) => [
+  index("webSessions_ip_created_idx").on(t.ipAddress, t.createdAt),
+  index("webSessions_expires_idx").on(t.expiresAt),
+]);
 
 export const auditEntries = pgTable("auditEntries", {
   id: id(),

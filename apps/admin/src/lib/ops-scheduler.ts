@@ -212,6 +212,22 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
 }
 
 /**
+ * Higiene: las sesiones de QR viven 5-10 min; borrar las vencidas evita que la
+ * tabla crezca con intentos de phishing/abuso.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function cleanupWebSessions(coreDb: { execute: (q: any) => Promise<unknown> }) {
+  try {
+    const { sql } = await import("drizzle-orm");
+    await coreDb.execute(
+      sql.raw(`delete from "webSessions" where "expiresAt" < now() - interval '1 day'`),
+    );
+  } catch (e) {
+    console.warn("[ops-scheduler] no pude limpiar webSessions:", e instanceof Error ? e.message : e);
+  }
+}
+
+/**
  * ── Avisos de vencimiento de turno POS ──────────────────────────────────────
  * El turno del empleado dura 16 h. Avisamos al dueño del negocio 8 h, 2 h y
  * 30 min antes para que pueda renovar con un clic (aceptando términos). La
