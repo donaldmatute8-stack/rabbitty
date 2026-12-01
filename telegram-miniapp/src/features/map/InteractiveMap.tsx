@@ -7,6 +7,7 @@ import {
   Flame, Gift, X, ChevronRight
 } from 'lucide-react';
 import { PlatformBridge } from '@/lib/platform';
+import { matchesSearch } from '@/lib/searchText';
 import { useTheme } from '@/contexts/ThemeContext';
 import { RabbittyMap } from './nativeMapBridge';
 import BunnyInlineLoader from '@/components/ui/BunnyInlineLoader';
@@ -141,11 +142,11 @@ export default function InteractiveMap({
       categoryMatch = cat.includes(activeCategory.toLowerCase());
     }
 
-    // Buscador: nombre, categoría o nicho.
-    const q = searchQuery.trim().toLowerCase();
-    const textMatch = !q || `${b.name || b.user || ''} ${b.category || b.device || ''}`
-      .toLowerCase()
-      .includes(q);
+    // Buscador tolerante a acentos/plurales/sinónimos.
+    const textMatch = matchesSearch(
+      `${b.name || b.user || ''} ${b.category || b.device || ''}`,
+      searchQuery,
+    );
 
     return categoryMatch && textMatch;
   }), [businesses, activeCategory, searchQuery]);

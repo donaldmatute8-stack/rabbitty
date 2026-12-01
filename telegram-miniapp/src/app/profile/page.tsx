@@ -87,6 +87,26 @@ export default function ProfilePage() {
   const [hasBusiness, setHasBusiness] = useState(false);
   const [showRitual, setShowRitual] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  // Recibidos/Salidas deben salir del MISMO ledger que la billetera, no de la
+  // caché de saldo (que modela los reembolsos restando "salidas").
+  const [walletSummary, setWalletSummary] = useState<{ earned: number; spent: number } | null>(null);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    PlatformBridge.getAuthHeaders()
+      .then((headers) => fetch('/api/wallet/summary', { headers, cache: 'no-store' }))
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.success) return;
+        setWalletSummary({
+          earned: Number(data.earned ?? 0),
+          spent: Number(data.spent ?? 0),
+        });
+      })
+      .catch(() => { /* el perfil cae a la caché de users */ });
+    return () => { active = false; };
+  }, [user?.id]);
 
   useEffect(() => {
     if (user?.id) {
@@ -245,9 +265,13 @@ export default function ProfilePage() {
   };
 
   const hops = user?.hops ?? 0;
-  const earned = user?.totalBunzEarned ?? 0;
-  const spent = user?.totalBunzSpent ?? 0;
-  const netBunz = Math.max(0, earned - spent);
+  const cacheEarned = user?.totalBunzEarned ?? 0;
+  const cacheSpent = user?.totalBunzSpent ?? 0;
+  // Bruto del ledger si está disponible; si no, caché (usuarios legacy).
+  const earned = walletSummary?.earned ?? cacheEarned;
+  const spent = walletSummary?.spent ?? cacheSpent;
+  // El saldo gastable sigue siendo la caché del servidor (la que valida canjes).
+  const netBunz = Math.max(0, cacheEarned - cacheSpent);
   const visited = user?.distinctBusinesses ?? user?.visitedBusinesses ?? 0;
   // El alta de negocio ya no existe en la app (App Store 3.1.1): esta tarjeta
   // sólo aparece para quien YA tiene negocio y lleva a su portal.

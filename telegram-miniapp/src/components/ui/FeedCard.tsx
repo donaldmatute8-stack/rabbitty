@@ -16,6 +16,8 @@ interface FeedCardProps {
   label: string;
   bunz: number;
   imageUrl?: string;
+  /** Logo del negocio: sustituye al emoji de respaldo cuando no hay portada. */
+  logoUrl?: string | null;
   initialHops?: number;
   initialSavedCount?: number;
   initialSharedCount?: number;
@@ -48,6 +50,7 @@ export default function FeedCard({
   label, 
   bunz, 
   imageUrl, 
+  logoUrl,
   initialHops, 
   initialSavedCount, 
   initialSharedCount, 
@@ -182,9 +185,11 @@ export default function FeedCard({
   };
 
   const [imgError, setImgError] = useState(false);
+  const [logoError, setLogoError] = useState(false);
   // Si la portada cambia (el afiliado sube otra, o la anterior falló durante un
   // deploy), el fallback no debe quedarse pegado: se reintenta con la URL nueva.
   useEffect(() => { setImgError(false); }, [imageUrl]);
+  useEffect(() => { setLogoError(false); }, [logoUrl]);
 
   return (
     <>
@@ -215,6 +220,23 @@ export default function FeedCard({
               onError={() => setImgError(true)}
               style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', pointerEvents: 'none' }}
             />
+          ) : logoUrl && !logoError ? (
+            <div style={{
+              position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+              background: 'linear-gradient(135deg, rgba(233,30,99,0.18) 0%, rgba(20,10,18,0.95) 100%)',
+              gap: 10,
+            }}>
+              {/* Sin portada: el logo del negocio, no un emoji genérico. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={logoUrl}
+                alt={user}
+                loading={index < 2 ? 'eager' : 'lazy'}
+                onError={() => setLogoError(true)}
+                style={{ width: 76, height: 76, objectFit: 'contain', borderRadius: 18, background: 'rgba(255,255,255,0.9)', padding: 6, display: 'block' }}
+              />
+              <span style={{ fontSize: 13, fontWeight: 700, color: 'rgba(255,255,255,0.7)', letterSpacing: 0.5 }}>{user}</span>
+            </div>
           ) : (
             <div style={{
               position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',

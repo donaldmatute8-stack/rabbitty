@@ -147,8 +147,17 @@ export default function SettingsPage() {
 
   return (
     <div className="page-wrap pb-28 min-h-screen" style={{ background: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
-      <div style={{ height: 'var(--safe-top, 0px)' }} />
-      <div className="flex items-center gap-3 px-5 py-3 sticky top-0 z-20" style={{ background: 'var(--bg-primary)', borderBottom: '1px solid var(--border-subtle)' }}>
+      {/* El safe-area va DENTRO del header sticky: si se pone como spacer que
+          se desplaza, el título queda debajo de la barra de estado al hacer
+          scroll (era el bug de "Configuración" tapado). */}
+      <div
+        className="flex items-center gap-3 px-5 pb-3 sticky top-0 z-20"
+        style={{
+          background: 'var(--bg-primary)',
+          borderBottom: '1px solid var(--border-subtle)',
+          paddingTop: 'calc(var(--safe-top, 0px) + 12px)',
+        }}
+      >
         <button
           type="button"
           onClick={() => { PlatformBridge.hapticFeedback('light'); router.back(); }}
