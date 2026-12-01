@@ -69,3 +69,19 @@ BUNZY_CONNECT_SECRET=... node scripts/bunzy-connect.mjs --prod \
 
 Si usas `scripts/bunzy-release.mjs`, primero inyecta la novedad con
 `update-log.mjs` y pasa la URL resultante como CTA.
+
+## Notificar una novedad a un segmento
+
+```bash
+railway run -s rabbitty-admin -e production -- \
+  node scripts/update-log.mjs --prod --file ./updates/2026-12-01-mejoras-operacion.md --notify
+```
+
+- `audience: BUSINESS` → dueños de negocio (in-app + push).
+- `audience: RABBITTER` → consumidores sin negocio.
+- `audience: GENERAL` → todos; además correo a suscriptores confirmados.
+- La notificación enlaza a `/updates/<slug>` (el cuerpo largo vive aquí, no en el push).
+- Dedupe por `news_<slug>_<userId>`: repetir el comando no duplica.
+
+El release de la app se publica aparte con `publish-release.mjs` y `/updates` lo
+muestra automáticamente desde `app_releases`.

@@ -58,7 +58,7 @@ export default function UpdatesPage() {
   // (rabbitty.me/updates) es la que muestra ambas plataformas.
   const [platform, setPlatform] = useState<'ios' | 'android' | 'other'>('other');
   const [notice, setNotice] = useState<string | null>(null);
-  const [audience, setAudience] = useState<'GENERAL' | 'RABBITTER'>('GENERAL');
+  const [audience, setAudience] = useState<'GENERAL' | 'RABBITTER' | 'BUSINESS'>('GENERAL');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -281,7 +281,7 @@ export default function UpdatesPage() {
         )}
 
         <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
-          {(['GENERAL', 'RABBITTER'] as const).map((tab) => (
+          {(['GENERAL', 'RABBITTER', 'BUSINESS'] as const).map((tab) => (
             <button
               key={tab}
               type="button"
@@ -298,7 +298,7 @@ export default function UpdatesPage() {
                 cursor: 'pointer',
               }}
             >
-              {tab === 'GENERAL' ? 'General' : 'Para Rabbitter'}
+              {tab === 'GENERAL' ? 'General' : tab === 'RABBITTER' ? 'Para Rabbitter' : 'Para negocios'}
             </button>
           ))}
         </div>
