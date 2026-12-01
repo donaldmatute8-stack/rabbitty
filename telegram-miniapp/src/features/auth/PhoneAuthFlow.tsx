@@ -163,6 +163,13 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
     if (trimmed.includes('@')) return false;
     return /^[\d\s\-\+\(\)]+$/.test(trimmed) && trimmed.replace(/\D/g, '').length >= 1;
   })();
+  const isMexicoPhone =
+    isPhoneNumber && (selectedCountry.code === 'MX' || inputVal.trim().startsWith('+52'));
+
+  // El SMS a México aún no está disponible. Si venía seleccionado, cae a auto.
+  useEffect(() => {
+    if (isMexicoPhone && otpChannel === 'sms') setOtpChannel('auto');
+  }, [isMexicoPhone, otpChannel]);
 
   // Chequeo de entorno local derivado
   const isLocalDev =
@@ -585,26 +592,40 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
                       { id: 'sms', label: 'SMS', hint: 'A tu celular' },
                     ] as const).map((opt) => {
                       const active = otpChannel === opt.id;
+                      const disabled = isMexicoPhone && opt.id === 'sms';
                       return (
                         <button
                           key={opt.id}
                           type="button"
-                          onClick={() => setOtpChannel(opt.id)}
+                          disabled={disabled}
+                          onClick={() => {
+                            if (!disabled) setOtpChannel(opt.id);
+                          }}
                           className={`rounded-2xl border px-2 py-2.5 text-center transition-colors ${
-                            active
-                              ? 'border-[#E91E63] bg-[#E91E63]/10 text-white'
-                              : 'border-neutral-800 bg-neutral-900/60 text-neutral-400 hover:border-neutral-700'
+                            disabled
+                              ? 'cursor-not-allowed border-neutral-800 bg-neutral-900/40 text-neutral-600'
+                              : active
+                                ? 'border-[#E91E63] bg-[#E91E63]/10 text-white'
+                                : 'border-neutral-800 bg-neutral-900/60 text-neutral-400 hover:border-neutral-700'
                           }`}
                         >
                           <span className="block text-[12px] font-bold">{opt.label}</span>
-                          <span className="mt-0.5 block text-[10px] opacity-70">{opt.hint}</span>
+                          <span className="mt-0.5 block text-[10px] opacity-70">
+                            {disabled ? 'No disponible en México' : opt.hint}
+                          </span>
                         </button>
                       );
                     })}
                   </div>
-                  <p className="mt-2 text-[10px] leading-relaxed text-neutral-500">
-                    Telegram es más rápido; SMS llega a cualquier número.
-                  </p>
+                  {isMexicoPhone ? (
+                    <p className="mt-2 rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
+                      El SMS a México aún no está disponible. Usa <strong>Telegram</strong> o tu <strong>correo</strong>.
+                    </p>
+                  ) : (
+                    <p className="mt-2 text-[10px] leading-relaxed text-neutral-500">
+                      Telegram es más rápido; SMS llega a cualquier número.
+                    </p>
+                  )}
                 </div>
               )}
 

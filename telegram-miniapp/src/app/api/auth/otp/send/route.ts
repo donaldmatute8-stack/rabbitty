@@ -101,6 +101,23 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // México aún no tiene SMS (SignalWire no entrega MX; TextBee pendiente).
+    // Bloqueo explícito antes de generar/guardar un código.
+    if (
+      mode === 'phone' &&
+      otpChannel === 'sms' &&
+      phone?.startsWith('+52') &&
+      !isSmsConfiguredFor(phone)
+    ) {
+      return NextResponse.json(
+        {
+          error: 'El SMS a México aún no está disponible. Usa Telegram o tu correo electrónico.',
+          code: 'SMS_MX_UNAVAILABLE',
+        },
+        { status: 409 },
+      );
+    }
+
     const code = isTesterDemo ? '123456' : crypto.randomInt(100000, 1000000).toString();
     const expires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour for tester demo
 
@@ -270,8 +287,10 @@ export async function POST(req: NextRequest) {
           phone ? eq(verificationTokens.identifier, phone) : sql`false`
         )
       );
-      const errorMessage =
-        mode === 'phone' && otpChannel === 'telegram'
+      const mexicoNoSms = mode === 'phone' && Boolean(phone?.startsWith('+52')) && !hasSms;
+      const errorMessage = mexicoNoSms
+        ? 'El SMS a México aún no está disponible. Usa Telegram o tu correo electrónico.'
+        : mode === 'phone' && otpChannel === 'telegram'
           ? 'Ese número no tiene Telegram vinculado. Elige SMS o correo.'
           : mode === 'phone' && otpChannel === 'sms' && !hasSms && !hasEmail
             ? 'El envío por SMS aún no está configurado. Usa correo o Telegram.'
