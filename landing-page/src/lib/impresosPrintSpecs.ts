@@ -41,10 +41,11 @@ export const PRINT_PIECES: PieceSpec[] = [
     label: "Rewards · Hablador A5",
     trimW: 148,
     trimH: 210,
-    pages: 2,
-    sides: "Doble cara",
+    pages: 1,
+    sides: "Una cara · doblar en montaña",
     paper: "Couché mate 300 g o PVC 0.5–0.8 mm",
-    notes: "Página 1 frente (blanco); página 2 vuelta (negro). Dúplex por el lado largo.",
+    notes:
+      "Hoja A5; doblar a 105 mm. La mitad inferior (vuelta negra) va rotada 180° para que ambas caras queden upright.",
     bleed: BLEED_MM,
   },
   {

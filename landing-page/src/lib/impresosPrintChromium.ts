@@ -123,24 +123,40 @@ export async function buildPrintPdfFromPage({
     const pageW = pageSize.width * MM;
     const pageH = pageSize.height * MM;
     const bleedColors =
+      piece.id === "rewards_a3" ||
+      piece.id === "membership_a6" ||
+      piece.id === "membership_a4" ||
+      piece.id === "membership_sticker" ||
+      piece.id === "membership_cr80"
+        ? ["#000000"]
+        : ["#FFFFFF"];
+
+    // Piezas dobladas: el sangrado debe seguir el color de cada mitad, si no
+    // el borde exterior muestra un filo del color equivocado tras el corte.
+    const halfBleed =
       piece.id === "rewards_a5"
-        ? ["#FFFFFF", "#000000"]
-        : piece.id === "rewards_a3" ||
-            piece.id === "rewards_a6" ||
-            piece.id === "membership_a6" ||
-            piece.id === "membership_a4" ||
-            piece.id === "membership_sticker" ||
-            piece.id === "membership_cr80"
-          ? ["#000000"]
-          : ["#FFFFFF"];
+        ? { top: "#FFFFFF", bottom: "#000000" } // frente blanco arriba, vuelta negra abajo
+        : piece.id === "membership_tent"
+          ? { top: "#000000", bottom: "#FFFFFF" } // frente negro arriba
+          : null;
 
     const pdf = await PDFDocument.create();
     for (let index = 0; index < source.getPageCount(); index++) {
       const [embedded] = await pdf.embedPdf(source, [index]);
       const page = pdf.addPage([pageW, pageH]);
       const hex = bleedColors[index] ?? bleedColors[0] ?? "#FFFFFF";
-      const color = hexToRgb(hex);
-      page.drawRectangle({ x: 0, y: 0, width: pageW, height: pageH, color });
+      const baseColor = halfBleed ? halfBleed.bottom : hex;
+      page.drawRectangle({ x: 0, y: 0, width: pageW, height: pageH, color: hexToRgb(baseColor) });
+      if (halfBleed) {
+        const foldY = bleed + trimH / 2;
+        page.drawRectangle({
+          x: 0,
+          y: foldY,
+          width: pageW,
+          height: pageH - foldY,
+          color: hexToRgb(halfBleed.top),
+        });
+      }
       page.drawPage(embedded, {
         x: bleed,
         y: bleed,

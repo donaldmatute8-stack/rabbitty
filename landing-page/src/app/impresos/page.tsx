@@ -306,7 +306,7 @@ const SESSION_STORAGE_KEY = 'rabbitty_impresos_session_id';
 
 const PRINT_DESIGN: Record<string, { w: number; h: number }> = {
   rewards_a3: { w: 600, h: 880 },
-  rewards_a5: { w: 432, h: 613 },
+  rewards_a5: { w: 448, h: 636 },
   rewards_a6: { w: 384, h: 541 },
   rewards_a4: { w: 768, h: 1086 },
   membership_tent: { w: 448, h: 636 },
@@ -325,7 +325,7 @@ const PRINT_PDF_PIECES: ReadonlyArray<{
   group: PdfPieceGroup;
 }> = [
   { id: 'rewards_a3', label: 'Cartel A3', meta: '297 × 420 mm · 1 cara', group: 'rewards' },
-  { id: 'rewards_a5', label: 'Hablador A5', meta: '148 × 210 mm · doble cara', group: 'rewards' },
+  { id: 'rewards_a5', label: 'Hablador A5', meta: '148 × 210 mm · doblar a 105 mm', group: 'rewards' },
   { id: 'rewards_a6', label: 'Señal A6', meta: '105 × 148 mm · 1 cara', group: 'rewards' },
   { id: 'rewards_a4', label: 'Guía A4 del negocio', meta: '210 × 297 mm · 1 cara', group: 'rewards' },
   { id: 'membership_tent', label: 'Carpa Membership A5', meta: '148 × 210 mm · doblar a 105 mm', group: 'membership' },
@@ -2137,121 +2137,174 @@ function ImpresosContent() {
           </section>
         )}
 
-        {/* PIEZA 2: DISPLAYS DE MESA (A5) */}
+        {/* PIEZA 2: HABLADOR DE MESA / CARPA A5 (hoja plana doblada a 105 mm) */}
         {printLine === 'rewards' && (activeTab === 'all' || activeTab === 'table') && (
           <section data-print-piece="rewards_a5" className="print:break-after-page flex flex-col items-center">
             <div className="print:hidden w-full flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
-              <span className="font-bold text-white uppercase tracking-wider">Pieza 2 · Hablador de Mesa / Carpa A5 (doble cara)</span>
+              <span className="font-bold text-white uppercase tracking-wider">Pieza 2 · Hablador de Mesa / Carpa A5 (plana · doblada a 105 mm)</span>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="hidden text-[10px] text-zinc-500 md:inline">148 × 210 mm · Plantilla: {currentTemplate.label}</span>
+                <span className="hidden text-[10px] text-zinc-500 md:inline">148 × 210 mm · doblar a 105 mm · {currentTemplate.label}</span>
                 {renderPieceDownloads([{ id: 'rewards_a5', label: 'A5' }])}
               </div>
             </div>
 
-            <div className="print-grid grid grid-cols-1 md:grid-cols-2 gap-8 print:grid-cols-2 print:gap-4 w-full max-w-4xl">
-              
-              {/* Cara Frontal Mesa (Fondo Blanco, Alta Legibilidad) */}
-              <div className="print-card bg-white text-black rounded-3xl p-8 border border-zinc-200 shadow-xl flex flex-col justify-between min-h-115 relative overflow-hidden print:border-black"
-                style={{ aspectRatio: "148 / 210" }}>
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/logo_conejo_blk.png" alt="Rabbitty" className="w-7 h-7 object-contain" />
-                    <span className="font-black tracking-tight text-black text-lg">RABBITTY</span>
+            <div className="print-grid w-full max-w-md mx-auto">
+              <div
+                className="tent-sheet print-card relative w-full overflow-hidden rounded-2xl border border-zinc-700 bg-white shadow-2xl"
+                style={{ aspectRatio: "148 / 210" }}
+              >
+                {/* Panel superior: frente (blanco) */}
+                <div className="absolute inset-x-0 top-0 flex h-1/2 flex-col justify-between overflow-hidden bg-white p-4 text-zinc-900">
+                  <div className="flex items-center justify-between gap-2 border-b border-zinc-200 pb-2">
+                    <div className="flex items-center gap-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src="/logo_conejo_blk.png" alt="Rabbitty" className="w-6 h-6 object-contain" />
+                      <span className="text-[13px] font-black tracking-tight text-black">RABBITTY</span>
+                    </div>
+                    {renderAffiliateBadge('sm', false)}
                   </div>
 
-                  {/* Logo / Insignia Afiliado Estratégica */}
-                  {renderAffiliateBadge('md', false)}
+                  <div>
+                    <span className="block text-[7px] font-mono font-black uppercase tracking-widest text-pink-600">
+                      {currentTemplate.tableWaitingCallout}
+                    </span>
+                    <h3 className="mt-1 text-[15px] font-black leading-tight text-black">
+                      {currentTemplate.tableHeadline}{' '}
+                      {showBunz('table') ? (
+                        <>DE <span className="text-pink-600">${welcomeBunz} BUNZ</span> DE BIENVENIDA</>
+                      ) : (
+                        <>GANA <span className="text-pink-600">BUNZ</span> EN CADA VISITA</>
+                      )}
+                    </h3>
+                    <div className="mt-1.5 space-y-0.5 text-[8px] leading-snug text-zinc-600">
+                      <p>1. Escanea el código con tu celular.</p>
+                      <p>2. Instala y regístrate en 30 segundos.</p>
+                      <p>3. Descubre tu saldo disponible al instante.</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-end justify-between gap-2">
+                    <p className="text-[7px] font-mono uppercase leading-snug tracking-wider text-zinc-500">
+                      1 BUNZ = $1 MXN<br />{businessName}
+                    </p>
+                    <div className="flex flex-col items-end">
+                      <SimpleQRCode value={appUrl} size={82} color="#000000" bgColor="#FFFFFF" />
+                      <span className="mt-1 text-[6px] font-mono font-bold text-zinc-500">
+                        CÁMARA DEL CELULAR · iOS & ANDROID
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="my-6 text-center">
-                  <span className="text-[10px] font-mono font-black text-pink-600 uppercase tracking-widest">
-                    {currentTemplate.tableWaitingCallout}
-                  </span>
-                  <h3 className="text-2xl md:text-3xl font-black tracking-tight text-black mt-1 leading-tight">
-                    {currentTemplate.tableHeadline} <br />
-                    {showBunz('table') ? (
-                      <>DE <span className="text-pink-600">${welcomeBunz} BUNZ</span> DE BIENVENIDA</>
-                    ) : (
-                      <>GANA <span className="text-pink-600">BUNZ</span> EN CADA VISITA</>
-                    )}
-                  </h3>
-                  <p className="text-xs text-zinc-600 mt-2 font-medium">
-                    1. Escanea el código con tu celular.<br />
-                    2. Instala y regístrate en 30 segundos.<br />
-                    3. Descubre tu saldo disponible al instante.
-                  </p>
+                {/* Panel inferior: vuelta (negra), rotada 180° para doblar en montaña */}
+                <div
+                  className="absolute inset-x-0 bottom-0 flex h-1/2 flex-col justify-between overflow-hidden bg-black p-4 text-white"
+                  style={{ transform: 'rotate(180deg)' }}
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-zinc-800 pb-2">
+                    <div className="flex items-center gap-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src="/logo_conejo.png" alt="Rabbitty" className="w-6 h-6 object-contain" />
+                      <span className="text-[13px] font-black tracking-tight text-white">RABBITTY</span>
+                    </div>
+                    {renderAffiliateBadge('sm', true)}
+                  </div>
+
+                  <div>
+                    <h4 className="text-[12px] font-black leading-tight text-white">
+                      Tus Bunz, siempre contigo
+                    </h4>
+                    <div className="mt-1.5 space-y-1">
+                      {[
+                        ['1', 'Acumula en cada visita', currentTemplate.tableStep1],
+                        ['2', 'Sin tarjetas de plástico', 'Todo vive en tu app de Rabbitty, siempre accesible y seguro.'],
+                        ['3', 'Canjea en tus compras', currentTemplate.tableStep3],
+                      ].map(([n, title, text]) => (
+                        <div key={n} className="flex items-start gap-1.5">
+                          <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-pink-500 text-[8px] font-black text-white">
+                            {n}
+                          </span>
+                          <span>
+                            <span className="block text-[8px] font-bold text-white">{title}</span>
+                            <span className="block text-[7px] leading-snug text-zinc-400">{text}</span>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex items-end justify-between gap-2 border-t border-zinc-800 pt-1.5">
+                    <p className="text-[7px] font-mono uppercase leading-snug tracking-wider text-zinc-500">
+                      {currentTemplate.tableFooterHint}
+                    </p>
+                    <SimpleQRCode value={appUrl} size={56} />
+                  </div>
                 </div>
 
-                <div className="flex flex-col items-center justify-center">
-                  <SimpleQRCode value={appUrl} size={150} color="#000000" bgColor="#FFFFFF" />
-                  <span className="text-[10px] font-mono font-bold text-zinc-500 mt-2">
-                    CÁMARA DEL CELULAR · IOS & ANDROID
-                  </span>
-                </div>
+                <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-pink-400/80" />
+              </div>
 
-                <div className="pt-4 border-t border-zinc-200 text-center text-[9px] text-zinc-500 font-mono flex items-center justify-between">
-                  <span>1 BUNZ = $1 MXN</span>
-                  <span className="font-bold text-zinc-800">{businessName}</span>
+              {/* Diagrama de armado (solo web) */}
+              <div className="print:hidden mt-4 grid grid-cols-3 items-end gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3">
+                <div className="flex flex-col items-center gap-1.5">
+                  <div
+                    className="relative w-full overflow-hidden rounded-sm border border-zinc-700 bg-white"
+                    style={{ aspectRatio: '148 / 210' }}
+                  >
+                    <div className="absolute inset-x-0 bottom-0 h-1/2 bg-black" />
+                    <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-pink-400/80" />
+                  </div>
+                  <span className="text-[9px] font-mono uppercase tracking-wider text-zinc-500">1 · Hoja A5</span>
+                </div>
+                <div className="flex flex-col items-center gap-1.5">
+                  <div
+                    className="w-full bg-linear-to-t from-zinc-700 to-zinc-500"
+                    style={{
+                      aspectRatio: '148 / 105',
+                      clipPath: 'polygon(50% 0%, 100% 100%, 0% 100%)',
+                    }}
+                  />
+                  <span className="text-[9px] font-mono uppercase tracking-wider text-zinc-500">2 · Doblez</span>
+                </div>
+                <div className="flex flex-col items-center gap-1.5">
+                  <div
+                    className="relative w-full overflow-hidden rounded-sm border border-zinc-700 bg-white"
+                    style={{ aspectRatio: '148 / 105' }}
+                  >
+                    <div className="absolute inset-0 flex flex-col justify-between p-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[6px] font-black tracking-tight text-black">{businessName}</span>
+                        <span className="h-1 w-1 rounded-full bg-pink-500" />
+                      </div>
+                      <div className="flex items-end justify-between gap-1">
+                        <span className="text-[6px] font-bold leading-tight text-pink-600">$BUNZ</span>
+                        <span className="h-5 w-5 rounded-[2px] bg-white p-[2px] ring-1 ring-black/20">
+                          <span className="block h-full w-full bg-[repeating-linear-gradient(45deg,#000_0_1px,#fff_1px_2px)]" />
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <span className="text-[9px] font-mono uppercase tracking-wider text-zinc-500">3 · De pie</span>
                 </div>
               </div>
 
-              {/* Cara Posterior Mesa (Fondo Negro, Gamificada / Explicativa) */}
-              <div className="print-card bg-black text-white rounded-3xl p-8 border border-zinc-800 shadow-xl flex flex-col justify-between min-h-115 relative overflow-hidden print:border-black"
-                style={{ aspectRatio: "148 / 210" }}>
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/logo_conejo.png" alt="Rabbitty" className="w-7 h-7 object-contain" />
-                    <span className="font-black tracking-tight text-white text-lg">RABBITTY</span>
-                  </div>
-                  {renderAffiliateBadge('md', true)}
-                </div>
 
-                <div className="my-4 space-y-4">
-                  <div className="flex items-start gap-3">
-                    <div className="w-6 h-6 rounded-full bg-pink-500 text-white font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
-                      1
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-white">Acumula en cada visita</h4>
-                      <p className="text-[11px] text-zinc-400">{currentTemplate.tableStep1}</p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-3">
-                    <div className="w-6 h-6 rounded-full bg-zinc-800 text-zinc-300 font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
-                      2
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-white">Sin tarjetas de plástico</h4>
-                      <p className="text-[11px] text-zinc-400">Todo vive en tu app de Rabbitty, siempre accesible y seguro.</p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-3">
-                    <div className="w-6 h-6 rounded-full bg-zinc-800 text-zinc-300 font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
-                      3
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-white">Canjea en tus compras</h4>
-                      <p className="text-[11px] text-zinc-400">{currentTemplate.tableStep3}</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-col items-center justify-center pt-2">
-                  <SimpleQRCode value={appUrl} size={110} />
-                  <span className="text-[9px] font-mono text-zinc-400 mt-2 font-bold">
-                    ESCANEAME PARA REGISTRARTE
-                  </span>
-                </div>
-
-                <div className="pt-3 border-t border-zinc-800 text-center text-[9px] text-zinc-400 font-mono">
-                  {currentTemplate.tableFooterHint}
-                </div>
-              </div>
-
+              <figure className="print:hidden mt-4 overflow-hidden rounded-2xl border border-zinc-800 bg-black/40">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/impresos/mesa-rabbitty.jpeg"
+                  alt={`Hablador A5 doblado sobre una mesa de café en ${businessName}`}
+                  className="h-auto w-full object-cover"
+                />
+                <figcaption className="px-3 py-2 text-[10px] font-mono leading-relaxed text-zinc-500">
+                  Referencia real en mesa: así queda la hoja A5 doblada (626 Café). Una cara, doblez a
+                  105 mm y vuelta ya rotada 180° en el PDF.
+                </figcaption>
+              </figure>
+              <p className="print:hidden mt-3 text-center text-[10px] font-mono leading-relaxed text-zinc-500">
+                Imprimir a una cara (no dúplex) y doblar en montaña por la línea punteada. El PDF trae el
+                frente arriba y la vuelta abajo, ya rotada 180°.
+              </p>
             </div>
           </section>
         )}
@@ -2561,21 +2614,10 @@ function ImpresosContent() {
                   <span className="text-[9px] font-mono uppercase tracking-wider text-zinc-500">3 · De pie</span>
                 </div>
               </div>
-              <figure className="print:hidden mt-4 overflow-hidden rounded-2xl border border-zinc-800 bg-black/40">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/impresos/mesa-rabbitty.jpeg"
-                  alt={`Carpa A5 doblada sobre una mesa de café en ${businessName}`}
-                  className="h-auto w-full object-cover"
-                />
-                <figcaption className="px-3 py-2 text-[10px] font-mono leading-relaxed text-zinc-500">
-                  Referencia real en mesa: carpa A5 (626 Café), misma hoja de 148 × 210 mm y mismo doblez a
-                  105 mm. El arte impreso es siempre el del negocio seleccionado.
-                </figcaption>
-              </figure>
               <p className="print:hidden mt-3 text-center text-[10px] font-mono leading-relaxed text-zinc-500">
                 Hoja A5 plana. Imprimir a una cara y doblar en montaña por la línea punteada (105 mm).
-                La mitad inferior ya está rotada 180° para que ambas caras queden upright al doblar.
+                La mitad inferior ya está rotada 180° para que ambas caras queden upright. Misma mecánica
+                que el Hablador A5 (ver foto real en Pieza 2).
               </p>
             </div>
           </section>
@@ -2883,10 +2925,14 @@ function ImpresosContent() {
               max-width: none !important;
               gap: 0 !important;
             }
-            [data-print-piece="membership_tent"] > div:not(.print-hide) {
-              width: 100% !important;
-              max-width: none !important;
-              margin: 0 !important;
+            ${
+              printSpec.id === "membership_tent" || printSpec.id === "rewards_a5"
+                ? `[data-print-piece="${printSpec.id}"] > div:not(.print-hide) {
+                     width: 100% !important;
+                     max-width: none !important;
+                     margin: 0 !important;
+                   }`
+                : ""
             }
             [data-print-piece="${printSpec.id}"] .print-card {
               width: ${printDesign?.w ?? 600}px !important;
@@ -2901,10 +2947,6 @@ function ImpresosContent() {
               page-break-after: auto !important;
               break-inside: avoid !important;
               page-break-inside: avoid !important;
-            }
-            [data-print-piece="rewards_a5"] .print-card:first-child {
-              break-after: page !important;
-              page-break-after: always !important;
             }
             [data-print-piece="${printSpec.id}"] .bg-clip-text {
               background: none !important;

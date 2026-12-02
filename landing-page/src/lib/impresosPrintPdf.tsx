@@ -69,10 +69,11 @@ export const PRINT_PIECES: PieceSpec[] = [
     label: "Rewards · Hablador A5",
     trimW: 148,
     trimH: 210,
-    pages: 2,
-    sides: "Doble cara",
+    pages: 1,
+    sides: "Una cara · doblar en montaña",
     paper: "Couché mate 300 g o PVC 0.5–0.8 mm",
-    notes: "Página 1 frente (blanco); página 2 vuelta (negro). Dúplex por el lado largo.",
+    notes:
+      "Hoja A5; doblar a 105 mm. La mitad inferior (vuelta negra) va rotada 180° para que ambas caras queden upright.",
   },
   {
     id: "rewards_a6",
@@ -1490,7 +1491,7 @@ function printGuide(business: PrintBusiness): React.ReactElement[] {
               ["Color", "PDF en RGB. Convertir a CMYK según el perfil de la imprenta; avisar si hay cambio de color."],
               ["Fondos", "Los PDFs ya incluyen fondos. No imprimir desde el navegador; usar el archivo."],
               ["QR", "Vector/ráster a 1200 px, ECC H, zona de silencio de 4 módulos. Probar escaneo a 20–30 cm."],
-              ["A5 Rewards", "Doble cara: página 1 frente blanco, página 2 vuelta negra. Dúplex por el lado largo."],
+              ["A5 Rewards", "Una cara; doblar en montaña por la línea de 105 mm. La mitad inferior (vuelta negra) está rotada 180°."],
               ["Carpa Membership", "Una cara; doblar en montaña por la línea de 105 mm. La mitad inferior está rotada 180°."],
               ["Sticker", "Corte circular Ø90 mm; el arte sangra 3 mm."],
               ["CR80", "85.6 × 54 mm, esquinas 3 mm, una cara; PVC 0.76 mm."],

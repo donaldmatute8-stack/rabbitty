@@ -22,7 +22,7 @@ No imprimir desde el navegador. Descargar el PDF de cada pieza desde el panel
 |---|---|---|---|---|---|---|
 | Guía de imprenta | `guia_imprenta.pdf` | A4 210×297 mm | 2 | 1 | Bond 120 g | Instrucciones y aceptación |
 | Rewards · Cartel | `rewards_a3.pdf` | A3 297×420 mm | 1 | 1 | Couché mate 200–300 g | Entrada/cristalera |
-| Rewards · Hablador | `rewards_a5.pdf` | A5 148×210 mm | 2 | 2 | Couché 300 g o PVC 0.5–0.8 mm | Pág. 1 frente blanco; pág. 2 vuelta negra. **Dúplex por el lado largo** |
+| Rewards · Hablador | `rewards_a5.pdf` | A5 148×210 mm | 1 | 1 | Couché 300 g o PVC 0.5–0.8 mm | **Hoja plana doblada a 105 mm**; la vuelta (negra) va rotada 180° en la mitad inferior |
 | Rewards · Señal caja | `rewards_a6.pdf` | A6 105×148 mm | 1 | 1 | Couché 300 g o PVC | Mostrador/caja |
 | Rewards · Guía negocio | `rewards_a4.pdf` | A4 210×297 mm | 1 | 1 | Bond 120–150 g | Documento interno |
 | Membership · Carpa | `membership_tent.pdf` | A5 148×210 mm | 1 | 1 | Couché 300 g o PVC | **Doblar en montaña a 105 mm**. Mitad inferior rotada 180° |
@@ -33,7 +33,7 @@ No imprimir desde el navegador. Descargar el PDF de cada pieza desde el panel
 
 ## Frente, vuelta y doblez
 
-- **Rewards A5**: una pieza, dos páginas. Página 1 = frente blanco. Página 2 = vuelta negra. Imprimir dúplex por el lado largo.
+- **Rewards A5 (Hablador de mesa)**: una sola página con dos paneles de 148×105 mm. Frente blanco arriba, vuelta negra abajo ya rotada 180°. Se imprime a **una cara** y se dobla en montaña a 105 mm; no es dúplex.
 - **Membership Carpa A5**: una sola página con dos paneles de 148×105 mm. La mitad inferior ya está rotada 180° para que, al doblar en montaña, ambas caras queden upright. No imprimir las dos caras por separado.
 - **Sticker y CR80**: son dos piezas independientes, no frente/vuelta.
 - **A3, A6, A4**: una cara.
@@ -49,7 +49,7 @@ No imprimir desde el navegador. Descargar el PDF de cada pieza desde el panel
 
 1. Medir el corte con regla: debe coincidir con la medida final.
 2. Escanear cada QR con teléfono a 20–30 cm.
-3. Revisar registro frente/vuelta a contraluz (A5 Rewards).
+3. Doblar el Hablador A5 y confirmar que ambas caras se leen upright (sin registro entre caras: es una sola hoja).
 4. Doblar la carpa y confirmar que ambas caras se leen upright.
 5. Confirmar que el negro no tenga filos blancos.
 6. Confirmar que el sticker corta circular Ø90 mm.
@@ -84,7 +84,7 @@ Medido sobre los PDFs servidos por `https://www.rabbitty.me/api/impresos/pdf`:
 | Pieza | Media (sangrado) | Trim |
 |---|---|---|
 | rewards_a3 | 303×426 mm | 297×420 mm |
-| rewards_a5 | 154×216 mm · 2 pág. | 148×210 mm |
+| rewards_a5 | 154×216 mm · 1 pág. | 148×210 mm |
 | rewards_a6 | 111×154 mm | 105×148 mm |
 | rewards_a4 | 216×303 mm | 210×297 mm |
 | membership_tent | 154×216 mm | 148×210 mm |
