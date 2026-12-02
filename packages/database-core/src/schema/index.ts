@@ -1931,3 +1931,90 @@ export const rabbitChairRequests = pgTable("rabbit_chair_requests", {
 }, (t) => [
   index("rabbit_chair_requests_status_idx").on(t.status, t.createdAt),
 ]);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ROADMAP 2027 — landing pública + tablero privado (migración 0051)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Árbol del roadmap: workstream → milestone → task.
+ * `isPublic` controla qué ve la landing; el tablero privado ve todo.
+ */
+export const roadmapItems = pgTable("roadmap_items", {
+  id: id(),
+  parentId: uuid("parentId"),
+  /** workstream | milestone | task */
+  type: text("type").notNull(),
+  slug: text("slug").notNull().unique(),
+  title: text("title").notNull(),
+  summary: text("summary"),
+  detail: text("detail"),
+  /** PLANNED | IN_PROGRESS | BLOCKED | DONE | PAUSED */
+  status: text("status").default("PLANNED").notNull(),
+  /** P0 | P1 | P2 | P3 */
+  priority: text("priority"),
+  /** Rol o persona responsable (en público se muestran roles, no correos). */
+  owner: text("owner"),
+  startDate: timestamp("startDate"),
+  dueDate: timestamp("dueDate"),
+  isPublic: boolean("isPublic").default(true).notNull(),
+  sortOrder: integer("sortOrder").default(0).notNull(),
+  tags: jsonb("tags").default([]).notNull(),
+  metadata: jsonb("metadata").default({}).notNull(),
+  ...timestamps,
+}, (t) => [
+  index("roadmap_items_parent_idx").on(t.parentId),
+  index("roadmap_items_type_idx").on(t.type),
+  index("roadmap_items_public_idx").on(t.isPublic),
+]);
+
+/** Bitácora del roadmap. `visibility = PUBLIC` sale en la landing. */
+export const roadmapNotes = pgTable("roadmap_notes", {
+  id: id(),
+  itemId: uuid("itemId"),
+  body: text("body").notNull(),
+  /** PUBLIC | PRIVATE */
+  visibility: text("visibility").default("PRIVATE").notNull(),
+  author: text("author"),
+  /** Slug de /updates para enlazar la novedad publicada. */
+  updateSlug: text("updateSlug"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => [
+  index("roadmap_notes_item_idx").on(t.itemId, t.createdAt),
+  index("roadmap_notes_visibility_idx").on(t.visibility, t.createdAt),
+]);
+
+/** Agenda interna (Marco + colaboradores). No se publica. */
+export const roadmapEvents = pgTable("roadmap_events", {
+  id: id(),
+  title: text("title").notNull(),
+  description: text("description"),
+  startsAt: timestamp("startsAt").notNull(),
+  endsAt: timestamp("endsAt"),
+  attendees: jsonb("attendees").default([]).notNull(),
+  location: text("location"),
+  /** PLANNED | CONFIRMED | DONE | CANCELLED */
+  status: text("status").default("PLANNED").notNull(),
+  /** PRIVATE | TEAM (si algún día se comparte con el equipo) */
+  visibility: text("visibility").default("PRIVATE").notNull(),
+  createdBy: text("createdBy"),
+  ...timestamps,
+}, (t) => [
+  index("roadmap_events_starts_idx").on(t.startsAt),
+]);
+
+/** Métricas del tablero (valor actual vs meta). */
+export const roadmapMetrics = pgTable("roadmap_metrics", {
+  id: id(),
+  key: text("key").notNull().unique(),
+  label: text("label").notNull(),
+  value: text("value"),
+  target: text("target"),
+  unit: text("unit"),
+  period: text("period"),
+  isPublic: boolean("isPublic").default(true).notNull(),
+  sortOrder: integer("sortOrder").default(0).notNull(),
+  ...timestamps,
+}, (t) => [
+  index("roadmap_metrics_public_idx").on(t.isPublic, t.sortOrder),
+]);

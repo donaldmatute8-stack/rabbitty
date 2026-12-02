@@ -54,6 +54,7 @@ import { uberEatsRouter } from "./uberEats";
 import { ratingsRouter } from "./ratings";
 import { rabbitChairRouter } from "./rabbitChair";
 import { balanceAdjustmentsRouter } from "./balanceAdjustments";
+import { roadmapRouter } from "./roadmap";
 import "../services/queue";
 
 export const appRouter = router({
@@ -112,6 +113,7 @@ export const appRouter = router({
   ratings: ratingsRouter,
   rabbitChair: rabbitChairRouter,
   balanceAdjustments: balanceAdjustmentsRouter,
+  roadmap: roadmapRouter,
 });
 
 export type AppRouter = typeof appRouter;
