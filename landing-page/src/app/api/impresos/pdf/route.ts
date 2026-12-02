@@ -118,7 +118,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       {
         error: "No se pudo generar el PDF. Revisa el negocio/acceso o intenta de nuevo.",
-        detail: error instanceof Error ? error.message : String(error),
       },
       { status: 500 },
     );

@@ -174,6 +174,17 @@ export async function buildPrintPdfFromPage({
           color: markColor,
         });
       }
+
+      // Sticker: línea de troquel Ø90 mm (referencia para el corte circular).
+      if (piece.id === "membership_sticker") {
+        page.drawCircle({
+          x: bleed + trimW / 2,
+          y: bleed + trimH / 2,
+          size: trimW / 2,
+          borderColor: markColor,
+          borderWidth: thickness,
+        });
+      }
     }
 
     pdf.setTitle(`${piece.label} · ${business.name}`);

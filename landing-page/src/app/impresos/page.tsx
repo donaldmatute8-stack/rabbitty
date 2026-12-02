@@ -1238,6 +1238,23 @@ function ImpresosContent() {
       );
     }
 
+  // Carpa: precio y beneficio del primer plan publicado (sin inventar $0).
+  const tentPlan = effectiveMembershipPlans[0];
+  const tentPriceLabel = tentPlan
+    ? tentPlan.priceFiat > 0
+      ? `Desde $${tentPlan.priceFiat.toLocaleString()} ${tentPlan.currency} · ${
+          INTERVAL_LABELS[tentPlan.billingInterval || 'MONTHLY']
+        }`
+      : `Plan ${tentPlan.name}`
+    : 'Consulta los planes vigentes';
+  const tentBenefitLabel = formatBenefitRule(
+    tentPlan?.benefitRules?.[0] || {
+      type: 'INCLUDED_PRODUCT',
+      quotaPerCycle: 1,
+      cycleResetType: 'MONTHLY',
+    },
+  );
+
   const printPage = printSpec ? { width: printSpec.trimW, height: printSpec.trimH } : null;
   const printDesign = printSpec ? PRINT_DESIGN[printSpec.id] : null;
   const printZoom =
@@ -2332,7 +2349,7 @@ function ImpresosContent() {
         {printLine === 'membership' && (membershipTab === 'all' || membershipTab === 'm_table') && (
           <section data-print-piece="membership_tent" className="print:break-after-page flex flex-col items-center">
             <div className="print:hidden w-full flex items-center justify-between pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
-              <span className="font-bold text-white uppercase tracking-wider">Membership 1 · Tent Card / Display de Mesa (Formato A5 · Frente y Vuelta)</span>
+              <span className="font-bold text-white uppercase tracking-wider">Membership 1 · Carpa de Mesa (A5 plana · doblada a 105 mm)</span>
               <span>Medidas: 148mm × 210mm · Marca: Membresías de {businessName}</span>
             </div>
 
@@ -2353,25 +2370,37 @@ function ImpresosContent() {
                     <span className="block text-[7px] font-mono font-bold uppercase tracking-widest text-amber-400">
                       Tu lugar especial en {businessName}
                     </span>
-                    <h3 className="mt-1 text-[13px] font-black leading-tight text-white">
+                    <h3 className="mt-1 text-[15px] font-black leading-tight text-white">
                       {membershipMode === 'acquire' ? (
                         <>HAZTE MIEMBRO DE <span className="text-amber-400">{businessName.toUpperCase()}</span></>
                       ) : (
                         <>CONOCE NUESTRAS <span className="text-amber-400">MEMBRESÍAS</span></>
                       )}
                     </h3>
-                    <p className="mt-1 text-[8px] leading-snug text-zinc-300">
+                    <p className="mt-1 text-[9px] leading-snug text-zinc-300">
                       Productos incluidos, beneficios recurrentes y experiencias.
                     </p>
-                    <p className="mt-1 text-[8px] font-bold text-amber-300">
-                      Desde ${effectiveMembershipPlans[0]?.priceFiat.toLocaleString()} {effectiveMembershipPlans[0]?.currency} {INTERVAL_LABELS[effectiveMembershipPlans[0]?.billingInterval || 'MONTHLY']}
-                    </p>
+                    <p className="mt-1.5 text-[9px] font-bold text-amber-300">{tentPriceLabel}</p>
+                    <p className="mt-0.5 text-[7px] leading-snug text-zinc-400">{tentBenefitLabel}</p>
+                    {tentPlan && tentPlan.benefitRules.length > 1 && (
+                      <ul className="mt-1.5 space-y-0.5">
+                        {tentPlan.benefitRules.slice(1, 3).map((rule, idx) => (
+                          <li
+                            key={`tent-benefit-${idx}`}
+                            className="flex items-start gap-1 text-[7px] leading-snug text-zinc-400"
+                          >
+                            <span className="mt-[3px] h-1 w-1 shrink-0 rounded-full bg-amber-400" />
+                            <span>{formatBenefitRule(rule)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
                   <div className="flex items-end justify-between gap-2">
                     <p className="text-[7px] font-mono uppercase leading-snug tracking-wider text-zinc-500">
                       Escanea y descubre<br />Membresías de {businessName}
                     </p>
-                    <SimpleQRCode value={membershipQrUrl} size={68} color="#000000" bgColor="#FFFFFF" />
+                    <SimpleQRCode value={membershipQrUrl} size={76} color="#000000" bgColor="#FFFFFF" />
                   </div>
                 </div>
 
@@ -2387,20 +2416,20 @@ function ImpresosContent() {
                     </span>
                   </div>
                   <div>
-                    <h4 className="text-[11px] font-black leading-tight text-black">
+                    <h4 className="text-[12px] font-black leading-tight text-black">
                       Tus beneficios siempre contigo, sin tarjetas de plástico
                     </h4>
-                    <div className="mt-1.5 space-y-1">
+                    <div className="mt-2 space-y-1.5">
                       {[
                         ['1', 'Elige tu plan ideal', `Consulta los planes de ${businessName}.`],
                         ['2', 'Activa tu Membership Pass', 'Tu credencial vive en tu celular.'],
                         ['3', 'Muestra tu QR en cada visita', 'El equipo aplica tus beneficios.'],
                       ].map(([n, title, text]) => (
                         <div key={n} className="flex items-start gap-1.5">
-                          <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-black text-[7px] font-black text-white">{n}</span>
+                          <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-black text-[8px] font-black text-white">{n}</span>
                           <span>
-                            <span className="block text-[8px] font-bold text-black">{title}</span>
-                            <span className="block text-[7px] leading-snug text-zinc-600">{text}</span>
+                            <span className="block text-[9px] font-bold text-black">{title}</span>
+                            <span className="block text-[8px] leading-snug text-zinc-600">{text}</span>
                           </span>
                         </div>
                       ))}
@@ -2410,11 +2439,55 @@ function ImpresosContent() {
                     <p className="text-[7px] font-mono uppercase tracking-wider text-zinc-500">
                       {businessName}<br />Powered by Rabbitty
                     </p>
-                    <SimpleQRCode value={membershipQrUrl} size={52} color="#000000" bgColor="#FFFFFF" />
+                    <SimpleQRCode value={membershipQrUrl} size={58} color="#000000" bgColor="#FFFFFF" />
                   </div>
                 </div>
 
                 <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-pink-400/80" />
+              </div>
+
+              {/* Diagrama de armado (solo web): hoja plana → montaña → de pie */}
+              <div className="print:hidden mt-4 grid grid-cols-3 items-end gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3">
+                <div className="flex flex-col items-center gap-1.5">
+                  <div
+                    className="relative w-full overflow-hidden rounded-sm border border-zinc-700 bg-linear-to-b from-zinc-950 via-black to-zinc-950"
+                    style={{ aspectRatio: '148 / 210' }}
+                  >
+                    <div className="absolute inset-x-0 bottom-0 h-1/2 bg-white" />
+                    <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-pink-400/80" />
+                  </div>
+                  <span className="text-[9px] font-mono uppercase tracking-wider text-zinc-500">1 · Hoja A5</span>
+                </div>
+                <div className="flex flex-col items-center gap-1.5">
+                  <div
+                    className="w-full bg-linear-to-t from-zinc-800 to-zinc-600"
+                    style={{
+                      aspectRatio: '148 / 105',
+                      clipPath: 'polygon(50% 0%, 100% 100%, 0% 100%)',
+                    }}
+                  />
+                  <span className="text-[9px] font-mono uppercase tracking-wider text-zinc-500">2 · Doblez</span>
+                </div>
+                <div className="flex flex-col items-center gap-1.5">
+                  <div
+                    className="relative w-full overflow-hidden rounded-sm border border-zinc-700 bg-black"
+                    style={{ aspectRatio: '148 / 105' }}
+                  >
+                    <div className="absolute inset-0 flex flex-col justify-between p-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[6px] font-black tracking-tight text-white">{businessName}</span>
+                        <span className="h-1 w-1 rounded-full bg-amber-400" />
+                      </div>
+                      <div className="flex items-end justify-between gap-1">
+                        <span className="text-[6px] font-bold leading-tight text-amber-300">Memberships</span>
+                        <span className="h-5 w-5 rounded-[2px] bg-white p-[2px]">
+                          <span className="block h-full w-full bg-[repeating-linear-gradient(45deg,#000_0_1px,#fff_1px_2px)]" />
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <span className="text-[9px] font-mono uppercase tracking-wider text-zinc-500">3 · De pie</span>
+                </div>
               </div>
               <p className="print:hidden mt-3 text-center text-[10px] font-mono leading-relaxed text-zinc-500">
                 Hoja A5 plana. Imprimir a una cara y doblar en montaña por la línea punteada (105 mm).
