@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { loadPrintBusiness, printFileSlug, resolveImageDataUri, validatePrintAccess } from "@/lib/impresosPrintData";
-import { buildPrintPdf, pieceById } from "@/lib/impresosPrintPdf";
+import {
+  loadPrintBusiness,
+  printFileSlug,
+  validatePrintAccess,
+} from "@/lib/impresosPrintData";
+import { buildPrintPdfFromPage } from "@/lib/impresosPrintChromium";
+import { buildPrintPdf as buildLegacyGuide } from "@/lib/impresosPrintPdf";
+import { pieceById } from "@/lib/impresosPrintSpecs";
 import { NICHE_TEMPLATES } from "@/lib/impresosTemplates";
 
 export const runtime = "nodejs";
@@ -8,14 +14,10 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
- * Generador de PDFs print-ready.
+ * Genera el PDF imprimiendo el MISMO DOM de `/impresos` con Chromium headless.
  *
  * GET /api/impresos/pdf?piece=rewards_a3&businessId=<id|slug>&access=<admin|temp>
  *   &bunz=25&reward=25&template=coffee&mode=discover
- *
- * El acceso puede ser la clave admin, un código temporal de 24 h o el `ref`
- * público del negocio (el kit ya está asociado a ese negocio). Nunca se acepta
- * un negocio distinto al del scope del código temporal.
  */
 export async function GET(req: NextRequest) {
   try {
@@ -70,36 +72,32 @@ export async function GET(req: NextRequest) {
 
     const mode = params.get("mode") === "acquire" ? "acquire" : "discover";
 
-    const [businessLogo, rabbitLogo, rabbitBlackLogo] = await Promise.all([
-      business.logoUrl ? resolveImageDataUri(business.logoUrl) : Promise.resolve(null),
-      resolveImageDataUri("/logo_conejo.png"),
-      resolveImageDataUri("/logo_conejo_blk.png"),
-    ]);
-    const logoData = businessLogo;
-
-    const qrRewards = `https://rabbitty.me/download?ref=${encodeURIComponent(
-      business.refCode,
-    )}&bunz=${welcomeBunz}`;
-    const qrMembership = `https://app.rabbitty.me/affiliate/${encodeURIComponent(
-      business.id,
-    )}?tab=memberships&mode=${mode}`;
-
-    const pdf = await buildPrintPdf(
-      {
-        business,
-        template,
-        rewardPct,
-        welcomeBunz,
-        membershipMode: mode,
-        logoData,
-        rabbitLogo,
-        rabbitBlackLogo,
-        qrRewards,
-        qrMembership,
-        generatedAt: new Date(),
-      },
-      piece.id,
-    );
+    const pdf =
+      piece.id === "guia_imprenta"
+        ? await buildLegacyGuide(
+            {
+              business,
+              template,
+              rewardPct,
+              welcomeBunz,
+              membershipMode: mode,
+              logoData: null,
+              rabbitLogo: null,
+              rabbitBlackLogo: null,
+              qrRewards: `https://rabbitty.me/download?ref=${encodeURIComponent(business.refCode)}&bunz=${welcomeBunz}`,
+              qrMembership: `https://app.rabbitty.me/affiliate/${encodeURIComponent(business.id)}?tab=memberships&mode=${mode}`,
+              generatedAt: new Date(),
+            },
+            "guia_imprenta",
+          )
+        : await buildPrintPdfFromPage({
+            business,
+            piece,
+            bunz: welcomeBunz,
+            reward: rewardPct,
+            template: template.key,
+            mode,
+          });
 
     const date = new Date().toISOString().slice(0, 10);
     const filename = `${printFileSlug(business.name)}_${piece.id}_${date}.pdf`;
@@ -112,7 +110,7 @@ export async function GET(req: NextRequest) {
         "Cache-Control": "private, no-store, max-age=0",
         "X-Print-Piece": piece.id,
         "X-Print-Trim": `${piece.trimW}x${piece.trimH}mm`,
-        "X-Print-Bleed": "3mm",
+        "X-Print-Bleed": `${piece.bleed}mm`,
       },
     });
   } catch (error) {
@@ -120,7 +118,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "No se pudo generar el PDF. Revisa el negocio/acceso o intenta de nuevo.",
+          error instanceof Error && error.message.includes("generó")
+            ? error.message
+            : "No se pudo generar el PDF. Revisa el negocio/acceso o intenta de nuevo.",
       },
       { status: 500 },
     );

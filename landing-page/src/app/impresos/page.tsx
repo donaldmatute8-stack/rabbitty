@@ -9,6 +9,7 @@ import {
   Lock, QrCode, X, KeyRound, RefreshCw, LogOut, Ticket, Crown, ExternalLink, Download, FileText
 } from 'lucide-react';
 import { SimpleQRCode, NeonQRCode } from '@/components/SimpleQRCode';
+import { pieceById } from '@/lib/impresosPrintSpecs';
 import QRDiscovery from '@/components/QRDiscovery';
 import RabbittyLoader from '@/components/RabbittyLoader';
 import { useSearchParams } from 'next/navigation';
@@ -303,6 +304,18 @@ const ADMIN_SECRET = 'rabbitty_admin_authorized_gtm_2026';
 const AUTH_STORAGE_KEY = 'rabbitty_impresos_auth_v1';
 const SESSION_STORAGE_KEY = 'rabbitty_impresos_session_id';
 
+const PRINT_DESIGN: Record<string, { w: number; h: number }> = {
+  rewards_a3: { w: 600, h: 880 },
+  rewards_a5: { w: 432, h: 613 },
+  rewards_a6: { w: 384, h: 541 },
+  rewards_a4: { w: 768, h: 1086 },
+  membership_tent: { w: 448, h: 636 },
+  membership_a6: { w: 384, h: 541 },
+  membership_a4: { w: 768, h: 1086 },
+  membership_sticker: { w: 352, h: 352 },
+  membership_cr80: { w: 432, h: 272 },
+};
+
 const PRINT_PDF_PIECES = [
   { id: 'guia_imprenta', label: 'Guía de imprenta', meta: 'A4 · 2 páginas' },
   { id: 'rewards_a3', label: 'Cartel A3', meta: '297 × 420 mm · 1 cara' },
@@ -319,6 +332,40 @@ const PRINT_PDF_PIECES = [
 function ImpresosContent() {
   const searchParams = useSearchParams();
 
+  // Modo imprenta: Chromium headless abre la misma página con ?print=1&piece=...
+  // y hace page.pdf(). La web y el PDF comparten el mismo DOM.
+  const printMode =
+    searchParams?.get('print') === '1' ||
+    (typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('print') === '1');
+  const printPiece =
+    searchParams?.get('piece') ||
+    (typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('piece') || ''
+      : '');
+  const printSpec = printPiece ? pieceById(printPiece) : null;
+  const printLineFromPiece = printPiece.startsWith('membership') ? 'membership' : 'rewards';
+  const printTabFromPiece: 'all' | 'poster' | 'table' | 'cashier' | 'guide' =
+    printPiece === 'rewards_a3'
+      ? 'poster'
+      : printPiece === 'rewards_a5'
+        ? 'table'
+        : printPiece === 'rewards_a6'
+          ? 'cashier'
+          : printPiece === 'rewards_a4'
+            ? 'guide'
+            : 'all';
+  const printMembershipTabFromPiece: 'all' | 'm_table' | 'm_counter' | 'm_flyer' | 'm_sticker' =
+    printPiece === 'membership_tent'
+      ? 'm_table'
+      : printPiece === 'membership_a6'
+        ? 'm_counter'
+        : printPiece === 'membership_a4'
+          ? 'm_flyer'
+          : printPiece === 'membership_sticker' || printPiece === 'membership_cr80'
+            ? 'm_sticker'
+            : 'all';
+
   // Permite que CUALQUIER negocio genere su kit dinámicamente pasando ?name=...&bunz=...&ref=...&logo=...&niche=...&businessId=...
   const initialBusinessId = searchParams?.get('businessId') || null;
   const initialName = searchParams?.get('name') || '626 Café';
@@ -330,6 +377,7 @@ function ImpresosContent() {
 
   // Auth: Permitido para Admin y para Afiliados con token o refCode
   const [isAuthorized, setIsAuthorized] = useState<boolean>(() => {
+    if (printMode) return true;
     if (typeof window === 'undefined') return false;
     const keyParam = searchParams?.get('admin_key') || searchParams?.get('auth');
     const refParam = searchParams?.get('ref');
@@ -434,7 +482,10 @@ function ImpresosContent() {
   const [pieceModeOverrides, setPieceModeOverrides] = useState<Record<string, PiecePolicy>>({});
   const [permanentMode, setPermanentMode] = useState(false);
   const [welcomeBonusActive, setWelcomeBonusActive] = useState(true);
-  const [rewardPct, setRewardPct] = useState<number>(0);
+  const [rewardPct, setRewardPct] = useState<number>(() => {
+    const value = Number(searchParams?.get('reward'));
+    return Number.isFinite(value) ? value : 0;
+  });
   const [bunzDirty, setBunzDirty] = useState(false);
   const bunzNum = Math.max(0, Number(welcomeBunz) || 0);
   const effectivePolicy = (piece: string): PiecePolicy =>
@@ -459,13 +510,72 @@ function ImpresosContent() {
     `https://rabbitty.me/download?ref=${encodeURIComponent(ref)}&bunz=${bunz}`;
   const [businessLogo, setBusinessLogo] = useState(initialLogo);
   const [selectedTemplateKey, setSelectedTemplateKey] = useState<string>(() => {
-    return detectNicheKey(initialNicheParam || initialName);
+    return (
+      searchParams?.get('template') ||
+      detectNicheKey(initialNicheParam || initialName)
+    );
   });
-  const initialLine = searchParams?.get('line') === 'membership' ? 'membership' : 'rewards';
+  const initialLine = printPiece
+    ? printLineFromPiece
+    : searchParams?.get('line') === 'membership'
+      ? 'membership'
+      : 'rewards';
   const [printLine, setPrintLine] = useState<'rewards' | 'membership'>(initialLine);
-  const [membershipMode, setMembershipMode] = useState<'discover' | 'acquire'>('discover');
-  const [activeTab, setActiveTab] = useState<'all' | 'poster' | 'table' | 'cashier' | 'guide'>('all');
-  const [membershipTab, setMembershipTab] = useState<'all' | 'm_table' | 'm_counter' | 'm_flyer' | 'm_sticker'>('all');
+  const [membershipMode, setMembershipMode] = useState<'discover' | 'acquire'>(() =>
+    searchParams?.get('mode') === 'acquire' ? 'acquire' : 'discover',
+  );
+  const [activeTab, setActiveTab] = useState<'all' | 'poster' | 'table' | 'cashier' | 'guide'>(
+    printPiece ? printTabFromPiece : 'all',
+  );
+  const [membershipTab, setMembershipTab] = useState<'all' | 'm_table' | 'm_counter' | 'm_flyer' | 'm_sticker'>(
+    printPiece ? printMembershipTabFromPiece : 'all',
+  );
+  // Modo imprenta: fuerza la pieza y evita que un estado de UI cambie el PDF.
+  useEffect(() => {
+    if (!printMode) return;
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams(window.location.search);
+      const piece = params.get('piece') || '';
+      setIsAuthorized(true);
+      setPrintLine(piece.startsWith('membership') ? 'membership' : 'rewards');
+      const at: 'all' | 'poster' | 'table' | 'cashier' | 'guide' =
+        piece === 'rewards_a3'
+          ? 'poster'
+          : piece === 'rewards_a5'
+            ? 'table'
+            : piece === 'rewards_a6'
+              ? 'cashier'
+              : piece === 'rewards_a4'
+                ? 'guide'
+                : 'all';
+      setActiveTab(at);
+      const mt: 'all' | 'm_table' | 'm_counter' | 'm_flyer' | 'm_sticker' =
+        piece === 'membership_tent'
+          ? 'm_table'
+          : piece === 'membership_a6'
+            ? 'm_counter'
+            : piece === 'membership_a4'
+              ? 'm_flyer'
+              : piece === 'membership_sticker' || piece === 'membership_cr80'
+                ? 'm_sticker'
+                : 'all';
+      setMembershipTab(mt);
+      const reward = Number(params.get('reward'));
+      if (Number.isFinite(reward)) setRewardPct(reward);
+      const mode = params.get('mode');
+      setMembershipMode(mode === 'acquire' ? 'acquire' : 'discover');
+      const template = params.get('template');
+      if (template) setSelectedTemplateKey(template);
+      const businessId = params.get('businessId');
+      if (businessId) setSelectedBusinessId(businessId);
+      const ref = params.get('ref');
+      if (ref) setActiveRef(ref);
+      const bunz = params.get('bunz');
+      if (bunz) setWelcomeBunz(bunz);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [printMode]);
+
 
   // Selector inteligente de negocios de la BD
   const [businesses, setBusinesses] = useState<BusinessItem[]>([]);
@@ -1128,8 +1238,21 @@ function ImpresosContent() {
       );
     }
 
+  const printPage = printSpec ? { width: printSpec.trimW, height: printSpec.trimH } : null;
+  const printDesign = printSpec ? PRINT_DESIGN[printSpec.id] : null;
+  const printZoom =
+    printSpec && printDesign
+      ? Math.min(
+          (printSpec.trimW * 96) / 25.4 / printDesign.w,
+          (printSpec.trimH * 96) / 25.4 / printDesign.h,
+        )
+      : 1;
+
   return (
-    <div className="min-h-screen bg-[#09090B] text-zinc-100 selection:bg-pink-500 selection:text-white">
+    <div
+      className={`min-h-screen bg-[#09090B] text-zinc-100 selection:bg-pink-500 selection:text-white ${printMode ? 'print-mode' : ''}`}
+      data-print-ready={printMode && !loadingBusinesses ? '1' : undefined}
+    >
       {/* BARRA SUPERIOR DE CONTROL (No imprimible) */}
       <header className="print:hidden sticky top-0 z-40 backdrop-blur-xl bg-black/85 border-b border-zinc-800 px-6 py-2.5">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
@@ -1816,14 +1939,14 @@ function ImpresosContent() {
 
         {/* PIEZA 1: CARTEL PRINCIPAL A3 */}
         {printLine === 'rewards' && (activeTab === 'all' || activeTab === 'poster') && (
-          <section className="print:break-after-page flex flex-col items-center">
+          <section data-print-piece="rewards_a3" className="print:break-after-page flex flex-col items-center">
             <div className="print:hidden w-full flex items-center justify-between pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
               <span className="font-bold text-white uppercase tracking-wider">Pieza 1 · Cartel Principal para Entrada / Cristalera (Formato A3)</span>
               <span>Medidas: 297mm × 420mm · Plantilla: {currentTemplate.label}</span>
             </div>
 
             {/* Canvas Cartel A3 (Fondo negro minimalista Rabbitty + Co-branding estratégico) */}
-            <div className="w-95 sm:w-120 md:w-150 min-h-212.5 bg-black text-white border border-zinc-800 rounded-3xl p-10 md:p-12 flex flex-col justify-between shadow-2xl relative overflow-hidden print:w-full print:min-h-screen print:rounded-none print:border-none print:p-14">
+            <div className="print-card w-95 sm:w-120 md:w-150 min-h-212.5 bg-black text-white border border-zinc-800 rounded-3xl p-10 md:p-12 flex flex-col justify-between shadow-2xl relative overflow-hidden print:w-full print:min-h-screen print:rounded-none print:border-none">
               
               {/* Marca de agua sutil de Rabbitty */}
               <div className="absolute -right-20 -bottom-20 w-96 h-96 opacity-10 pointer-events-none">
@@ -1939,16 +2062,17 @@ function ImpresosContent() {
 
         {/* PIEZA 2: DISPLAYS DE MESA (A5) */}
         {printLine === 'rewards' && (activeTab === 'all' || activeTab === 'table') && (
-          <section className="print:break-after-page flex flex-col items-center">
+          <section data-print-piece="rewards_a5" className="print:break-after-page flex flex-col items-center">
             <div className="print:hidden w-full flex items-center justify-between pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
               <span className="font-bold text-white uppercase tracking-wider">Pieza 2 · Habladores de Mesa / Carpas Acrílicas (Formato A5 / A6)</span>
               <span>Medidas: 148mm × 210mm · Plantilla: {currentTemplate.label}</span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 print:grid-cols-2 print:gap-4 w-full max-w-4xl">
+            <div className="print-grid grid grid-cols-1 md:grid-cols-2 gap-8 print:grid-cols-2 print:gap-4 w-full max-w-4xl">
               
               {/* Cara Frontal Mesa (Fondo Blanco, Alta Legibilidad) */}
-              <div className="bg-white text-black rounded-3xl p-8 border border-zinc-200 shadow-xl flex flex-col justify-between min-h-115 relative overflow-hidden print:border-black">
+              <div className="print-card bg-white text-black rounded-3xl p-8 border border-zinc-200 shadow-xl flex flex-col justify-between min-h-115 relative overflow-hidden print:border-black"
+                style={{ aspectRatio: "148 / 210" }}>
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1993,7 +2117,8 @@ function ImpresosContent() {
               </div>
 
               {/* Cara Posterior Mesa (Fondo Negro, Gamificada / Explicativa) */}
-              <div className="bg-black text-white rounded-3xl p-8 border border-zinc-800 shadow-xl flex flex-col justify-between min-h-115 relative overflow-hidden print:border-black">
+              <div className="print-card bg-black text-white rounded-3xl p-8 border border-zinc-800 shadow-xl flex flex-col justify-between min-h-115 relative overflow-hidden print:border-black"
+                style={{ aspectRatio: "148 / 210" }}>
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -2053,13 +2178,14 @@ function ImpresosContent() {
 
         {/* PIEZA 3: SEÑAL DE CAJA (A6) */}
         {printLine === 'rewards' && (activeTab === 'all' || activeTab === 'cashier') && (
-          <section className="print:break-after-page flex flex-col items-center">
+          <section data-print-piece="rewards_a6" className="print:break-after-page flex flex-col items-center">
             <div className="print:hidden w-full flex items-center justify-between pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
               <span className="font-bold text-white uppercase tracking-wider">Pieza 3 · Señal de Mostrador / Caja Registradora (Formato A6)</span>
               <span>Medidas: 105mm × 148mm (Junto al lector de tarjetas / POS)</span>
             </div>
 
-            <div className="w-full max-w-sm bg-linear-to-b from-zinc-950 to-black text-white border-2 border-pink-500 rounded-3xl p-6 shadow-2xl flex flex-col items-center text-center justify-between min-h-95">
+            <div className="print-card w-full max-w-sm bg-linear-to-b from-zinc-950 to-black text-white border-2 border-pink-500 rounded-3xl p-6 shadow-2xl flex flex-col items-center text-center justify-between min-h-95"
+              style={{ aspectRatio: "105 / 148" }}>
               <div className="w-full flex items-center justify-between pb-2 border-b border-zinc-800/80">
                 <div className="flex items-center gap-2">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -2095,13 +2221,14 @@ function ImpresosContent() {
 
         {/* PIEZA 4: HOJA COMERCIAL Y GUION PARA EL NEGOCIO (A4) */}
         {printLine === 'rewards' && (activeTab === 'all' || activeTab === 'guide') && (
-          <section className="print:break-after-page flex flex-col items-center">
+          <section data-print-piece="rewards_a4" className="print:break-after-page flex flex-col items-center">
             <div className="print:hidden w-full flex items-center justify-between pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
               <span className="font-bold text-white uppercase tracking-wider">Pieza 4 · Hoja de Operación & Argumentario para el Dueño / Personal (Formato A4)</span>
               <span>Medidas: 210mm × 297mm (Documento interno del negocio)</span>
             </div>
 
-            <div className="w-full max-w-3xl bg-white text-zinc-900 rounded-3xl p-10 md:p-12 border border-zinc-200 shadow-xl print:p-8 print:border-none">
+            <div className="print-card w-full max-w-3xl bg-white text-zinc-900 rounded-3xl p-10 md:p-12 border border-zinc-200 shadow-xl print:border-none"
+              style={{ aspectRatio: "210 / 297" }}>
               
               {/* Header Hoja con Co-Branding de Afiliado */}
               <div className="flex items-center justify-between pb-6 border-b border-zinc-200 gap-4">
@@ -2116,7 +2243,7 @@ function ImpresosContent() {
                 <div className="flex items-center gap-3">
                   {renderAffiliateBadge('md', false)}
                   <span className="text-xs font-bold text-pink-600 bg-pink-50 px-3 py-1 rounded-full border border-pink-200 shrink-0">
-                    Octubre 2026
+                    Diciembre 2026
                   </span>
                 </div>
               </div>
@@ -2203,134 +2330,110 @@ function ImpresosContent() {
 
         {/* PIEZA M1: TENT CARD / DISPLAY DE MESA (A5) */}
         {printLine === 'membership' && (membershipTab === 'all' || membershipTab === 'm_table') && (
-          <section className="print:break-after-page flex flex-col items-center">
+          <section data-print-piece="membership_tent" className="print:break-after-page flex flex-col items-center">
             <div className="print:hidden w-full flex items-center justify-between pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
               <span className="font-bold text-white uppercase tracking-wider">Membership 1 · Tent Card / Display de Mesa (Formato A5 · Frente y Vuelta)</span>
               <span>Medidas: 148mm × 210mm · Marca: Membresías de {businessName}</span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 print:grid-cols-2 print:gap-4 w-full max-w-4xl">
-              {/* Frente (Oscuro elegante con acento dorado/rosa) */}
-              <div className="bg-linear-to-b from-zinc-950 via-black to-zinc-950 text-white rounded-3xl p-8 border border-amber-500/30 shadow-2xl flex flex-col justify-between min-h-120 relative overflow-hidden print:border-black">
-                <div className="flex items-center justify-between gap-3 border-b border-zinc-800/80 pb-4">
-                  {renderAffiliateBadge('md', true)}
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-widest px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                    Club de Miembros
-                  </span>
-                </div>
-
-                <div className="my-5 space-y-3">
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-amber-400 block">
-                    Tu lugar especial en {businessName}
-                  </span>
-                  <h3 className="text-2xl md:text-3xl font-black tracking-tight text-white leading-tight">
-                    {membershipMode === 'acquire' ? (
-                      <>HAZTE MIEMBRO DE <span className="text-amber-400">{businessName.toUpperCase()}</span></>
-                    ) : (
-                      <>CONOCE NUESTRAS <span className="text-amber-400">MEMBRESÍAS</span></>
-                    )}
-                  </h3>
-                  <p className="text-xs text-zinc-300 leading-relaxed">
-                    Disfruta productos incluidos, beneficios recurrentes y experiencias exclusivas pensadas para nuestros clientes favoritos.
-                  </p>
-
-                  {/* Resumen de los beneficios principales del primer plan */}
-                  <div className="rounded-2xl bg-white/5 border border-white/10 p-3.5 space-y-1.5 mt-2">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-amber-300 font-bold block">
-                      Desde ${effectiveMembershipPlans[0]?.priceFiat.toLocaleString()} {effectiveMembershipPlans[0]?.currency} {INTERVAL_LABELS[effectiveMembershipPlans[0]?.billingInterval || 'MONTHLY']}
+                        <div className="w-full max-w-md mx-auto">
+              <div
+                className="tent-sheet print-card relative w-full overflow-hidden rounded-2xl border border-zinc-700 bg-white shadow-2xl"
+                style={{ aspectRatio: "148 / 210" }}
+              >
+                {/* Panel superior: frente */}
+                <div className="absolute inset-x-0 top-0 flex h-1/2 flex-col justify-between overflow-hidden bg-linear-to-b from-zinc-950 via-black to-zinc-950 p-4 text-white">
+                  <div className="flex items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
+                    {renderAffiliateBadge('sm', true)}
+                    <span className="rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[7px] font-mono font-bold uppercase tracking-wider text-amber-300">
+                      Club
                     </span>
-                    {(effectiveMembershipPlans[0]?.benefitRules || []).slice(0, 3).map((r, i) => (
-                      <div key={i} className="flex items-center gap-2 text-xs text-zinc-200">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                        <span>{formatBenefitRule(r)}</span>
-                      </div>
-                    ))}
+                  </div>
+                  <div>
+                    <span className="block text-[7px] font-mono font-bold uppercase tracking-widest text-amber-400">
+                      Tu lugar especial en {businessName}
+                    </span>
+                    <h3 className="mt-1 text-[13px] font-black leading-tight text-white">
+                      {membershipMode === 'acquire' ? (
+                        <>HAZTE MIEMBRO DE <span className="text-amber-400">{businessName.toUpperCase()}</span></>
+                      ) : (
+                        <>CONOCE NUESTRAS <span className="text-amber-400">MEMBRESÍAS</span></>
+                      )}
+                    </h3>
+                    <p className="mt-1 text-[8px] leading-snug text-zinc-300">
+                      Productos incluidos, beneficios recurrentes y experiencias.
+                    </p>
+                    <p className="mt-1 text-[8px] font-bold text-amber-300">
+                      Desde ${effectiveMembershipPlans[0]?.priceFiat.toLocaleString()} {effectiveMembershipPlans[0]?.currency} {INTERVAL_LABELS[effectiveMembershipPlans[0]?.billingInterval || 'MONTHLY']}
+                    </p>
+                  </div>
+                  <div className="flex items-end justify-between gap-2">
+                    <p className="text-[7px] font-mono uppercase leading-snug tracking-wider text-zinc-500">
+                      Escanea y descubre<br />Membresías de {businessName}
+                    </p>
+                    <SimpleQRCode value={membershipQrUrl} size={68} color="#000000" bgColor="#FFFFFF" />
                   </div>
                 </div>
 
-                <div className="flex flex-col items-center justify-center pt-1">
-                  <SimpleQRCode value={membershipQrUrl} size={140} />
-                  <span className="text-[10px] font-mono font-black text-amber-300 mt-2 tracking-wider uppercase">
-                    Escanea y descubre tu membresía
-                  </span>
+                {/* Panel inferior: vuelta, rotada 180° para doblar en montaña */}
+                <div
+                  className="absolute inset-x-0 bottom-0 flex h-1/2 flex-col justify-between overflow-hidden bg-white p-4 text-zinc-900"
+                  style={{ transform: 'rotate(180deg)' }}
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-zinc-200 pb-2">
+                    {renderAffiliateBadge('sm', false)}
+                    <span className="rounded-full border border-zinc-300 bg-zinc-100 px-2 py-0.5 text-[7px] font-mono font-bold uppercase tracking-wider text-zinc-700">
+                      Cómo funciona
+                    </span>
+                  </div>
+                  <div>
+                    <h4 className="text-[11px] font-black leading-tight text-black">
+                      Tus beneficios siempre contigo, sin tarjetas de plástico
+                    </h4>
+                    <div className="mt-1.5 space-y-1">
+                      {[
+                        ['1', 'Elige tu plan ideal', `Consulta los planes de ${businessName}.`],
+                        ['2', 'Activa tu Membership Pass', 'Tu credencial vive en tu celular.'],
+                        ['3', 'Muestra tu QR en cada visita', 'El equipo aplica tus beneficios.'],
+                      ].map(([n, title, text]) => (
+                        <div key={n} className="flex items-start gap-1.5">
+                          <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-black text-[7px] font-black text-white">{n}</span>
+                          <span>
+                            <span className="block text-[8px] font-bold text-black">{title}</span>
+                            <span className="block text-[7px] leading-snug text-zinc-600">{text}</span>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex items-end justify-between gap-2 border-t border-zinc-200 pt-1.5">
+                    <p className="text-[7px] font-mono uppercase tracking-wider text-zinc-500">
+                      {businessName}<br />Powered by Rabbitty
+                    </p>
+                    <SimpleQRCode value={membershipQrUrl} size={52} color="#000000" bgColor="#FFFFFF" />
+                  </div>
                 </div>
 
-                <div className="pt-3 mt-3 border-t border-zinc-800/80 flex items-center justify-between text-[9px] text-zinc-500 font-mono">
-                  <span>Membresías de {businessName}</span>
-                  <span>Powered by Rabbitty</span>
-                </div>
+                <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-pink-400/80" />
               </div>
-
-              {/* Vuelta (Fondo Marfil / Blanco, explicativo de cómo funciona) */}
-              <div className="bg-white text-zinc-900 rounded-3xl p-8 border border-zinc-200 shadow-xl flex flex-col justify-between min-h-120 relative overflow-hidden print:border-black">
-                <div className="flex items-center justify-between gap-3 border-b border-zinc-200 pb-4">
-                  {renderAffiliateBadge('md', false)}
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-widest px-2.5 py-1 rounded-full bg-zinc-100 text-zinc-700 border border-zinc-300">
-                    ¿Cómo funciona?
-                  </span>
-                </div>
-
-                <div className="my-4 space-y-4">
-                  <h4 className="text-lg font-black tracking-tight text-black">
-                    Tus beneficios siempre contigo, sin tarjetas de plástico
-                  </h4>
-
-                  <div className="flex items-start gap-3">
-                    <div className="w-6 h-6 rounded-full bg-black text-white font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
-                      1
-                    </div>
-                    <div>
-                      <h5 className="text-xs font-bold text-black">Elige tu plan ideal</h5>
-                      <p className="text-[11px] text-zinc-600">Escanea el código y consulta los planes y beneficios vigentes de {businessName}.</p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-3">
-                    <div className="w-6 h-6 rounded-full bg-black text-white font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
-                      2
-                    </div>
-                    <div>
-                      <h5 className="text-xs font-bold text-black">Activa tu Membership Pass digital</h5>
-                      <p className="text-[11px] text-zinc-600">Tu credencial vive en tu celular con el saldo de tus usos disponibles en tiempo real.</p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-3">
-                    <div className="w-6 h-6 rounded-full bg-black text-white font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
-                      3
-                    </div>
-                    <div>
-                      <h5 className="text-xs font-bold text-black">Muestra tu QR en cada visita</h5>
-                      <p className="text-[11px] text-zinc-600">Nuestro equipo lo escanea en segundos para aplicar tus bebidas, descuentos o accesos incluidos.</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-col items-center justify-center pt-1">
-                  <SimpleQRCode value={membershipQrUrl} size={115} color="#000000" bgColor="#FFFFFF" />
-                  <span className="text-[9px] font-mono font-bold text-zinc-600 mt-1.5 uppercase">
-                    Ver planes vigentes en vivo
-                  </span>
-                </div>
-
-                <div className="pt-3 mt-2 border-t border-zinc-200 flex items-center justify-between text-[9px] text-zinc-500 font-mono">
-                  <span>{businessName} · Membresías Oficiales</span>
-                  <span>Powered by Rabbitty</span>
-                </div>
-              </div>
+              <p className="print:hidden mt-3 text-center text-[10px] font-mono leading-relaxed text-zinc-500">
+                Hoja A5 plana. Imprimir a una cara y doblar en montaña por la línea punteada (105 mm).
+                La mitad inferior ya está rotada 180° para que ambas caras queden upright al doblar.
+              </p>
             </div>
           </section>
         )}
 
         {/* PIEZA M2: DISPLAY DE MOSTRADOR / CAJA (A6) */}
         {printLine === 'membership' && (membershipTab === 'all' || membershipTab === 'm_counter') && (
-          <section className="print:break-after-page flex flex-col items-center">
+          <section data-print-piece="membership_a6" className="print:break-after-page flex flex-col items-center">
             <div className="print:hidden w-full flex items-center justify-between pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
               <span className="font-bold text-white uppercase tracking-wider">Membership 2 · Display de Mostrador / Caja (Formato A6)</span>
               <span>Medidas: 105mm × 148mm · Punto de pago o recepción</span>
             </div>
 
-            <div className="w-full max-w-sm bg-linear-to-b from-zinc-950 to-black text-white border-2 border-amber-400/70 rounded-3xl p-6 shadow-2xl flex flex-col items-center text-center justify-between min-h-100">
+            <div className="print-card w-full max-w-sm bg-linear-to-b from-zinc-950 to-black text-white border-2 border-amber-400/70 rounded-3xl p-6 shadow-2xl flex flex-col items-center text-center justify-between min-h-100"
+              style={{ aspectRatio: "105 / 148" }}>
               <div className="w-full flex items-center justify-between pb-3 border-b border-zinc-800/80">
                 {renderAffiliateBadge('sm', true)}
                 <span className="text-[9px] font-mono uppercase tracking-widest text-amber-300 font-bold bg-amber-500/10 px-2.5 py-1 rounded-full border border-amber-500/30">
@@ -2367,13 +2470,14 @@ function ImpresosContent() {
 
         {/* PIEZA M3: FLYER COMPARATIVO DE PLANES (A4) */}
         {printLine === 'membership' && (membershipTab === 'all' || membershipTab === 'm_flyer') && (
-          <section className="print:break-after-page flex flex-col items-center">
+          <section data-print-piece="membership_a4" className="print:break-after-page flex flex-col items-center">
             <div className="print:hidden w-full flex items-center justify-between pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
               <span className="font-bold text-white uppercase tracking-wider">Membership 3 · Flyer Comparativo de Planes de Membresía (Formato A4)</span>
               <span>Medidas: 210mm × 297mm · Generado dinámicamente con tus planes</span>
             </div>
 
-            <div className="w-full max-w-3xl bg-zinc-950 text-white rounded-3xl p-10 md:p-12 border border-zinc-800 shadow-2xl print:p-10 print:border-none flex flex-col justify-between">
+            <div className="print-card w-full max-w-3xl bg-zinc-950 text-white rounded-3xl p-10 md:p-12 border border-zinc-800 shadow-2xl print:border-none flex flex-col justify-between"
+              style={{ aspectRatio: "210 / 297" }}>
               {/* Cabecera */}
               <div>
                 <div className="flex items-center justify-between pb-6 border-b border-zinc-800 gap-4">
@@ -2482,15 +2586,15 @@ function ImpresosContent() {
 
         {/* PIEZA M4: STICKER DE PUERTA/VENTANA + TARJETA SIMBÓLICA DE MIEMBRO */}
         {printLine === 'membership' && (membershipTab === 'all' || membershipTab === 'm_sticker') && (
-          <section className="print:break-after-page flex flex-col items-center">
+          <section data-print-piece={printPiece === 'membership_cr80' ? 'membership_cr80' : printPiece === 'membership_sticker' ? 'membership_sticker' : 'membership_m4'} className="print:break-after-page flex flex-col items-center">
             <div className="print:hidden w-full flex items-center justify-between pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
               <span className="font-bold text-white uppercase tracking-wider">Membership 4 · Sticker de Puerta/Ventana + Tarjeta Física Simbólica de Miembro</span>
               <span>Señalización exterior + Credencial de cortesía / bienvenida</span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center w-full max-w-4xl">
+            <div className="print-grid grid grid-cols-1 md:grid-cols-2 gap-8 items-center w-full max-w-4xl">
               {/* 4A. Sticker para Puerta o Ventana */}
-              <div className="bg-black text-white rounded-full aspect-square max-w-88 mx-auto p-8 border-4 border-amber-400/80 shadow-2xl flex flex-col items-center justify-between text-center">
+              <div className="m4-sticker print-card bg-black text-white rounded-full aspect-square max-w-88 mx-auto p-8 border-4 border-amber-400/80 shadow-2xl flex flex-col items-center justify-between text-center">
                 <div className="pt-2">
                   {renderAffiliateBadge('sm', true)}
                 </div>
@@ -2516,7 +2620,7 @@ function ImpresosContent() {
 
               {/* 4B. Tarjeta Física Simbólica de Membresía (Formato CR80) */}
               <div className="space-y-4">
-                <div className="bg-linear-to-br from-zinc-900 via-black to-zinc-950 text-white rounded-3xl p-6 border border-amber-500/40 shadow-2xl aspect-[1.586/1] flex flex-col justify-between relative overflow-hidden">
+                <div className="m4-card print-card bg-linear-to-br from-zinc-900 via-black to-zinc-950 text-white rounded-3xl p-6 border border-amber-500/40 shadow-2xl aspect-[1.586/1] flex flex-col justify-between relative overflow-hidden">
                   <div className="absolute -right-10 -top-10 w-40 h-40 rounded-full bg-amber-500/10 blur-2xl pointer-events-none" />
 
                   <div className="flex items-center justify-between">
@@ -2557,6 +2661,101 @@ function ImpresosContent() {
         )}
 
       </main>
+
+      {/* CSS de imprenta: mismo DOM, página exacta */}
+      {printMode && printSpec && printPage && (
+        <style
+          dangerouslySetInnerHTML={{
+            __html: `
+          @media print {
+            @page {
+              size: ${printPage.width}mm ${printPage.height}mm;
+              margin: 0;
+            }
+            html,
+            body {
+              background: #ffffff !important;
+              print-color-adjust: exact;
+              -webkit-print-color-adjust: exact;
+            }
+            header,
+            .print-hide,
+            main > section:not([data-print-piece="${printSpec.id}"]) {
+              display: none !important;
+            }
+            main {
+              padding: 0 !important;
+              margin: 0 !important;
+              max-width: none !important;
+              gap: 0 !important;
+            }
+            [data-print-piece="${printSpec.id}"] {
+              display: block !important;
+              width: ${printPage.width}mm !important;
+              margin: 0 !important;
+              padding: 0 !important;
+              break-after: auto !important;
+              page-break-after: auto !important;
+            }
+            [data-print-piece="${printSpec.id}"] .print-grid {
+              display: block !important;
+              width: 100% !important;
+              max-width: none !important;
+              gap: 0 !important;
+            }
+            [data-print-piece="membership_tent"] > div:not(.print-hide) {
+              width: 100% !important;
+              max-width: none !important;
+              margin: 0 !important;
+            }
+            [data-print-piece="${printSpec.id}"] .print-card {
+              width: ${printDesign?.w ?? 600}px !important;
+              height: ${printDesign?.h ?? 850}px !important;
+              min-height: 0 !important;
+              max-width: none !important;
+              border: 0 !important;
+              border-radius: 0 !important;
+              box-shadow: none !important;
+              zoom: ${printZoom} !important;
+              break-after: auto !important;
+              page-break-after: auto !important;
+              break-inside: avoid !important;
+              page-break-inside: avoid !important;
+            }
+            [data-print-piece="rewards_a5"] .print-card:first-child {
+              break-after: page !important;
+              page-break-after: always !important;
+            }
+            [data-print-piece="${printSpec.id}"] .bg-clip-text {
+              background: none !important;
+              color: #E91E63 !important;
+              -webkit-text-fill-color: #E91E63 !important;
+            }
+            ${
+              printSpec.id === "membership_sticker"
+                ? `[data-print-piece="membership_sticker"] .m4-card { display: none !important; }`
+                : ""
+            }
+            ${
+              printSpec.id === "membership_cr80"
+                ? `[data-print-piece="membership_cr80"] .m4-sticker { display: none !important; }`
+                : ""
+            }
+            ${
+              printSpec.id === "membership_sticker"
+                ? `[data-print-piece="membership_sticker"] .m4-sticker { border-radius: 50% !important; }`
+                : ""
+            }
+            ${
+              printSpec.id === "membership_cr80"
+                ? `[data-print-piece="membership_cr80"] .m4-card { border-radius: 3mm !important; }`
+                : ""
+            }
+          }
+        `,
+          }}
+        />
+      )}
 
       {/* ESTILOS DE IMPRESIÓN DEDICADOS */}
       <style jsx global>{`
