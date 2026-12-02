@@ -316,18 +316,25 @@ const PRINT_DESIGN: Record<string, { w: number; h: number }> = {
   membership_cr80: { w: 432, h: 272 },
 };
 
-const PRINT_PDF_PIECES = [
-  { id: 'guia_imprenta', label: 'Guía de imprenta', meta: 'A4 · 2 páginas' },
-  { id: 'rewards_a3', label: 'Cartel A3', meta: '297 × 420 mm · 1 cara' },
-  { id: 'rewards_a5', label: 'Hablador A5', meta: '148 × 210 mm · doble cara' },
-  { id: 'rewards_a6', label: 'Señal A6', meta: '105 × 148 mm · 1 cara' },
-  { id: 'rewards_a4', label: 'Guía A4 del negocio', meta: '210 × 297 mm · 1 cara' },
-  { id: 'membership_tent', label: 'Carpa Membership A5', meta: '148 × 210 mm · doblar' },
-  { id: 'membership_a6', label: 'Mostrador Membership A6', meta: '105 × 148 mm · 1 cara' },
-  { id: 'membership_a4', label: 'Flyer Membership A4', meta: '210 × 297 mm · 1 cara' },
-  { id: 'membership_sticker', label: 'Sticker Ø90 mm', meta: '90 × 90 mm · corte circular' },
-  { id: 'membership_cr80', label: 'Tarjeta CR80', meta: '85.6 × 54 mm · 1 cara' },
-] as const;
+type PdfPieceGroup = 'rewards' | 'membership' | 'guia';
+
+const PRINT_PDF_PIECES: ReadonlyArray<{
+  id: string;
+  label: string;
+  meta: string;
+  group: PdfPieceGroup;
+}> = [
+  { id: 'rewards_a3', label: 'Cartel A3', meta: '297 × 420 mm · 1 cara', group: 'rewards' },
+  { id: 'rewards_a5', label: 'Hablador A5', meta: '148 × 210 mm · doble cara', group: 'rewards' },
+  { id: 'rewards_a6', label: 'Señal A6', meta: '105 × 148 mm · 1 cara', group: 'rewards' },
+  { id: 'rewards_a4', label: 'Guía A4 del negocio', meta: '210 × 297 mm · 1 cara', group: 'rewards' },
+  { id: 'membership_tent', label: 'Carpa Membership A5', meta: '148 × 210 mm · doblar a 105 mm', group: 'membership' },
+  { id: 'membership_a6', label: 'Mostrador Membership A6', meta: '105 × 148 mm · 1 cara', group: 'membership' },
+  { id: 'membership_a4', label: 'Flyer Membership A4', meta: '210 × 297 mm · 1 cara', group: 'membership' },
+  { id: 'membership_sticker', label: 'Sticker Ø90 mm', meta: '90 × 90 mm · corte circular', group: 'membership' },
+  { id: 'membership_cr80', label: 'Tarjeta CR80', meta: '85.6 × 54 mm · 1 cara', group: 'membership' },
+  { id: 'guia_imprenta', label: 'Guía de imprenta', meta: 'A4 · 2 páginas de instrucciones', group: 'guia' },
+];
 
 function ImpresosContent() {
   const searchParams = useSearchParams();
@@ -964,6 +971,35 @@ function ImpresosContent() {
     else if (activeRef) params.set('ref', activeRef);
     return `/api/impresos/pdf?${params.toString()}`;
   };
+
+  // Botones de descarga dentro del header de cada pieza: solo su PDF + la guía.
+  const renderPieceDownloads = (
+    pieces: ReadonlyArray<{ id: string; label: string }>,
+  ) => (
+    <div className="flex flex-wrap items-center justify-end gap-1.5">
+      {pieces.map((piece) => (
+        <a
+          key={piece.id}
+          href={buildPdfHref(piece.id)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-emerald-200 no-underline transition-colors hover:border-emerald-300/70 hover:bg-emerald-400/20"
+        >
+          <Download className="h-3 w-3" />
+          {piece.label}
+        </a>
+      ))}
+      <a
+        href={buildPdfHref('guia_imprenta')}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900/80 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-zinc-300 no-underline transition-colors hover:border-zinc-500 hover:text-white"
+      >
+        <FileText className="h-3 w-3" />
+        Guía
+      </a>
+    </div>
+  );
 
   // Helper para renderizar insignia o logo del afiliado con fallback elegante al logo de Ra
   const renderAffiliateBadge = (size: 'sm' | 'md' | 'lg' = 'md', dark = true) => {
@@ -1867,36 +1903,57 @@ function ImpresosContent() {
               </p>
               <h3 className="mt-1 text-lg font-black text-white">Un archivo por pieza</h3>
               <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-zinc-400">
-                Sangrado de 3 mm, marcas de corte, TrimBox/BleedBox y QR a 1200 px. La guía incluye
-                medidas, caras, papel sugerido y la instrucción de doblez. Descarga el PDF, no imprimas
-                desde el navegador.
+                Sangrado de 3 mm, marcas de corte, TrimBox/BleedBox y QR a 1200 px. Cada diseño tiene su
+                propia descarga en el encabezado; aquí están todos. Descarga el PDF, no imprimas desde el navegador.
               </p>
             </div>
-            <a
-              href={buildPdfHref('guia_imprenta')}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-3.5 py-2 text-xs font-black text-emerald-200 no-underline"
-            >
-              <Download className="h-3.5 w-3.5" /> Guía de imprenta
-            </a>
-          </div>
-          <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {PRINT_PDF_PIECES.filter((piece) => piece.id !== 'guia_imprenta').map((piece) => (
-              <a
-                key={piece.id}
-                href={buildPdfHref(piece.id)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/25 px-3.5 py-2.5 no-underline transition-colors hover:border-emerald-400/30 hover:bg-black/40"
-              >
-                <span className="min-w-0">
-                  <span className="block truncate text-xs font-bold text-white">{piece.label}</span>
-                  <span className="block text-[9px] text-zinc-500">{piece.meta}</span>
+
+            <details className="group relative shrink-0">
+              <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-3.5 py-2 text-xs font-black text-emerald-200 [&::-webkit-details-marker]:hidden">
+                <Download className="h-3.5 w-3.5" />
+                Descargar PDF
+                <span className="rounded-full bg-emerald-400/15 px-1.5 py-0.5 font-mono text-[9px] text-emerald-200">
+                  {PRINT_PDF_PIECES.length}
                 </span>
-                <Download className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
-              </a>
-            ))}
+                <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="absolute right-0 z-50 mt-2 w-[min(92vw,24rem)] overflow-hidden rounded-2xl border border-zinc-700 bg-[#121216] shadow-2xl">
+                <div className="max-h-80 overflow-y-auto p-2">
+                  {([
+                    ['rewards', 'Rewards & Bunz'],
+                    ['membership', 'Rabbitty Membership'],
+                    ['guia', 'Instrucciones'],
+                  ] as const).map(([group, title]) => (
+                    <div key={group} className="mb-1 last:mb-0">
+                      <p className="px-2 py-1 text-[9px] font-black uppercase tracking-[0.16em] text-zinc-500">
+                        {title}
+                      </p>
+                      {PRINT_PDF_PIECES.filter((piece) => piece.group === group).map((piece) => (
+                        <a
+                          key={piece.id}
+                          href={buildPdfHref(piece.id)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(event) => {
+                            event.currentTarget.closest('details')?.removeAttribute('open');
+                          }}
+                          className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 no-underline transition-colors hover:bg-emerald-400/10"
+                        >
+                          <span className="min-w-0">
+                            <span className="block truncate text-xs font-bold text-white">{piece.label}</span>
+                            <span className="block text-[9px] text-zinc-500">{piece.meta}</span>
+                          </span>
+                          <Download className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+                        </a>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+                <p className="border-t border-zinc-800 px-3 py-2 text-[10px] leading-relaxed text-zinc-500">
+                  Mismo arte que ves abajo, con sangrado y marcas. Un archivo por pieza.
+                </p>
+              </div>
+            </details>
           </div>
         </section>
 
@@ -1957,9 +2014,12 @@ function ImpresosContent() {
         {/* PIEZA 1: CARTEL PRINCIPAL A3 */}
         {printLine === 'rewards' && (activeTab === 'all' || activeTab === 'poster') && (
           <section data-print-piece="rewards_a3" className="print:break-after-page flex flex-col items-center">
-            <div className="print:hidden w-full flex items-center justify-between pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
+            <div className="print:hidden w-full flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
               <span className="font-bold text-white uppercase tracking-wider">Pieza 1 · Cartel Principal para Entrada / Cristalera (Formato A3)</span>
-              <span>Medidas: 297mm × 420mm · Plantilla: {currentTemplate.label}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="hidden text-[10px] text-zinc-500 md:inline">297 × 420 mm · Plantilla: {currentTemplate.label}</span>
+                {renderPieceDownloads([{ id: 'rewards_a3', label: 'A3' }])}
+              </div>
             </div>
 
             {/* Canvas Cartel A3 (Fondo negro minimalista Rabbitty + Co-branding estratégico) */}
@@ -2080,9 +2140,12 @@ function ImpresosContent() {
         {/* PIEZA 2: DISPLAYS DE MESA (A5) */}
         {printLine === 'rewards' && (activeTab === 'all' || activeTab === 'table') && (
           <section data-print-piece="rewards_a5" className="print:break-after-page flex flex-col items-center">
-            <div className="print:hidden w-full flex items-center justify-between pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
-              <span className="font-bold text-white uppercase tracking-wider">Pieza 2 · Habladores de Mesa / Carpas Acrílicas (Formato A5 / A6)</span>
-              <span>Medidas: 148mm × 210mm · Plantilla: {currentTemplate.label}</span>
+            <div className="print:hidden w-full flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
+              <span className="font-bold text-white uppercase tracking-wider">Pieza 2 · Hablador de Mesa / Carpa A5 (doble cara)</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="hidden text-[10px] text-zinc-500 md:inline">148 × 210 mm · Plantilla: {currentTemplate.label}</span>
+                {renderPieceDownloads([{ id: 'rewards_a5', label: 'A5' }])}
+              </div>
             </div>
 
             <div className="print-grid grid grid-cols-1 md:grid-cols-2 gap-8 print:grid-cols-2 print:gap-4 w-full max-w-4xl">
@@ -2196,9 +2259,12 @@ function ImpresosContent() {
         {/* PIEZA 3: SEÑAL DE CAJA (A6) */}
         {printLine === 'rewards' && (activeTab === 'all' || activeTab === 'cashier') && (
           <section data-print-piece="rewards_a6" className="print:break-after-page flex flex-col items-center">
-            <div className="print:hidden w-full flex items-center justify-between pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
+            <div className="print:hidden w-full flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
               <span className="font-bold text-white uppercase tracking-wider">Pieza 3 · Señal de Mostrador / Caja Registradora (Formato A6)</span>
-              <span>Medidas: 105mm × 148mm (Junto al lector de tarjetas / POS)</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="hidden text-[10px] text-zinc-500 md:inline">105 × 148 mm · junto al POS</span>
+                {renderPieceDownloads([{ id: 'rewards_a6', label: 'A6' }])}
+              </div>
             </div>
 
             <div className="print-card w-full max-w-sm bg-linear-to-b from-zinc-950 to-black text-white border-2 border-pink-500 rounded-3xl p-6 shadow-2xl flex flex-col items-center text-center justify-between min-h-95"
@@ -2239,9 +2305,12 @@ function ImpresosContent() {
         {/* PIEZA 4: HOJA COMERCIAL Y GUION PARA EL NEGOCIO (A4) */}
         {printLine === 'rewards' && (activeTab === 'all' || activeTab === 'guide') && (
           <section data-print-piece="rewards_a4" className="print:break-after-page flex flex-col items-center">
-            <div className="print:hidden w-full flex items-center justify-between pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
+            <div className="print:hidden w-full flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
               <span className="font-bold text-white uppercase tracking-wider">Pieza 4 · Hoja de Operación & Argumentario para el Dueño / Personal (Formato A4)</span>
-              <span>Medidas: 210mm × 297mm (Documento interno del negocio)</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="hidden text-[10px] text-zinc-500 md:inline">210 × 297 mm · documento interno</span>
+                {renderPieceDownloads([{ id: 'rewards_a4', label: 'A4' }])}
+              </div>
             </div>
 
             <div className="print-card w-full max-w-3xl bg-white text-zinc-900 rounded-3xl p-10 md:p-12 border border-zinc-200 shadow-xl print:border-none"
@@ -2348,9 +2417,12 @@ function ImpresosContent() {
         {/* PIEZA M1: TENT CARD / DISPLAY DE MESA (A5) */}
         {printLine === 'membership' && (membershipTab === 'all' || membershipTab === 'm_table') && (
           <section data-print-piece="membership_tent" className="print:break-after-page flex flex-col items-center">
-            <div className="print:hidden w-full flex items-center justify-between pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
+            <div className="print:hidden w-full flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
               <span className="font-bold text-white uppercase tracking-wider">Membership 1 · Carpa de Mesa (A5 plana · doblada a 105 mm)</span>
-              <span>Medidas: 148mm × 210mm · Marca: Membresías de {businessName}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="hidden text-[10px] text-zinc-500 md:inline">148 × 210 mm · doblar a 105 mm</span>
+                {renderPieceDownloads([{ id: 'membership_tent', label: 'Carpa A5' }])}
+              </div>
             </div>
 
                         <div className="w-full max-w-md mx-auto">
@@ -2489,6 +2561,18 @@ function ImpresosContent() {
                   <span className="text-[9px] font-mono uppercase tracking-wider text-zinc-500">3 · De pie</span>
                 </div>
               </div>
+              <figure className="print:hidden mt-4 overflow-hidden rounded-2xl border border-zinc-800 bg-black/40">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/impresos/mesa-rabbitty.jpeg"
+                  alt={`Carpa A5 doblada sobre una mesa de café en ${businessName}`}
+                  className="h-auto w-full object-cover"
+                />
+                <figcaption className="px-3 py-2 text-[10px] font-mono leading-relaxed text-zinc-500">
+                  Referencia real en mesa: carpa A5 (626 Café), misma hoja de 148 × 210 mm y mismo doblez a
+                  105 mm. El arte impreso es siempre el del negocio seleccionado.
+                </figcaption>
+              </figure>
               <p className="print:hidden mt-3 text-center text-[10px] font-mono leading-relaxed text-zinc-500">
                 Hoja A5 plana. Imprimir a una cara y doblar en montaña por la línea punteada (105 mm).
                 La mitad inferior ya está rotada 180° para que ambas caras queden upright al doblar.
@@ -2500,9 +2584,12 @@ function ImpresosContent() {
         {/* PIEZA M2: DISPLAY DE MOSTRADOR / CAJA (A6) */}
         {printLine === 'membership' && (membershipTab === 'all' || membershipTab === 'm_counter') && (
           <section data-print-piece="membership_a6" className="print:break-after-page flex flex-col items-center">
-            <div className="print:hidden w-full flex items-center justify-between pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
+            <div className="print:hidden w-full flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
               <span className="font-bold text-white uppercase tracking-wider">Membership 2 · Display de Mostrador / Caja (Formato A6)</span>
-              <span>Medidas: 105mm × 148mm · Punto de pago o recepción</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="hidden text-[10px] text-zinc-500 md:inline">105 × 148 mm · punto de pago</span>
+                {renderPieceDownloads([{ id: 'membership_a6', label: 'A6' }])}
+              </div>
             </div>
 
             <div className="print-card w-full max-w-sm bg-linear-to-b from-zinc-950 to-black text-white border-2 border-amber-400/70 rounded-3xl p-6 shadow-2xl flex flex-col items-center text-center justify-between min-h-100"
@@ -2544,9 +2631,12 @@ function ImpresosContent() {
         {/* PIEZA M3: FLYER COMPARATIVO DE PLANES (A4) */}
         {printLine === 'membership' && (membershipTab === 'all' || membershipTab === 'm_flyer') && (
           <section data-print-piece="membership_a4" className="print:break-after-page flex flex-col items-center">
-            <div className="print:hidden w-full flex items-center justify-between pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
+            <div className="print:hidden w-full flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
               <span className="font-bold text-white uppercase tracking-wider">Membership 3 · Flyer Comparativo de Planes de Membresía (Formato A4)</span>
-              <span>Medidas: 210mm × 297mm · Generado dinámicamente con tus planes</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="hidden text-[10px] text-zinc-500 md:inline">210 × 297 mm · planes en vivo</span>
+                {renderPieceDownloads([{ id: 'membership_a4', label: 'A4' }])}
+              </div>
             </div>
 
             <div className="print-card w-full max-w-3xl bg-zinc-950 text-white rounded-3xl p-10 md:p-12 border border-zinc-800 shadow-2xl print:border-none flex flex-col justify-between"
@@ -2657,16 +2747,18 @@ function ImpresosContent() {
           </section>
         )}
 
-        {/* PIEZA M4: STICKER DE PUERTA/VENTANA + TARJETA SIMBÓLICA DE MIEMBRO */}
+        {/* PIEZA M4: STICKER DE PUERTA/VENTANA (Ø90 mm) */}
         {printLine === 'membership' && (membershipTab === 'all' || membershipTab === 'm_sticker') && (
-          <section data-print-piece={printPiece === 'membership_cr80' ? 'membership_cr80' : printPiece === 'membership_sticker' ? 'membership_sticker' : 'membership_m4'} className="print:break-after-page flex flex-col items-center">
-            <div className="print:hidden w-full flex items-center justify-between pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
-              <span className="font-bold text-white uppercase tracking-wider">Membership 4 · Sticker de Puerta/Ventana + Tarjeta Física Simbólica de Miembro</span>
-              <span>Señalización exterior + Credencial de cortesía / bienvenida</span>
+          <section data-print-piece="membership_sticker" className="print:break-after-page flex flex-col items-center">
+            <div className="print:hidden w-full flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
+              <span className="font-bold text-white uppercase tracking-wider">Membership 4 · Sticker de Puerta/Ventana (Ø90 mm · corte circular)</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="hidden text-[10px] text-zinc-500 md:inline">90 × 90 mm · vinil o PVC</span>
+                {renderPieceDownloads([{ id: 'membership_sticker', label: 'Sticker' }])}
+              </div>
             </div>
 
-            <div className="print-grid grid grid-cols-1 md:grid-cols-2 gap-8 items-center w-full max-w-4xl">
-              {/* 4A. Sticker para Puerta o Ventana */}
+            <div className="print-grid w-full max-w-sm">
               <div className="m4-sticker print-card bg-black text-white rounded-full aspect-square max-w-88 mx-auto p-8 border-4 border-amber-400/80 shadow-2xl flex flex-col items-center justify-between text-center">
                 <div className="pt-2">
                   {renderAffiliateBadge('sm', true)}
@@ -2690,45 +2782,60 @@ function ImpresosContent() {
                   Powered by Rabbitty
                 </span>
               </div>
+              <p className="print:hidden mt-3 text-center text-[10px] font-mono leading-relaxed text-zinc-500">
+                Corte circular Ø90 mm. El arte sangra 3 mm y el PDF incluye el troquel en magenta.
+              </p>
+            </div>
+          </section>
+        )}
 
-              {/* 4B. Tarjeta Física Simbólica de Membresía (Formato CR80) */}
-              <div className="space-y-4">
-                <div className="m4-card print-card bg-linear-to-br from-zinc-900 via-black to-zinc-950 text-white rounded-3xl p-6 border border-amber-500/40 shadow-2xl aspect-[1.586/1] flex flex-col justify-between relative overflow-hidden">
-                  <div className="absolute -right-10 -top-10 w-40 h-40 rounded-full bg-amber-500/10 blur-2xl pointer-events-none" />
+        {/* PIEZA M5: TARJETA FÍSICA SIMBÓLICA DE MIEMBRO (CR80) */}
+        {printLine === 'membership' && (membershipTab === 'all' || membershipTab === 'm_sticker') && (
+          <section data-print-piece="membership_cr80" className="print:break-after-page flex flex-col items-center">
+            <div className="print:hidden w-full flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-zinc-800 text-xs text-zinc-400 font-mono">
+              <span className="font-bold text-white uppercase tracking-wider">Membership 5 · Tarjeta Física de Miembro (CR80 85.6 × 54 mm)</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="hidden text-[10px] text-zinc-500 md:inline">PVC 0.76 mm · una cara</span>
+                {renderPieceDownloads([{ id: 'membership_cr80', label: 'Tarjeta' }])}
+              </div>
+            </div>
 
-                  <div className="flex items-center justify-between">
-                    {renderAffiliateBadge('sm', true)}
-                    <span className="text-[10px] font-mono font-black uppercase tracking-widest text-amber-300 flex items-center gap-1">
-                      <Crown className="w-3.5 h-3.5 text-amber-400" /> Member Pass
+            <div className="print-grid w-full max-w-md">
+              <div className="m4-card print-card bg-linear-to-br from-zinc-900 via-black to-zinc-950 text-white rounded-3xl p-6 border border-amber-500/40 shadow-2xl aspect-[1.586/1] flex flex-col justify-between relative overflow-hidden">
+                <div className="absolute -right-10 -top-10 w-40 h-40 rounded-full bg-amber-500/10 blur-2xl pointer-events-none" />
+
+                <div className="flex items-center justify-between">
+                  {renderAffiliateBadge('sm', true)}
+                  <span className="text-[10px] font-mono font-black uppercase tracking-widest text-amber-300 flex items-center gap-1">
+                    <Crown className="w-3.5 h-3.5 text-amber-400" /> Member Pass
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 my-auto">
+                  <div className="space-y-1">
+                    <span className="text-[9px] font-mono uppercase tracking-widest text-zinc-400 block">
+                      Credencial de Acceso
                     </span>
+                    <h4 className="text-lg font-black text-white tracking-tight">
+                      {effectiveMembershipPlans[0]?.name || `Miembro ${businessName}`}
+                    </h4>
+                    <p className="text-[11px] text-zinc-400">
+                      Escanea para abrir o activar tu membresía digital en segundos.
+                    </p>
                   </div>
-
-                  <div className="flex items-center justify-between gap-4 my-auto">
-                    <div className="space-y-1">
-                      <span className="text-[9px] font-mono uppercase tracking-widest text-zinc-400 block">
-                        Credencial de Acceso
-                      </span>
-                      <h4 className="text-lg font-black text-white tracking-tight">
-                        {effectiveMembershipPlans[0]?.name || `Miembro ${businessName}`}
-                      </h4>
-                      <p className="text-[11px] text-zinc-400">
-                        Escanea para abrir o activar tu membresía digital en segundos.
-                      </p>
-                    </div>
-                    <div className="shrink-0">
-                      <SimpleQRCode value={membershipQrUrl} size={92} />
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between text-[9px] font-mono text-zinc-500 pt-2 border-t border-zinc-800/80">
-                    <span>Tu lugar especial en {businessName}</span>
-                    <span>Powered by Rabbitty</span>
+                  <div className="shrink-0">
+                    <SimpleQRCode value={membershipQrUrl} size={92} />
                   </div>
                 </div>
-                <p className="print:hidden text-[11px] text-zinc-500 text-center font-mono">
-                  Tarjeta simbólica / invitación VIP (85.6mm × 54mm) para entregar a clientes frecuentes o en eventos.
-                </p>
+
+                <div className="flex items-center justify-between text-[9px] font-mono text-zinc-500 pt-2 border-t border-zinc-800/80">
+                  <span>Tu lugar especial en {businessName}</span>
+                  <span>Powered by Rabbitty</span>
+                </div>
               </div>
+              <p className="print:hidden mt-3 text-center text-[10px] font-mono leading-relaxed text-zinc-500">
+                Tarjeta simbólica / invitación VIP (85.6 × 54 mm) para clientes frecuentes o eventos.
+              </p>
             </div>
           </section>
         )}
@@ -2803,16 +2910,6 @@ function ImpresosContent() {
               background: none !important;
               color: #E91E63 !important;
               -webkit-text-fill-color: #E91E63 !important;
-            }
-            ${
-              printSpec.id === "membership_sticker"
-                ? `[data-print-piece="membership_sticker"] .m4-card { display: none !important; }`
-                : ""
-            }
-            ${
-              printSpec.id === "membership_cr80"
-                ? `[data-print-piece="membership_cr80"] .m4-sticker { display: none !important; }`
-                : ""
             }
             ${
               printSpec.id === "membership_sticker"
