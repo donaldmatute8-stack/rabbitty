@@ -365,7 +365,7 @@ function ImpresosContent() {
     if (typeof window === 'undefined') return 'admin';
     try {
       const stored = localStorage.getItem(AUTH_STORAGE_KEY) || '';
-      if (stored.startsWith('temp_')) {
+      if (stored.startsWith('temp:')) {
         const exp = Number(stored.split(':')[2] || 0);
         if (exp > Date.now()) return 'temp';
       }
