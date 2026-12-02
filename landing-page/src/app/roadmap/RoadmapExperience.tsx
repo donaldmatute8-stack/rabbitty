@@ -11,6 +11,7 @@ import {
   AnimatePresence,
 } from "framer-motion";
 import {
+  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   Clock3,
@@ -681,6 +682,7 @@ function MetricsGrid({ metrics }: { metrics: RoadmapData["metrics"] }) {
 export function RoadmapExperience({ data }: { data: RoadmapData }) {
   const { scrollYProgress } = useScroll();
   const progress = useSpring(scrollYProgress, { stiffness: 90, damping: 25, restDelta: 0.001 });
+  const [mobileSection, setMobileSection] = useState("");
 
   const workstreams = data.items.filter((item) => item.type === "workstream");
   const workstreamIds = new Set(workstreams.map((item) => item.id));
@@ -756,6 +758,42 @@ export function RoadmapExperience({ data }: { data: RoadmapData }) {
           </div>
         </div>
       </header>
+
+      {/* Mobile: back + section selector (desktop already has the top nav). */}
+      <div className="sticky top-[57px] z-40 border-b border-white/5 bg-[#050208]/90 backdrop-blur-xl md:hidden">
+        <div className="flex items-center gap-2 px-4 py-2">
+          <Link
+            href="/"
+            aria-label="Volver a Rabbitty"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/70 no-underline"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+          <select
+            aria-label="Ir a una sección del roadmap"
+            value={mobileSection}
+            onChange={(event) => {
+              const id = event.target.value;
+              setMobileSection(id);
+              if (id) scrollTo(id);
+            }}
+            className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs font-bold text-white outline-none focus:border-pink-500/60"
+          >
+            <option value="">Ir a una sección…</option>
+            <option value="tesis">La tesis</option>
+            <option value="motores">Los motores</option>
+            <option value="ruta">La ruta 2027</option>
+            <option value="metricas">Métricas</option>
+            <option value="bitacora">Bitácora y novedades</option>
+          </select>
+          <Link
+            href="/updates"
+            className="shrink-0 rounded-xl border border-white/10 bg-white/5 px-3 py-2 font-mono text-[9px] font-black uppercase tracking-wider text-white/65 no-underline"
+          >
+            Updates
+          </Link>
+        </div>
+      </div>
 
       <main className="relative z-10">
         {/* HERO */}
@@ -846,7 +884,7 @@ export function RoadmapExperience({ data }: { data: RoadmapData }) {
         </section>
 
         {/* TESIS */}
-        <section id="tesis" className="mx-auto max-w-7xl scroll-mt-24 px-5 py-16 md:py-24">
+        <section id="tesis" className="mx-auto max-w-7xl scroll-mt-32 px-5 py-16 md:py-24">
           <SectionHeading
             eyebrow="La tesis"
             title="Entrar por donde ya están los comercios."
@@ -895,13 +933,13 @@ export function RoadmapExperience({ data }: { data: RoadmapData }) {
         </section>
 
         {/* MOTORES */}
-        <section id="motores" className="mx-auto max-w-7xl scroll-mt-24 px-5 py-16 md:py-24">
+        <section id="motores" className="mx-auto max-w-7xl scroll-mt-32 px-5 py-16 md:py-24">
           <SectionHeading
             eyebrow="Los motores"
             title="Cuatro piezas, una sola red."
             description="Growth adquiere, Commerce opera, Exchange distribuye y Plus retiene. La secuencia importa más que la velocidad."
           />
-          <div className="mt-8">
+          <div className="mt-8 hidden md:block">
             <EngineNetwork workstreams={workstreams} milestones={milestones} tasks={tasks} />
           </div>
           <div className="mt-8">
@@ -910,7 +948,7 @@ export function RoadmapExperience({ data }: { data: RoadmapData }) {
         </section>
 
         {/* RUTA */}
-        <section id="ruta" className="mx-auto max-w-7xl scroll-mt-24 px-5 py-16 md:py-24">
+        <section id="ruta" className="mx-auto max-w-7xl scroll-mt-32 px-5 py-16 md:py-24">
           <SectionHeading
             eyebrow="La ruta"
             title="2027, mes a mes."
@@ -922,7 +960,7 @@ export function RoadmapExperience({ data }: { data: RoadmapData }) {
         </section>
 
         {/* MÉTRICAS */}
-        <section id="metricas" className="mx-auto max-w-7xl scroll-mt-24 px-5 py-16 md:py-24">
+        <section id="metricas" className="mx-auto max-w-7xl scroll-mt-32 px-5 py-16 md:py-24">
           <SectionHeading
             eyebrow="El tablero"
             title="Cómo medimos el avance."
@@ -951,7 +989,7 @@ export function RoadmapExperience({ data }: { data: RoadmapData }) {
         </section>
 
         {/* BITÁCORA */}
-        <section id="bitacora" className="mx-auto max-w-7xl scroll-mt-24 px-5 py-16 md:py-24">
+        <section id="bitacora" className="mx-auto max-w-7xl scroll-mt-32 px-5 py-16 md:py-24">
           <SectionHeading
             eyebrow="Bitácora"
             title="Lo último que ajustamos."
