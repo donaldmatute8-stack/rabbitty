@@ -60,9 +60,38 @@ No imprimir desde el navegador. Descargar el PDF de cada pieza desde el panel
 - Los PDFs se descargan con ese código; si el código expira, se genera otro.
 - El código temporal puede limitarse a un solo negocio.
 
+## Marcas dentro del PDF
+
+- Las marcas de corte y la línea de troquel son **magenta** (`#FF00FF`) y viven fuera del área de arte.
+- **Sticker**: además de las marcas, el PDF trae la circunferencia de corte Ø90 mm en magenta. No se imprime: es referencia para el troquel.
+- El resto de piezas usan corte recto; para CR80 se usa el troquel estándar de tarjeta (esquinas 3 mm).
+
 ## Implementación
 
-- Generación: `landing-page/src/lib/impresosPrintPdf.tsx` (`@react-pdf/renderer` + `pdf-lib` + `qrcode`).
+- Generación: `landing-page/src/lib/impresosPrintChromium.ts`. Abre `/impresos?print=1&piece=…` con Chromium headless y hace `page.pdf()`; así el PDF es el **mismo DOM** que la web.
+- Encuadre: `@sparticuz/chromium-min` + `puppeteer-core`. El binario no se empaqueta: se descarga a `/tmp` en el primer render del contenedor (`CHROMIUM_PACK_URL` permite apuntar a otro CDN). En local usa Chrome del sistema (`CHROME_PATH`).
+- Post-proceso: `pdf-lib` envuelve la página, añade sangrado 3 mm, fondo por página (`TrimBox`/`BleedBox`/`ArtBox`) y marcas.
+- Especificaciones: `landing-page/src/lib/impresosPrintSpecs.ts` (medidas, páginas, materiales).
 - Datos: `landing-page/src/lib/impresosPrintData.ts` (negocio, planes, bono, logo, acceso).
 - Endpoint: `landing-page/src/app/api/impresos/pdf/route.ts`.
-- UI: `/impresos`, panel “PDFs listos para imprenta”.
+- Guía (`guia_imprenta`): sigue con el generador React-PDF (`impresosPrintPdf.tsx`), es un documento de texto, no una pieza de arte.
+- UI: `/impresos`, panel “PDFs listos para imprenta” + diagrama de armado de la carpa.
+
+## Verificación técnica (2026-12-02, producción)
+
+Medido sobre los PDFs servidos por `https://www.rabbitty.me/api/impresos/pdf`:
+
+| Pieza | Media (sangrado) | Trim |
+|---|---|---|
+| rewards_a3 | 303×426 mm | 297×420 mm |
+| rewards_a5 | 154×216 mm · 2 pág. | 148×210 mm |
+| rewards_a6 | 111×154 mm | 105×148 mm |
+| rewards_a4 | 216×303 mm | 210×297 mm |
+| membership_tent | 154×216 mm | 148×210 mm |
+| membership_a6 | 111×154 mm | 105×148 mm |
+| membership_a4 | 216×303 mm | 210×297 mm |
+| membership_sticker | 96×96 mm | Ø90 mm |
+| membership_cr80 | 91.6×60 mm | 85.6×54 mm |
+| guia_imprenta | 216×303 mm · 2 pág. | 210×297 mm |
+
+Pendiente de verificación física (no ejecutable desde el entorno): impresión real, medición con regla y escaneo de QR a 20–30 cm.
