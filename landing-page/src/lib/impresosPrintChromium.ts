@@ -124,6 +124,7 @@ export async function buildPrintPdfFromPage({
     const pageH = pageSize.height * MM;
     const bleedColors =
       piece.id === "rewards_a3" ||
+      piece.id === "rewards_a6" ||
       piece.id === "membership_a6" ||
       piece.id === "membership_a4" ||
       piece.id === "membership_sticker" ||
