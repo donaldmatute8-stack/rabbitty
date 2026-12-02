@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import puppeteer from "puppeteer-core";
-import chromium from "@sparticuz/chromium";
+import chromium from "@sparticuz/chromium-min";
 import { PDFDocument, rgb } from "pdf-lib";
 import type { PrintBusiness } from "./impresosPrintData";
 import { pageSizeMm, type PieceSpec } from "./impresosPrintSpecs";
@@ -12,11 +12,21 @@ import { pageSizeMm, type PieceSpec } from "./impresosPrintSpecs";
  * el tamaño CSS exacto. Así el PDF es el mismo diseño que se ve en la web,
  * no una plantilla paralela.
  *
- * En Vercel usa @sparticuz/chromium; en local puede usar Chrome del sistema
- * con `CHROME_PATH`.
+ * En Vercel usa @sparticuz/chromium-min: el binario se descarga una vez por
+ * contenedor desde el release oficial de Chromium (no se empaqueta en la
+ * función, que es donde fallaba el tracing del paquete completo).
+ * En local puede usar Chrome del sistema con `CHROME_PATH`.
  */
 
 const MM = 2.834645669;
+
+/**
+ * Pack oficial de Chromium para @sparticuz/chromium-min.
+ * Sobrescribible con `CHROMIUM_PACK_URL` si se aloja en otro CDN.
+ */
+const CHROMIUM_PACK_URL =
+  process.env.CHROMIUM_PACK_URL ||
+  "https://github.com/Sparticuz/chromium/releases/download/v158.0.0/chromium-v158.0.0-pack.x64.tar";
 
 function localChromePath(): string | null {
   const candidates = [
@@ -70,7 +80,7 @@ export async function buildPrintPdfFromPage({
   url.searchParams.set("mode", mode);
 
   const local = localChromePath();
-  const executablePath = local || (await chromium.executablePath());
+  const executablePath = local || (await chromium.executablePath(CHROMIUM_PACK_URL));
   const browser = await puppeteer.launch({
     args: local
       ? ["--no-sandbox", "--disable-dev-shm-usage", "--font-render-hinting=none"]

@@ -341,7 +341,7 @@ importers:
       '@react-pdf/renderer':
         specifier: 4.9.2
         version: 4.9.2(react@19.2.4)
-      '@sparticuz/chromium':
+      '@sparticuz/chromium-min':
         specifier: 158.0.0
         version: 158.0.0
       '@tailwindcss/typography':
@@ -2809,8 +2809,8 @@ packages:
     resolution: {integrity: sha512-GV/oM/qeycWn8p42JZIMJBsXWQcNFg+nJFzeQTnMA4gN8mXg0+HZFWJerHg8ZN/zlveMS3iV1wzuFpOVWS/46w==}
     engines: {node: '>=20.0.0'}
 
-  '@sparticuz/chromium@158.0.0':
-    resolution: {integrity: sha512-Rm/Jg2u7SVYAz/GTqAg4IqGoa1VDZEuqW8OPIe92T/vUa32r+Y5nIM7MnkFIXmjkBBEj/4OezoUnU+rsLxYz/g==}
+  '@sparticuz/chromium-min@158.0.0':
+    resolution: {integrity: sha512-UPmP/UEjYmgLBtBMcuUKxAWTnmPekSDnOXCdj+NTU9DO1QZg3/nwOzVEJ2TaFMHmS2wsl9v6vS5u/63rR2jR4g==}
     engines: {node: ^22.17.0 || ^24.0.0 || >=26.0.0}
 
   '@stablelib/base64@1.0.1':
@@ -8568,7 +8568,7 @@ snapshots:
       '@peculiar/asn1-x509': 2.8.0
       '@peculiar/x509': 1.14.3
 
-  '@sparticuz/chromium@158.0.0':
+  '@sparticuz/chromium-min@158.0.0':
     dependencies:
       modern-tar: 0.8.7
 
