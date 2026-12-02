@@ -3,10 +3,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { 
-  Printer, Sparkles, Smartphone, ArrowRight, CheckCircle2, ShieldCheck, 
+  Sparkles, Smartphone, ArrowRight, CheckCircle2, ShieldCheck, 
   Search, ChevronDown, Check, Building2,
   SlidersHorizontal, Image as ImageIcon,
-  Lock, QrCode, X, KeyRound, RefreshCw, LogOut, Ticket, Crown, ExternalLink
+  Lock, QrCode, X, KeyRound, RefreshCw, LogOut, Ticket, Crown, ExternalLink, Download, FileText
 } from 'lucide-react';
 import { SimpleQRCode, NeonQRCode } from '@/components/SimpleQRCode';
 import QRDiscovery from '@/components/QRDiscovery';
@@ -302,6 +302,19 @@ function detectNicheKey(categoryOrName?: string | null): string {
 const ADMIN_SECRET = 'rabbitty_admin_authorized_gtm_2026';
 const AUTH_STORAGE_KEY = 'rabbitty_impresos_auth_v1';
 const SESSION_STORAGE_KEY = 'rabbitty_impresos_session_id';
+
+const PRINT_PDF_PIECES = [
+  { id: 'guia_imprenta', label: 'Guía de imprenta', meta: 'A4 · 2 páginas' },
+  { id: 'rewards_a3', label: 'Cartel A3', meta: '297 × 420 mm · 1 cara' },
+  { id: 'rewards_a5', label: 'Hablador A5', meta: '148 × 210 mm · doble cara' },
+  { id: 'rewards_a6', label: 'Señal A6', meta: '105 × 148 mm · 1 cara' },
+  { id: 'rewards_a4', label: 'Guía A4 del negocio', meta: '210 × 297 mm · 1 cara' },
+  { id: 'membership_tent', label: 'Carpa Membership A5', meta: '148 × 210 mm · doblar' },
+  { id: 'membership_a6', label: 'Mostrador Membership A6', meta: '105 × 148 mm · 1 cara' },
+  { id: 'membership_a4', label: 'Flyer Membership A4', meta: '210 × 297 mm · 1 cara' },
+  { id: 'membership_sticker', label: 'Sticker Ø90 mm', meta: '90 × 90 mm · corte circular' },
+  { id: 'membership_cr80', label: 'Tarjeta CR80', meta: '85.6 × 54 mm · 1 cara' },
+] as const;
 
 function ImpresosContent() {
   const searchParams = useSearchParams();
@@ -813,21 +826,33 @@ function ImpresosContent() {
     b.address.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const handlePrint = () => {
-    // ── Versionado: snapshot inmutable de la config al momento de enviar a imprenta ──
-    try {
-      const key = `rabbitty_impresos_versions_${selectedBusinessId || 'default'}`;
-      const prev = JSON.parse(localStorage.getItem(key) || '[]');
-      prev.unshift({
-        date: new Date().toISOString(),
-        bunz: welcomeBunz,
-        pct: rewardPct,
-        template: currentTemplate.label,
-        policy: permanentMode ? 'evergreen' : 'mixto',
-      });
-      localStorage.setItem(key, JSON.stringify(prev.slice(0, 20)));
-    } catch {}
-    window.print();
+  const printAccessCode = (() => {
+    if (authMode === 'admin') return ADMIN_SECRET;
+    if (authMode === 'temp') {
+      try {
+        const stored = localStorage.getItem(AUTH_STORAGE_KEY) || '';
+        if (stored.startsWith('temp:')) {
+          const parts = stored.split(':');
+          // La expiración la valida el servidor; aquí solo se reenvía el código.
+          return parts[1] || '';
+        }
+      } catch {}
+    }
+    return '';
+  })();
+
+  const buildPdfHref = (piece: string) => {
+    const params = new URLSearchParams({
+      piece,
+      businessId: selectedBusinessId || activeRef || businessName,
+      bunz: String(welcomeBunz),
+      reward: String(Math.round(rewardPct)),
+      template: selectedTemplateKey,
+      mode: membershipMode,
+    });
+    if (printAccessCode) params.set('access', printAccessCode);
+    else if (activeRef) params.set('ref', activeRef);
+    return `/api/impresos/pdf?${params.toString()}`;
   };
 
   // Helper para renderizar insignia o logo del afiliado con fallback elegante al logo de Ra
@@ -1252,11 +1277,11 @@ function ImpresosContent() {
 
             <button
               type="button"
-              onClick={handlePrint}
-              className="flex items-center gap-2 bg-linear-to-r from-pink-500 to-rose-600 hover:from-pink-600 hover:to-rose-700 text-white font-black text-xs sm:text-sm px-4 py-2 rounded-xl shadow-lg shadow-pink-500/25 transition-all active:scale-95 cursor-pointer"
+              onClick={() => document.getElementById('pdfs-imprenta')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="flex items-center gap-2 bg-linear-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-xs sm:text-sm px-4 py-2 rounded-xl shadow-lg shadow-emerald-500/25 transition-all active:scale-95 cursor-pointer"
             >
-              <Printer className="w-4 h-4" />
-              <span>Imprimir / Exportar PDF</span>
+              <Download className="w-4 h-4" />
+              <span>Descargar PDFs</span>
             </button>
 
             <button
@@ -1694,6 +1719,47 @@ function ImpresosContent() {
 
       {/* ÁREA DE CONTENIDO IMPRESO / RENDERIZADO */}
       <main className="max-w-7xl mx-auto p-6 md:p-12 space-y-16 print:p-0 print:space-y-0 print:m-0">
+        <section id="pdfs-imprenta" className="print:hidden scroll-mt-24 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-5">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div>
+              <p className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.18em] text-emerald-300">
+                <FileText className="h-3.5 w-3.5" /> PDFs listos para imprenta
+              </p>
+              <h3 className="mt-1 text-lg font-black text-white">Un archivo por pieza</h3>
+              <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-zinc-400">
+                Sangrado de 3 mm, marcas de corte, TrimBox/BleedBox y QR a 1200 px. La guía incluye
+                medidas, caras, papel sugerido y la instrucción de doblez. Descarga el PDF, no imprimas
+                desde el navegador.
+              </p>
+            </div>
+            <a
+              href={buildPdfHref('guia_imprenta')}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-3.5 py-2 text-xs font-black text-emerald-200 no-underline"
+            >
+              <Download className="h-3.5 w-3.5" /> Guía de imprenta
+            </a>
+          </div>
+          <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {PRINT_PDF_PIECES.filter((piece) => piece.id !== 'guia_imprenta').map((piece) => (
+              <a
+                key={piece.id}
+                href={buildPdfHref(piece.id)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/25 px-3.5 py-2.5 no-underline transition-colors hover:border-emerald-400/30 hover:bg-black/40"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate text-xs font-bold text-white">{piece.label}</span>
+                  <span className="block text-[9px] text-zinc-500">{piece.meta}</span>
+                </span>
+                <Download className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+              </a>
+            ))}
+          </div>
+        </section>
+
 
         {/* BARRA CONTEXTUAL DE MEMBRESÍAS (No imprimible, cuando está activa la línea Membership) */}
         {printLine === 'membership' && (

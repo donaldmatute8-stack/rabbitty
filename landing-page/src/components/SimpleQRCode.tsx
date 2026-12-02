@@ -2,11 +2,15 @@
 
 import React, { useMemo } from 'react';
 import { barsFromCode, code6FromData } from '@/lib/rabbittyCodeCodec';
+import { QRCodeSVG } from 'qrcode.react';
 
 /**
  * Standard scannable QR Code for printed marketing pieces (Table Tents, Flyers, Stickers)
  * meant for customers who do NOT have the Rabbitty App yet.
- * Uses ECC=H (30% error recovery) + radial CSS mask cutout + official /icon_ra.png emblem.
+ *
+ * Se genera localmente como SVG (sin API externa ni imágenes lazy), con ECC=H
+ * y zona de silencio. El emblema central usa `excavate` para no tapar módulos
+ * sin protección. Esto mantiene el QR nítido en pantalla y en PDF/imprenta.
  */
 export function SimpleQRCode({
   value,
@@ -21,52 +25,29 @@ export function SimpleQRCode({
   color?: string;
   bgColor?: string;
 }) {
-  const encoded = encodeURIComponent(value);
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encoded}&format=svg&ecc=H&qzone=1&color=${color.replace('#', '')}&bgcolor=${bgColor.replace('#', '')}&margin=1`;
-
-  // Masked quiet-zone radius (~21% of QR width => ~3.4% of total area, well within 30% ecc=H budget)
-  const cutoutDiameter = Math.round(Math.max(28, size * 0.21));
-  const cutoutRadius = Math.round(cutoutDiameter / 2);
-  const logoSize = Math.round(cutoutDiameter * 0.82);
-  const radialMask = `radial-gradient(circle at center, transparent ${cutoutRadius}px, black ${cutoutRadius + 0.75}px)`;
+  const fg = color.startsWith('#') ? color : `#${color}`;
+  const logoSize = Math.round(size * 0.16);
 
   return (
     <div
       className={`relative flex items-center justify-center p-2 rounded-2xl shadow-xl ${className}`}
       style={{ width: size + 16, height: size + 16, backgroundColor: bgColor }}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={qrUrl}
-        alt="QR Code"
-        width={size}
-        height={size}
-        className="w-full h-full object-contain"
-        style={{
-          maskImage: radialMask,
-          WebkitMaskImage: radialMask,
+      <QRCodeSVG
+        value={value}
+        size={size}
+        level="H"
+        marginSize={2}
+        bgColor={bgColor}
+        fgColor={fg}
+        imageSettings={{
+          src: '/icon_ra.png',
+          width: logoSize,
+          height: logoSize,
+          excavate: true,
         }}
-        loading="lazy"
+        style={{ width: size, height: size }}
       />
-      {/* Center Masked Quiet-Zone + Official /icon_ra.png Emblem */}
-      <div
-        className="absolute inset-0 m-auto rounded-full flex items-center justify-center pointer-events-none select-none"
-        style={{
-          width: cutoutDiameter,
-          height: cutoutDiameter,
-          backgroundColor: bgColor,
-        }}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/icon_ra.png"
-          alt="Ra"
-          width={logoSize}
-          height={logoSize}
-          className="object-contain"
-          style={{ width: logoSize, height: logoSize }}
-        />
-      </div>
     </div>
   );
 }
