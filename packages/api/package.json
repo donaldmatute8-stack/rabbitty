@@ -43,7 +43,7 @@
     "@rabbitty/config": "workspace:*",
     "@types/qrcode": "^1.5.5",
     "typescript": "^5",
-    "vitest": "^3.0.0",
+    "vitest": "^3.2.6",
     "vitest-mock-extended": "^2.0.0"
   }
 }

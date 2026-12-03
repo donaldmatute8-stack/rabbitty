@@ -59,9 +59,12 @@ export function CartDrawer({ tableId, onClose }: CartDrawerProps) {
           tableId: tableId ?? undefined,
           orderType: tableId ? "DINE_IN" : "TO_GO",
         });
-        currentOrderId = order.id;
-        setOrderId(order.id);
+        const createdId = order.id;
+        if (!createdId) throw new Error('No se pudo crear la orden');
+        currentOrderId = createdId;
+        setOrderId(createdId);
       }
+      if (!currentOrderId) throw new Error('No se pudo crear la orden');
       await addToCart.mutateAsync({
         orderId: currentOrderId,
         menuItemId: item.id,
