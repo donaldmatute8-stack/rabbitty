@@ -12,7 +12,11 @@ export default function PayPage({ params }: { params: Promise<{ orderId: string 
   // Token firmado del enlace (sin él no se muestran datos de la cuenta).
   const searchParams = useSearchParams();
   const token = searchParams.get("t") ?? undefined;
-  const { data, error } = trpc.payments.getOrderForPayment.useQuery({ orderId, token });
+  // 403 por token inválido es determinista: no reintentar 3 veces (10 s).
+  const { data, error } = trpc.payments.getOrderForPayment.useQuery(
+    { orderId, token },
+    { retry: false },
+  );
 
   if (error) {
     return (
