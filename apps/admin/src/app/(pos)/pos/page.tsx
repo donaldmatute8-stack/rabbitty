@@ -6473,6 +6473,40 @@ export default function PosPage() {
                           </button>
                         ) : null}
 
+                        {/* Efectivo sobre el pedido de la app: liquida ESA orden
+                            con sus productos (sin crear otra ni duplicar stock). */}
+                        {tab.fromApp ? (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await directCheckoutMutation.mutateAsync({
+                                  orderType: (tab.orderType as "DINE_IN" | "TO_GO" | "DELIVERY") || "TO_GO",
+                                  paymentMethod: "CASH",
+                                  customerId: tab.customer?.id || undefined,
+                                  customerName: tab.customer?.name || undefined,
+                                  customerPhone: tab.customer?.phone || undefined,
+                                  items: [],
+                                  existingOrderId: tab.orderId,
+                                  settleExistingItems: true,
+                                  tip: 0,
+                                });
+                                toast.success("💵 Pedido de la app cobrado en efectivo — misma orden, sin duplicar");
+                                void refetchActiveTabs();
+                                setActiveTabsModal(false);
+                              } catch (err: any) {
+                                toast.error(String(err?.message || "No se pudo cobrar en efectivo").slice(0, 180));
+                              }
+                            }}
+                            disabled={directCheckoutMutation.isPending || Number(tab.total ?? 0) <= 0}
+                            className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-500/30 text-xs font-black cursor-pointer active:scale-95 transition-transform disabled:opacity-40"
+                            title="Cobra en efectivo el pedido que el cliente ya hizo desde la app, sin crear una orden nueva"
+                          >
+                            <Banknote className="h-4 w-4" />
+                            Cobrar en efectivo (misma orden)
+                          </button>
+                        ) : null}
+
                         {/* Rechazo: disponible para pedidos que aún no se cobran. */}
                         <button
                           type="button"

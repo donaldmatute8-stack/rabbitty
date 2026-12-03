@@ -146,6 +146,11 @@
       "count": 4,
       "category": "PROTECTED",
       "importsHelper": true
+    },
+    "packages/api/src/routers/pos.integration.test.ts": {
+      "count": 12,
+      "category": "SANDBOX",
+      "importsHelper": false
     }
   },
   "pendingFiles": [
@@ -153,7 +158,7 @@
   ],
   "pendingPosProcedures": [],
   "totals": {
-    "files": 25,
+    "files": 28,
     "writes": 93,
     "pendingFiles": 1,
     "pendingPosProcedures": 0

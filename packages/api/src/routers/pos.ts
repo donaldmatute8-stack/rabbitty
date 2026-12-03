@@ -2594,6 +2594,12 @@ export const posRouter = router({
         idempotencyKey: z.string().min(8).max(120).optional(),
         /** Confirmación del Rabbitter (pos_charge_requests) obligatoria si hay customerId. */
         chargeApprovalId: z.string().optional(),
+        /**
+         * Liquidar una comanda EXISTENTE usando sus propios productos (p. ej.
+         * el pedido que el cliente hizo desde la app). No inserta productos:
+         * exige `existingOrderId`, `items: []` y una orden sin pagos previos.
+         */
+        settleExistingItems: z.boolean().optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -2666,6 +2672,31 @@ export const posRouter = router({
         }
       }
 
+      // ── Liquidar una comanda existente (pedido de la app) ──
+      // Deliberadamente estricto: solo con los productos YA guardados, sin
+      // pagos previos y sin split. Cualquier otra combinación sigue su camino
+      // normal, que ya está probado en producción.
+      if (input.settleExistingItems) {
+        if (!input.existingOrderId) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "SETTLE_REQUIRES_ORDER: para liquidar una comanda existente envía existingOrderId.",
+          });
+        }
+        if (input.items.length > 0) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "SETTLE_WITH_ITEMS: no envíes productos al liquidar una comanda existente; se cobran los suyos.",
+          });
+        }
+        if (isSplit) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "SETTLE_NO_SPLIT: una comanda existente se liquida en un solo pago.",
+          });
+        }
+      }
+
       // RP-2A: idempotencia de request. Un reintento devuelve el mismo cobro.
       if (input.idempotencyKey) {
         const [prior] = await ctx.restaurantDb
@@ -2687,12 +2718,20 @@ export const posRouter = router({
       // 1. Orden: reutiliza la comanda persistente del cliente si existe
       //    (H-PERSIST) — así vincular no deja un borrador huérfano en Tabs.
       let order: typeof orders.$inferSelect;
+      // Productos que se cobran: los del request o, al liquidar una comanda
+      // existente, los que ya tiene guardados la orden.
+      let checkoutItems = input.items;
       if (input.existingOrderId) {
         const [reusedOrder] = await ctx.restaurantDb
           .select({
             status: orders.status,
             channel: orders.channel,
             externalProvider: orders.externalProvider,
+            tableId: orders.tableId,
+            orderType: orders.orderType,
+            customerId: orders.customerId,
+            customerName: orders.customerName,
+            customerPhone: orders.customerPhone,
           })
           .from(orders)
           .where(and(eq(orders.id, input.existingOrderId), eq(orders.branchId, ctx.branchId)))
@@ -2709,7 +2748,14 @@ export const posRouter = router({
         // sería un doble cobro al cliente: se bloquea en el servidor, no solo
         // en la pantalla.
         const marketplaceChannel = reusedOrder.channel ?? reusedOrder.externalProvider;
-        if (marketplaceChannel && marketplaceChannel !== "UBER_DIRECT") {
+        // APP/POS/RABBITTY son canales PROPIOS: el pedido de la app nace
+        // PENDING_PAYMENT (no prepagado), así que sí se cobra en caja. Solo
+        // los marketplaces externos quedan bloqueados.
+        const ownChannel =
+          marketplaceChannel === "APP" ||
+          marketplaceChannel === "POS" ||
+          marketplaceChannel === "RABBITTY";
+        if (marketplaceChannel && !ownChannel && marketplaceChannel !== "UBER_DIRECT") {
           throw new TRPCError({
             code: "PRECONDITION_FAILED",
             message: `Pedido prepagado por ${marketplaceChannel}: no se cobra en caja, solo se prepara y entrega.`,
@@ -2721,6 +2767,11 @@ export const posRouter = router({
             message: `La orden existente no admite cobros (estado ${reusedOrder.status}).`,
           });
         }
+        // Al liquidar el pedido de la app la orden está en PENDING_PAYMENT:
+        // se permite ese estado solo en modo `settleExistingItems`.
+        const reuseStatuses = input.settleExistingItems
+          ? [ORDER_STATUS.PENDING, ORDER_STATUS.PENDING_PAYMENT, ORDER_STATUS.CASH_REQUESTED]
+          : [ORDER_STATUS.PENDING, ORDER_STATUS.CASH_REQUESTED];
         const reused = await ctx.restaurantDb.transaction(async (tx: any) => {
           const { order: updated } = await withOrderMutation(
             tx,
@@ -2728,19 +2779,25 @@ export const posRouter = router({
               orderId: input.existingOrderId!,
               type: "CHECKOUT_REUSED_ORDER",
               actor: posActor(ctx),
-              allowedStatuses: [ORDER_STATUS.PENDING, ORDER_STATUS.CASH_REQUESTED],
+              allowedStatuses: reuseStatuses,
             },
             async (_o: any, _c: any) => {
+              // Al liquidar una comanda existente NO se reescriben mesa, tipo
+              // ni cliente: el pedido de la app ya los tiene y son su verdad.
               await tx
                 .update(orders)
-                .set({
-                  tableId: input.tableId ?? null,
-                  orderType: input.orderType,
-                  customerId: input.customerId ?? null,
-                  customerName: input.customerName ?? null,
-                  customerPhone: input.customerPhone ?? null,
-                  updatedAt: new Date(),
-                })
+                .set(
+                  input.settleExistingItems
+                    ? { updatedAt: new Date() }
+                    : {
+                        tableId: input.tableId ?? null,
+                        orderType: input.orderType,
+                        customerId: input.customerId ?? null,
+                        customerName: input.customerName ?? null,
+                        customerPhone: input.customerPhone ?? null,
+                        updatedAt: new Date(),
+                      },
+                )
                 .where(eq(orders.id, input.existingOrderId!));
             },
           );
@@ -2753,16 +2810,57 @@ export const posRouter = router({
         // La comanda debe seguir siendo un BORRADOR. Si alguien ya le agregó
         // productos (p. ej. desde Operación), NO se borran: se aborta para no
         // perder el pedido del cliente — se cobra desde Operación.
-        const [draftItem] = await ctx.restaurantDb
-          .select({ id: orderItems.id })
-          .from(orderItems)
-          .where(eq(orderItems.orderId, order.id))
-          .limit(1);
-        if (draftItem) {
-          throw new TRPCError({
-            code: "PRECONDITION_FAILED",
-            message: "Esa comanda ya tiene productos. Cóbrala desde Operación para no duplicarla ni borrar el pedido del cliente.",
-          });
+        if (input.settleExistingItems) {
+          // Se cobran los productos guardados, sin tocar la orden.
+          const storedItems = await ctx.restaurantDb
+            .select({
+              menuItemId: orderItems.menuItemId,
+              quantity: orderItems.quantity,
+              unitPrice: orderItems.unitPrice,
+              notes: orderItems.notes,
+            })
+            .from(orderItems)
+            .where(eq(orderItems.orderId, order.id))
+            .orderBy(orderItems.sortOrder);
+
+          if (storedItems.length === 0) {
+            throw new TRPCError({
+              code: "PRECONDITION_FAILED",
+              message: "SETTLE_EMPTY_ORDER: la comanda no tiene productos que cobrar.",
+            });
+          }
+
+          // Nunca sobrecobrar: si ya hay dinero aplicado, esta liquidación
+          // no es la adecuada (el flujo normal la cierra).
+          const [alreadyPaid] = await ctx.restaurantDb
+            .select({ total: sql<number>`coalesce(sum(${payments.amount}), 0)` })
+            .from(payments)
+            .where(and(eq(payments.orderId, order.id), eq(payments.status, "COMPLETED")));
+          if (Number(alreadyPaid?.total || 0) > 0.005) {
+            throw new TRPCError({
+              code: "PRECONDITION_FAILED",
+              message: "SETTLE_WITH_PRIOR_PAYMENTS: esta cuenta ya tiene pagos registrados; ciérrala con el flujo normal.",
+            });
+          }
+
+          checkoutItems = storedItems.map((item) => ({
+            menuItemId: item.menuItemId,
+            quantity: Number(item.quantity),
+            price: Number(item.unitPrice),
+            notes: item.notes ?? undefined,
+          }));
+        } else {
+          const [draftItem] = await ctx.restaurantDb
+            .select({ id: orderItems.id })
+            .from(orderItems)
+            .where(eq(orderItems.orderId, order.id))
+            .limit(1);
+          if (draftItem) {
+            throw new TRPCError({
+              code: "PRECONDITION_FAILED",
+              message: "Esa comanda ya tiene productos. Cóbrala desde Operación para no duplicarla ni borrar el pedido del cliente.",
+            });
+          }
         }
       } else {
         const created = await ctx.restaurantDb.transaction(async (tx: any) =>
@@ -2811,13 +2909,18 @@ export const posRouter = router({
 
       if (!order) throw new Error("No se pudo crear la orden en base de datos");
 
-      // 2. Insert items and sum subtotal
+      // 2. Items y subtotal.
+      //    Al liquidar una comanda existente NO se insertan productos: se
+      //    suman los que ya tiene la orden (el pedido que hizo la app).
       let calculatedSubtotal = 0;
       // Destino de preparación por ítem (ADR-023), resuelto en 3 consultas.
-      const checkoutDest = await resolveStationsForItems(ctx.restaurantDb, ctx.branchId, input.items);
-      for (const [i, item] of input.items.entries()) {
+      const checkoutDest = input.settleExistingItems
+        ? new Map<string, { stationId: string | null; printerId: string | null }>()
+        : await resolveStationsForItems(ctx.restaurantDb, ctx.branchId, checkoutItems);
+      for (const [i, item] of checkoutItems.entries()) {
         const totalPrice = item.price * item.quantity;
         calculatedSubtotal += totalPrice;
+        if (input.settleExistingItems) continue;
         const dest = checkoutDest.get(item.menuItemId);
 
         await ctx.restaurantDb.insert(orderItems).values({
@@ -2866,7 +2969,7 @@ export const posRouter = router({
           branchId: ctx.branchId,
           staffId: ctx.userId ?? null,
           orderId: order.id,
-          items: input.items.map((i) => ({
+          items: checkoutItems.map((i) => ({
             menuItemId: i.menuItemId,
             quantity: i.quantity,
             unitPrice: i.price,
