@@ -16,7 +16,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { loadStripe, type Stripe, type StripeElementsOptions } from '@stripe/stripe-js';
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
-import { CheckCircle2, CreditCard, Loader2, HandCoins, X, Wallet, Banknote, ChevronRight } from 'lucide-react';
+import { CheckCircle2, CreditCard, Loader2, HandCoins, X, Wallet, Banknote, ChevronRight, Crown } from 'lucide-react';
 import { PlatformBridge } from '@/lib/platform';
 import { toast } from '@rabbitty/ui';
 import PaySheetShell from '@/components/ui/pay/PaySheetShell';
@@ -310,6 +310,8 @@ export function InAppPaySheet({
   const [receiptChecked, setReceiptChecked] = useState(false);
   const [resolvedBusiness, setResolvedBusiness] = useState<string | null>(null);
   const [amountTotalExtra, setAmountTotalExtra] = useState<number | null>(null);
+  // ── Membresía (solo lectura): aviso sutil si el comensal ya es miembro aquí ──
+  const [membershipHint, setMembershipHint] = useState<{ planName: string; businessName: string | null } | null>(null);
   // Guard: evita que el effect se dispare 2 veces (StrictMode/re-renders) y
   // cree dos intents para la misma orden con la misma propina.
   const startGuardRef = useRef<string | null>(null);
@@ -427,6 +429,29 @@ export function InAppPaySheet({
           setBunzState({ balance: 0, owed: 0, acceptsBunz: false, canPayWithBunz: false, total: 0 });
         }
       } catch { /* silencioso */ }
+    })();
+    return () => { alive = false; };
+  }, [isOpen, orderId]);
+
+  // ── Membresía del comensal en este negocio (solo lectura, best-effort) ──
+  useEffect(() => {
+    if (!isOpen || !orderId) return;
+    let alive = true;
+    (async () => {
+      try {
+        const headers = await PlatformBridge.getAuthHeaders();
+        const r = await fetch(`/api/pay/membership?orderId=${encodeURIComponent(orderId)}`, {
+          cache: 'no-store',
+          headers: headers || {},
+        });
+        const d = await r.json().catch(() => null);
+        if (alive && d?.ok && d.hasMembership) {
+          setMembershipHint({
+            planName: String(d.planName || 'Membership'),
+            businessName: d.businessName ? String(d.businessName) : null,
+          });
+        }
+      } catch { /* silencioso: sin membresía no se muestra nada */ }
     })();
     return () => { alive = false; };
   }, [isOpen, orderId]);
@@ -787,6 +812,17 @@ export function InAppPaySheet({
                 onClick={() => { methodTouchedRef.current = true; setMethod('cash'); PlatformBridge.hapticFeedback('light'); }}
               />
             </div>
+
+            {membershipHint && (
+              <div className="flex items-start gap-2.5 rounded-2xl border border-amber-400/25 bg-amber-400/[0.07] px-4 py-2.5">
+                <Crown size={14} className="mt-0.5 shrink-0 text-amber-300" />
+                <p className="text-[11px] leading-snug text-amber-100/80">
+                  Tienes <strong className="text-amber-200">{membershipHint.planName}</strong>
+                  {membershipHint.businessName ? ` en ${membershipHint.businessName}` : ''}.
+                  {' '}Muéstrala en caja para que apliquen tu beneficio.
+                </p>
+              </div>
+            )}
 
             {cardUnavailable && (
               <p className="px-1 text-[10px] text-amber-200/70">
