@@ -357,7 +357,9 @@ export async function createMapLibreEngine(opts: MapEngineOptions): Promise<MapE
       ready = true;
       onReady();
     }
-  }, 3500);
+    // Hasta 6 s: en redes lentas el loader no debe desaparecer antes de que
+    // haya tiles pintados. El mapa sigue interactivo mientras tanto.
+  }, 6000);
 
   return {
     kind: 'maplibre',
