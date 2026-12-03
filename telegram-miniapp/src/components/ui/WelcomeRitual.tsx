@@ -42,7 +42,6 @@ export function WelcomeRitual({
   storageKey = 'rabbitty_welcome_ritual_seen_v3',
   forceOpen = false,
 }: WelcomeRitualProps) {
-  const openedByParamRef = useRef(false);
   const [isOpen, setIsOpen] = useState(() => {
     if (forceOpen) return true;
     if (typeof window === 'undefined') return false;
@@ -50,7 +49,6 @@ export function WelcomeRitual({
     try {
       const params = new URLSearchParams(window.location.search);
       if (params.get('ritual') === '1' || params.get('welcome') === '1') {
-        openedByParamRef.current = true;
         return true;
       }
       return !localStorage.getItem(storageKey);
@@ -75,9 +73,18 @@ export function WelcomeRitual({
     if (!isOpen) return;
     let cancelled = false;
     (async () => {
+      // Se lee la URL ANTES de limpiarla, para no escribir refs en render.
+      const openedByParam = (() => {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          return params.get('ritual') === '1' || params.get('welcome') === '1';
+        } catch {
+          return false;
+        }
+      })();
       const alreadySeen = await PlatformBridge.getPreference(storageKey);
       if (cancelled) return;
-      if (alreadySeen === 'true' && !forceOpen && !openedByParamRef.current) {
+      if (alreadySeen === 'true' && !forceOpen && !openedByParam) {
         // La marca vive en Preferences (nativo) aunque el WebView haya
         // perdido su localStorage: no repetir el ritual.
         ritualOpenedThisSession = true;

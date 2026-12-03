@@ -7,7 +7,6 @@ import { Bell, Sparkles, ChevronRight, Home, Package } from 'lucide-react';
 import Link from 'next/link';
 import useSWR from 'swr';
 import BottomNav from '@/components/BottomNav';
-import Tabs from '@/components/ui/Tabs';
 import BunzFeed from '@/components/bunz/BunzFeed';
 import { useAuth } from '@/features/auth/AuthProvider';
 import dynamic from 'next/dynamic';
@@ -38,10 +37,7 @@ const InteractiveMap = dynamic(() => import('@/features/map/InteractiveMap'), {
   ssr: false,
   loading: () => (
     <div className="h-full w-full bg-(--bg-primary) flex items-center justify-center">
-      <div className="flex flex-col items-center gap-3">
-        <div className="w-8 h-8 rounded-full" style={{ border: '2px solid rgba(233,30,99,0.3)', borderTopColor: '#E91E63', animation: 'spin 0.8s linear infinite' }} />
-        <p className="text-xs font-semibold" style={{ color: 'rgba(255,255,255,0.4)' }}>Cargando Mapa...</p>
-      </div>
+      <BunnyInlineLoader size={30} label="Cargando mapa" />
     </div>
   ),
 });
@@ -104,6 +100,20 @@ export default function FeedPage() {
     }
     return "bunz'in";
   });
+  // El mapa queda montado tras la primera visita: motor y tiles calientes, el
+  // cambio de pestaña es instantáneo (antes se reinicializaba cada vez).
+  const [mapMounted, setMapMounted] = useState(false);
+  useEffect(() => {
+    if (activeTab === 'Freehands') setMapMounted(true);
+  }, [activeTab]);
+  // Pre-carga el chunk del mapa cuando el inicio ya está pintado.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void import('@/features/map/InteractiveMap');
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, []);
+
   const [posts, setPosts] = useState<FeedItem[]>(() => {
     if (typeof window === 'undefined') return [];
     try {
@@ -700,6 +710,7 @@ export default function FeedPage() {
             </>
           ) : (
             <>
+              <div className="flex min-w-0 items-center gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -729,6 +740,38 @@ export default function FeedPage() {
                 </div>
                 <h1 className="sr-only">{user?.firstName || 'Rabbitty'}</h1>
               </button>
+
+                {/* Switch de sección dentro del header: con dos vistas ya no
+                    necesita una fila propia. */}
+                <div
+                  role="tablist"
+                  aria-label="Secciones del inicio"
+                  className="flex shrink-0 items-center rounded-full p-0.5"
+                  style={{ background: 'var(--bg-pressed)', border: '1px solid var(--border-subtle)' }}
+                >
+                  {TABS.map((tab) => {
+                    const isActive = activeTab === tab;
+                    return (
+                      <button
+                        key={tab}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        onClick={() => {
+                          PlatformBridge.hapticFeedback('light');
+                          setActiveTab(tab);
+                        }}
+                        className="rounded-full px-2.5 py-1.5 text-[10.5px] font-black transition-all active:scale-95"
+                        style={isActive
+                          ? { background: '#E91E63', color: '#fff', boxShadow: '0 4px 12px rgba(233,30,99,0.35)' }
+                          : { color: 'var(--text-muted)' }}
+                      >
+                        {TAB_LABELS[tab]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
               <div className="flex items-center gap-2.5">
                 {/* H-TRACK-NAV: acceso al pedido en curso — SOLO si hay uno.
@@ -797,18 +840,6 @@ export default function FeedPage() {
           )}
         </div>
 
-        {activeTab !== 'Freehands' && (
-          <Tabs 
-            tabs={TABS} 
-            activeTab={activeTab} 
-            labels={TAB_LABELS}
-            onChange={(tab) => {
-              PlatformBridge.hapticFeedback('light');
-              setActiveTab(tab);
-            }} 
-            isDark={isDark} 
-          />
-        )}
       </div>
 
       <main className="flex-1 w-full max-w-150 mx-auto px-4">
@@ -1023,10 +1054,14 @@ export default function FeedPage() {
 
       {/* ── Freehands tab ── FUERA del motion.div: fixed dentro de un ancestro
           con transform se vuelve relativo y el mapa sale recortado/invisible. */}
-      {activeTab === 'Freehands' && (
+      {mapMounted && (
         <div
-          className="fixed left-0 right-0 bottom-0 z-30 overflow-hidden bg-black flex flex-col"
-          style={{ top: headerHeight > 0 ? headerHeight : 'calc(max(var(--safe-top, 0px), 8px) + 56px)' }}
+          className="fixed left-0 right-0 bottom-0 z-30 overflow-hidden bg-black flex-col"
+          aria-hidden={activeTab !== 'Freehands'}
+          style={{
+            top: headerHeight > 0 ? headerHeight : 'calc(max(var(--safe-top, 0px), 8px) + 56px)',
+            display: activeTab === 'Freehands' ? 'flex' : 'none',
+          }}
         >
           <div className="h-full w-full overflow-hidden">
             <InteractiveMap
