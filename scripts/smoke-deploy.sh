@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Smoke de producción (solo lectura). No escribe ni autentica.
+# Uso: ./scripts/smoke-deploy.sh
+# Sale con código 1 si algo crítico falla.
+
+set -uo pipefail
+FAIL=0
+
+check() {
+  local label="$1" expected="$2" url="$3"
+  local code
+  code=$(curl -s -o /dev/null -w "%{http_code}" -m 25 "$url" || echo "000")
+  if [ "$code" = "$expected" ]; then
+    printf "  ok    %-34s %s\n" "$label" "$code"
+  else
+    printf "  FAIL  %-34s %s (esperado %s)\n" "$label" "$code" "$expected"
+    FAIL=1
+  fi
+}
+
+echo "── Landing (www) ──"
+check "home" 200 "https://www.rabbitty.me/"
+check "impresos" 200 "https://www.rabbitty.me/impresos"
+code=$(curl -s -o /dev/null -w "%{http_code}" -m 25 "https://www.rabbitty.me/pay/smoke-test?t=x.y" || echo "000")
+if [ "$code" = "307" ]; then printf "  ok    %-34s %s\n" "pay redirect" "$code"; else printf "  FAIL  %-34s %s\n" "pay redirect" "$code"; FAIL=1; fi
+
+echo "── App (app.rabbitty.me) ──"
+check "home" 200 "https://app.rabbitty.me/"
+check "pay sin sesión" 200 "https://app.rabbitty.me/pay/11111111-2222-3333-4444-555555555555"
+check "api context 401" 401 "https://app.rabbitty.me/api/pay/context?orderId=11111111-2222-3333-4444-555555555555"
+
+echo "── Admin ──"
+check "home" 200 "https://admin.rabbitty.me/"
+check "pos" 200 "https://admin.rabbitty.me/pos"
+check "pay page" 200 "https://admin.rabbitty.me/pay/11111111-2222-3333-4444-555555555555"
+
+echo
+if [ "$FAIL" = "0" ]; then
+  echo "SMOKE OK"
+else
+  echo "SMOKE CON FALLOS"
+fi
+exit "$FAIL"
