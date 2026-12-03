@@ -5,6 +5,7 @@ import { users } from "@/db/schema";
 import { restaurantDb } from "@/db/restaurant";
 import { branches, orders, restaurants } from "@rabbitty/database-restaurant/schema";
 import { getAuthenticatedUser } from "@/lib/serverAuth";
+import { checkRateLimit } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
 
@@ -23,6 +24,11 @@ export async function GET(req: NextRequest) {
   try {
     const caller = await getAuthenticatedUser(req);
     if (!caller) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
+
+    const rate = await checkRateLimit(`pay_ctx:${caller.id}`, 60, 60);
+    if (!rate.allowed) {
+      return NextResponse.json({ error: "Demasiadas solicitudes. Espera un momento." }, { status: 429 });
+    }
 
     const orderId = new URL(req.url).searchParams.get("orderId");
     if (!orderId) return NextResponse.json({ error: "orderId requerido" }, { status: 400 });

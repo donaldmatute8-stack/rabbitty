@@ -39,6 +39,10 @@ export default function PayBillPage() {
 
   const [context, setContext] = useState<PayContext | null>(null);
   const [contextState, setContextState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  // Reintento de verificación: NUNCA se abre el cobro sin contexto. Si el
+  // chequeo falla no se cae al pago "normal" (eso permitiría saltarse la
+  // confirmación de pago por terceros).
+  const [contextAttempt, setContextAttempt] = useState(0);
   const [accepted, setAccepted] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [accepting, setAccepting] = useState(false);
@@ -71,7 +75,7 @@ export default function PayBillPage() {
     return () => {
       alive = false;
     };
-  }, [orderId, user]);
+  }, [orderId, user, contextAttempt]);
 
   if (!orderId) {
     return (
@@ -112,6 +116,35 @@ export default function PayBillPage() {
 
   if (contextState === 'loading') {
     return <FullScreenSpinner label="Revisando la cuenta…" />;
+  }
+
+  if (contextState === 'failed') {
+    return (
+      <div className="bg-[#0D0D15] min-h-screen flex flex-col items-center justify-center gap-4 px-6 text-center text-white">
+        <p className="text-[11px] font-black uppercase tracking-[0.2em] text-white/40">Rabbitty Pay</p>
+        <h1 className="text-xl font-black leading-tight">No pudimos verificar esta cuenta</h1>
+        <p className="max-w-xs text-xs leading-relaxed text-white/50">
+          Revisa tu conexión e inténtalo de nuevo. No abriremos el cobro hasta confirmar de quién es la cuenta.
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setContextState('loading');
+            setContextAttempt((attempt) => attempt + 1);
+          }}
+          className="mt-1 w-full max-w-xs rounded-2xl bg-[#E91E63] px-5 py-3.5 text-sm font-black text-white"
+        >
+          Reintentar
+        </button>
+        <button
+          type="button"
+          onClick={() => router.replace('/')}
+          className="w-full max-w-xs rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-3 text-xs font-bold text-white/60"
+        >
+          Cerrar
+        </button>
+      </div>
+    );
   }
 
   // Pago de otra persona: confirmación explícita antes de abrir el cobro.

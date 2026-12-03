@@ -4,6 +4,7 @@ import { LEGAL_VERSION } from "@rabbitty/legal";
 import { restaurantDb } from "@/db/restaurant";
 import { orderEvents, orders } from "@rabbitty/database-restaurant/schema";
 import { getAuthenticatedUser } from "@/lib/serverAuth";
+import { checkRateLimit } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
 
@@ -22,6 +23,14 @@ export async function POST(req: NextRequest) {
   try {
     const caller = await getAuthenticatedUser(req);
     if (!caller) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
+
+    const rate = await checkRateLimit(`pay_tp_accept:${caller.id}`, 10, 60);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "Demasiados intentos. Espera un momento y reintenta." },
+        { status: 429 },
+      );
+    }
 
     const body = await req.json().catch(() => null);
     const orderId = typeof body?.orderId === "string" ? body.orderId.trim() : "";

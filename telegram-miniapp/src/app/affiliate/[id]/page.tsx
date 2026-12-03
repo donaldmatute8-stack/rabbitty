@@ -532,6 +532,17 @@ function AffiliateProfileContent() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
+        // El pedido existe pero el pago con Bunz no se completó: se abre el
+        // cobro de ESA orden en lugar de fingir éxito o duplicar el pedido.
+        if (data.code === 'PAYMENT_PENDING' && data.orderId) {
+          orderKeyRef.current = null;
+          setPendingPosOrder(null);
+          setCart([]);
+          setOrderRefreshTick((tick) => tick + 1);
+          showToast('Tu pedido ya está creado. Completa el pago con Bunz.', 'info');
+          setPayOrder({ orderId: data.orderId, total: order.total });
+          return;
+        }
         // El carrito y la confirmación siguen abiertos: el Rabbitter reintenta
         // con la MISMA clave, así que el servidor no crea otra orden.
         showToast(data.error || 'No pudimos enviar tu pedido. Intenta de nuevo.', 'error');

@@ -317,16 +317,38 @@ export async function POST(req: Request) {
         : null;
     if (scopedKey) {
       const [prior] = await restaurantDb
-        .select({ id: orders.id })
+        .select({ id: orders.id, status: orders.status })
         .from(orders)
         .where(eq(orders.idempotencyKey, scopedKey))
         .limit(1);
       if (prior?.id) {
-        return NextResponse.json({
-          success: true,
-          orderId: prior.id,
-          deliveryFee: 0,
-          deliveryFeeSource: 'idempotent',
+        const alreadyPaid = prior.status === 'PAID' || prior.status === 'COMPLETED';
+        // Bunz se cobra DENTRO de este endpoint: si el primer intento creó la
+        // orden pero el débito falló, un reintento NO puede responder "éxito"
+        // (el cliente creería que pagó). Se le manda a completar el pago.
+        if (!alreadyPaid && paymentMethod === 'BUNZ') {
+          return NextResponse.json(
+            {
+              success: false,
+              code: 'PAYMENT_PENDING',
+              error: 'Tu pedido ya está creado pero el pago con Bunz no se completó. Completa el pago desde tu cuenta.',
+              orderId: prior.id,
+            },
+            { status: 409 },
+          );
+        }
+        if (alreadyPaid || prior.status === 'PENDING_PAYMENT' || prior.status === 'PENDING') {
+          return NextResponse.json({
+            success: true,
+            orderId: prior.id,
+            deliveryFee: 0,
+            deliveryFeeSource: 'idempotent',
+          });
+        }
+        return reject({
+          code: 'ORDER_NOT_REUSABLE',
+          message: 'El pedido anterior ya no está disponible. Vuelve a intentarlo.',
+          status: 409,
         });
       }
     }
@@ -487,6 +509,25 @@ export async function POST(req: Request) {
             .where(eq(orderEvents.idempotencyKey, scopedKey))
             .limit(1);
           if (dup?.id) {
+            const [dupOrder] = await restaurantDb
+              .select({ status: orders.status })
+              .from(orders)
+              .where(eq(orders.id, accumulatedOrderId))
+              .limit(1);
+            const alreadyPaid = dupOrder?.status === 'PAID' || dupOrder?.status === 'COMPLETED';
+            // Mismo criterio que la orden nueva: si el cobro Bunz no se
+            // completó, no se responde "éxito".
+            if (!alreadyPaid && paymentMethod === 'BUNZ') {
+              return NextResponse.json(
+                {
+                  success: false,
+                  code: 'PAYMENT_PENDING',
+                  error: 'Tu pedido ya está en la comanda pero el pago con Bunz no se completó. Completa el pago desde tu cuenta.',
+                  orderId: accumulatedOrderId,
+                },
+                { status: 409 },
+              );
+            }
             return NextResponse.json({
               success: true,
               orderId: accumulatedOrderId,

@@ -43,7 +43,7 @@ export const LEGAL_VERSION = "2026-12-03.1";
  * Si editas cualquier texto: sube `LEGAL_VERSION`, actualiza esta huella y
  * commitea las dos cosas juntas.
  */
-export const LEGAL_CONTENT_HASH = "1a027b2d3311731d";
+export const LEGAL_CONTENT_HASH = "70fd9468d159a7bd";
 
 /** Identificación del responsable legal (fuente: expediente corporativo). */
 const ENTIDAD =
@@ -838,7 +838,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
         heading: "5. Aceptación electrónica y prueba",
         body: [
           "La aceptación se otorga marcando la casilla correspondiente y confirmando la acción; no se presume por el silencio ni por el simple uso de la app.",
-          "Se registra en la bitácora de la orden: identificador de la cuenta que acepta, versión del documento, fecha y hora, orden e importe, y datos técnicos de la conexión. Esa evidencia se conserva al menos cinco años conforme a la Ley Federal de Protección al Consumidor, el Código de Comercio (mensajes de datos) y la NOM-151-SCFI-2016 en lo conducente.",
+          "Se registra en la bitácora de la orden: identificador de la cuenta que acepta, versión del documento, fecha y hora, orden e importe. Esa evidencia se conserva al menos cinco años conforme a la Ley Federal de Protección al Consumidor, el Código de Comercio (mensajes de datos) y la NOM-151-SCFI-2016 en lo conducente.",
           "Puedes solicitar copia de tu aceptación escribiendo a " + CONTACTO + ". Puedes revocar la Autorización antes de que se cobre, sin costo, cerrando la solicitud o pidiéndolo al Titular.",
           "Cuando la operación requiera confirmación del Titular, éste la otorga por separado, en su propia sesión, con la misma mecánica y evidencia. Ninguna de las dos aceptaciones sustituye a la otra.",
         ],
