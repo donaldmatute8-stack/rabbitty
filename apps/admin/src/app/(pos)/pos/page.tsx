@@ -5097,6 +5097,8 @@ export default function PosPage() {
                             toast.success(linked.awardedBunz > 0 ? `🐰 ¡${linked.awardedBunz} Bunz a ${res.name}!` : `🐰 Cliente asignado.`);
                           } else {
                             setSelectedRabbitter(res);
+                            setRabbitterModalOpen(false);
+                            setRabbitterQuery("");
                             toast.success(`🐰 ¡Rabbitter vinculado: ${res.name}!`);
                           }
                         } else {
@@ -5149,7 +5151,15 @@ export default function PosPage() {
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              if (!rabbitterQuery.trim()) return;
+              if (!rabbitterQuery.trim()) {
+                // Ya hay un Rabbitter vinculado (p. ej. desde el check-in):
+                // no hay nada que buscar, solo cerrar.
+                if (selectedRabbitter) {
+                  setRabbitterModalOpen(false);
+                  toast.success(`🐰 ${selectedRabbitter.name} sigue vinculado a la venta.`);
+                }
+                return;
+              }
               setIsSearchingRabbitter(true);
               try {
                 const res = await utils.pos.lookupRabbitter.fetch({ query: rabbitterQuery.trim() });
@@ -5215,7 +5225,7 @@ export default function PosPage() {
               </Button>
               <Button
                 type="submit"
-                disabled={!rabbitterQuery.trim() || isSearchingRabbitter}
+                disabled={(!rabbitterQuery.trim() && !selectedRabbitter) || isSearchingRabbitter}
                 className="flex-1 py-2.5 font-black text-xs bg-pink-500 hover:bg-pink-400 text-white shadow-lg shadow-pink-500/20 disabled:opacity-40 cursor-pointer"
               >
                 {isSearchingRabbitter ? "Buscando..." : "Vincular a la Orden"}

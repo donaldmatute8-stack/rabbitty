@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
+import { PlatformBridge } from '@/lib/platform';
 
 interface WelcomeRitualProps {
   onComplete?: () => void;
@@ -33,17 +34,23 @@ const PHRASES = [
   },
 ];
 
+// Evita que el ritual se reabra al remontar la home (navegación) en la misma sesión.
+let ritualOpenedThisSession = false;
+
 export function WelcomeRitual({
   onComplete,
   storageKey = 'rabbitty_welcome_ritual_seen_v3',
   forceOpen = false,
 }: WelcomeRitualProps) {
+  const openedByParamRef = useRef(false);
   const [isOpen, setIsOpen] = useState(() => {
     if (forceOpen) return true;
     if (typeof window === 'undefined') return false;
+    if (ritualOpenedThisSession) return false;
     try {
       const params = new URLSearchParams(window.location.search);
       if (params.get('ritual') === '1' || params.get('welcome') === '1') {
+        openedByParamRef.current = true;
         return true;
       }
       return !localStorage.getItem(storageKey);
@@ -60,6 +67,45 @@ export function WelcomeRitual({
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const hasFinishedRef = useRef(false);
+
+  // Marca "visto" AL ABRIR (no al terminar) y limpia `?ritual=1` de la URL.
+  // Antes, si la app se cerraba a medias o recargaba `/?ritual=1`, el ritual
+  // volvía a salir en cada entrada y al navegar de vuelta a la home.
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    (async () => {
+      const alreadySeen = await PlatformBridge.getPreference(storageKey);
+      if (cancelled) return;
+      if (alreadySeen === 'true' && !forceOpen && !openedByParamRef.current) {
+        // La marca vive en Preferences (nativo) aunque el WebView haya
+        // perdido su localStorage: no repetir el ritual.
+        ritualOpenedThisSession = true;
+        setIsOpen(false);
+        return;
+      }
+      ritualOpenedThisSession = true;
+      try {
+        localStorage.setItem(storageKey, 'true');
+      } catch {}
+      void PlatformBridge.setPreference(storageKey, 'true');
+      try {
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('ritual') || url.searchParams.has('welcome')) {
+          url.searchParams.delete('ritual');
+          url.searchParams.delete('welcome');
+          window.history.replaceState(
+            window.history.state,
+            '',
+            `${url.pathname}${url.search}${url.hash}`,
+          );
+        }
+      } catch {}
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, storageKey, forceOpen]);
 
   const handleFinish = useCallback(() => {
     if (hasFinishedRef.current) return;

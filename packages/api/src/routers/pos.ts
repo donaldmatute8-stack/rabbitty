@@ -848,7 +848,12 @@ export const posRouter = router({
           eq(orders.customerId, input.customerId),
           or(
             inArray(orders.status, [ORDER_STATUS.PENDING, ORDER_STATUS.PAID, ORDER_STATUS.CASH_REQUESTED]),
-            and(eq(orders.status, ORDER_STATUS.PENDING_PAYMENT), isNotNull(orders.tableId))
+            // Pedidos hechos desde la app (PENDING_PAYMENT) también se vinculan
+            // aunque no tengan mesa: son TO_GO/DELIVERY y ya traen customerId.
+            and(
+              eq(orders.status, ORDER_STATUS.PENDING_PAYMENT),
+              or(isNotNull(orders.tableId), eq(orders.channel, "APP"))
+            )
           ),
           isNull(orders.voidReason),
           gte(orders.createdAt, sql`(now() AT TIME ZONE 'UTC') - interval '12 hours'`),

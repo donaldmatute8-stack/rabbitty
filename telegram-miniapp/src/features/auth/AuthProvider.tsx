@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { PlatformBridge } from '@/lib/platform';
 import { readSettings, subscribeSettings } from '@/lib/userSettings';
@@ -64,6 +64,12 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   const [loading, setLoading] = useState(true);
   const router = useRouter();
   const pathname = usePathname();
+  // `checkAuth` se re-ejecutaba en cada navegación porque dependía de `pathname`.
+  // Eso repetía el chequeo de sesión (y sus fallos de red) al cambiar de pantalla.
+  const pathnameRef = useRef(pathname);
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
 
   const isTelegram = typeof window !== 'undefined' ? PlatformBridge.isTelegram() : false;
   const isNative = typeof window !== 'undefined' ? PlatformBridge.isNative() : false;
@@ -137,20 +143,39 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
       const storedToken = await PlatformBridge.getSessionToken();
       if (storedToken) {
         setSessionToken(storedToken);
-        
-        // Timeout de seguridad de 2.5s para evitar cuelgues en arranques nativos o intermitencias de red
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 2500);
 
+        // El cold start nativo + red lenta puede pasar de 2.5 s; antes eso
+        // mandaba al usuario a pedir código otra vez. Damos margen y reintentamos.
+        const fetchSession = async (timeoutMs: number) => {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+          try {
+            return await fetch('/api/auth/session', {
+              headers: {
+                'Authorization': `Bearer ${storedToken}`,
+              },
+              signal: controller.signal,
+            });
+          } finally {
+            clearTimeout(timeoutId);
+          }
+        };
+
+        let res: Response | null = null;
         try {
-          const res = await fetch('/api/auth/session', {
-            headers: {
-              'Authorization': `Bearer ${storedToken}`,
-            },
-            signal: controller.signal,
-          });
-          clearTimeout(timeoutId);
+          res = await fetchSession(8000);
+        } catch (fetchErr: unknown) {
+          const err = fetchErr as { name?: string };
+          console.warn('[AuthProvider] Session check failed, retrying once:', err?.name || fetchErr);
+          try {
+            res = await fetchSession(5000);
+          } catch (retryErr: unknown) {
+            const retryName = (retryErr as { name?: string })?.name;
+            console.warn('[AuthProvider] Session check failed after retry:', retryName || retryErr);
+          }
+        }
 
+        if (res) {
           if (res.ok) {
             const data = await res.json();
             if (data?.profile) {
@@ -162,30 +187,24 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
             await PlatformBridge.clearSession();
             setSessionToken(null);
           }
-        } catch (fetchErr: unknown) {
-          clearTimeout(timeoutId);
-          const err = fetchErr as { name?: string };
-          if (err?.name === 'AbortError') {
-            console.warn('[AuthProvider] Session check timed out. Proceeding to prevent hanging.');
-          }
         }
       }
 
       // 3. UNAUTHENTICATED
       setUser(null);
-      if (!isPublicRoute(pathname)) {
+      if (!isPublicRoute(pathnameRef.current)) {
         router.replace('/onboarding');
       }
     } catch (e) {
       console.error('[AuthProvider] Auth check failed:', e);
       setUser(null);
-      if (!isPublicRoute(pathname)) {
+      if (!isPublicRoute(pathnameRef.current)) {
         router.replace('/onboarding');
       }
     } finally {
       setLoading(false);
     }
-  }, [pathname, router]);
+  }, [router]);
 
   const logout = async () => {
     try {
