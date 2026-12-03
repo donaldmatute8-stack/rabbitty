@@ -22,6 +22,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Deep links propios (rabbitty://pay, rabbitty://pay?to=@usuario…).
+                 Esquema registrado; requiere build nuevo para surtir efecto.
+                 App Links https (www.rabbitty.me/pay/*) quedan pendientes:
+                 necesitan public/.well-known/assetlinks.json con el SHA-256
+                 de la llave de firma (Play Console) y autoVerify. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="rabbitty" />
+            </intent-filter>
+
         </activity>
 
         <provider

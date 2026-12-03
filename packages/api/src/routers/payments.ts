@@ -378,7 +378,23 @@ export const paymentsRouter = router({
       })).min(2),
     }))
     .mutation(async ({ ctx, input }) => {
-      const [order] = await ctx.restaurantDb.select().from(orders).where(eq(orders.id, input.orderId));
+      // Página PÚBLICA: solo se devuelve lo que la pantalla necesita.
+      // Antes se enviaba la fila completa (customerId, customerPhone, staffId,
+      // branchId, notas, dirección de entrega) a cualquiera con el UUID.
+      const [order] = await ctx.restaurantDb
+        .select({
+          id: orders.id,
+          status: orders.status,
+          total: orders.total,
+          subtotal: orders.subtotal,
+          tax: orders.tax,
+          tip: orders.tip,
+          orderType: orders.orderType,
+          tableId: orders.tableId,
+          createdAt: orders.createdAt,
+        })
+        .from(orders)
+        .where(eq(orders.id, input.orderId));
       if (!order) throw new Error("Orden no encontrada");
 
       const totalSplit = input.splits.reduce((s, p) => s + p.amount, 0);
