@@ -1899,7 +1899,13 @@ export const posRouter = router({
           } as never);
 
           // 4. URL de pago (app admin /pay) — env primero, fallback admin.rabbitty.me
-          const base = process.env.NEXT_PUBLIC_APP_URL || process.env.RABBITTY_ADMIN_URL || process.env.ADMIN_APP_URL || "https://admin.rabbitty.me";
+          // Host del enlace de pago. Debe ser un dominio con Universal Links
+          // (`/pay/*` en el AASA) para que la cámara abra la app si está
+          // instalada; si no, www redirige a la página de pago del admin.
+          const base =
+            process.env.NEXT_PUBLIC_PAY_BASE_URL ||
+            process.env.NEXT_PUBLIC_APP_URL ||
+            "https://www.rabbitty.me";
           const payUrl = `${base}/pay/${order.id}`;
 
           return { orderId: order.id, intentId: (intent as any).intentId, payUrl, total: orderTotal, bunzApplied: (intent as any).bunzApplied ?? 0, netFiatCents: (intent as any).netFiatCents, expiresAt: (intent as any).expiresAt };
@@ -4815,7 +4821,11 @@ export const posRouter = router({
 
       const businessName = restaurant?.name || "Rabbitty";
       const totalFormatted = `$${Number(order.total || 0).toFixed(2)}`;
-      const webBillUrl = `https://admin.rabbitty.me/pay/${order.id}`;
+      const payBase =
+        process.env.NEXT_PUBLIC_PAY_BASE_URL ||
+        process.env.NEXT_PUBLIC_APP_URL ||
+        "https://www.rabbitty.me";
+      const webBillUrl = `${payBase.replace(/\/+$/, "")}/pay/${order.id}`;
 
       // 3. Vincular cliente a la orden si no estaba vinculado
       if (input.customerId || input.customerName || input.phone) {

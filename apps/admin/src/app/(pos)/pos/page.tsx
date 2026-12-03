@@ -1524,7 +1524,10 @@ export default function PosPage() {
       });
       stripeIntentId.current = intent.intentId;
       setStripePaid(false);
-      const base = process.env.NEXT_PUBLIC_APP_URL || window.location.origin;
+      const base =
+        process.env.NEXT_PUBLIC_PAY_BASE_URL ||
+        process.env.NEXT_PUBLIC_APP_URL ||
+        "https://www.rabbitty.me";
       const defaultExpires = new Date();
       defaultExpires.setMinutes(defaultExpires.getMinutes() + 15);
       setStripePayModal({
