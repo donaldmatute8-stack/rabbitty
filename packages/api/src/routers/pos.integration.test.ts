@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { createTestContext, closeTestDb } from "../test/setup";
+import { eq } from "drizzle-orm";
+import { orders, orderItems } from "@rabbitty/database-restaurant/schema";
+import { createTestContext, closeTestDb, getTestDb } from "../test/setup";
 import { posRouter } from "./pos";
 
 describe("POS Router — Integration", () => {
@@ -81,4 +83,75 @@ describe("POS Router — Integration", () => {
       expect(Array.isArray(modifiers)).toBe(true);
     });
   });
+
+  // ── Regresión: el POS debe vincular el pedido hecho desde la app ──
+  // Antes solo aceptaba PENDING_PAYMENT con tableId, así que un pedido
+  // TO_GO de la app (sin mesa) nunca se encontraba y "Vincular a la Orden"
+  // dejaba la venta sin comanda.
+  describe("ensureCustomerTab — pedido de la app", () => {
+    it("vincula un PENDING_PAYMENT sin mesa con channel APP", async () => {
+      const db = getTestDb();
+      const items = await caller.getMenuItems({});
+      expect(items.length).toBeGreaterThan(0);
+      const menuItemId = items[0]!.id;
+      const customerId = "cust-app-order-test";
+
+      const [order] = await db
+        .insert(orders)
+        .values({
+          branchId: "b1",
+          customerId,
+          customerName: "Cliente App",
+          orderType: "TO_GO",
+          status: "PENDING_PAYMENT",
+          channel: "APP",
+          subtotal: 55,
+          total: 55,
+        })
+        .returning();
+      expect(order?.id).toBeTruthy();
+
+      try {
+        await db.insert(orderItems).values({
+          orderId: order!.id,
+          menuItemId,
+          quantity: 1,
+          unitPrice: 55,
+          totalPrice: 55,
+          sortOrder: 0,
+        });
+
+        const res = await caller.ensureCustomerTab({ customerId, createIfMissing: false });
+        expect(res.orderId).toBe(order!.id);
+        expect(res.hasItems).toBe(true);
+      } finally {
+        await db.delete(orderItems).where(eq(orderItems.orderId, order!.id));
+        await db.delete(orders).where(eq(orders.id, order!.id));
+      }
+    });
+
+    it("no vincula un pedido de la app de otra persona", async () => {
+      const db = getTestDb();
+      const [order] = await db
+        .insert(orders)
+        .values({
+          branchId: "b1",
+          customerId: "otro-cliente-app",
+          orderType: "TO_GO",
+          status: "PENDING_PAYMENT",
+          channel: "APP",
+          subtotal: 30,
+          total: 30,
+        })
+        .returning();
+
+      try {
+        const res = await caller.ensureCustomerTab({ customerId: "cust-sin-pedidos", createIfMissing: false });
+        expect(res.orderId).not.toBe(order!.id);
+      } finally {
+        await db.delete(orders).where(eq(orders.id, order!.id));
+      }
+    });
+  });
 });
+
