@@ -57,3 +57,4 @@ No usar `--force` sobre `main` salvo que el árbol esté limpio y se haya acorda
 | Fecha | Paso | Commit | Resultado | Rollback |
 |---|---|---|---|---|
 | 2026-12-03 | Base (post pago firmado) | `29d3f3a7` | OK | — |
+| 2026-12-03 | Landing → Next 16.5.0 | `c8b40c57` | OK · smoke 9/9 · deploy Vercel completado | promote del build anterior |
