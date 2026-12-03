@@ -97,7 +97,7 @@ export async function createMapLibreEngine(opts: MapEngineOptions): Promise<MapE
     dragRotate: false,
     pitchWithRotate: false,
     touchPitch: false,
-    antialias: false,
+    // MapLibre v5 usa WebGL2: la opción `antialias` ya no existe.
     attributionControl: false,
     // Sin copias del mundo: menos tiles en memoria y sin confusión en bordes.
     renderWorldCopies: false,

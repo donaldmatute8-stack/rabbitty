@@ -61,3 +61,4 @@ No usar `--force` sobre `main` salvo que el árbol esté limpio y se haya acorda
 | 2026-12-03 | App → Next 16.5.0 | `eeb94db0` | OK · smoke 9/9 · Vercel success · /pay sin sesión OK | promote del build anterior |
 | 2026-12-03 | Admin → Next 16.5.0 | `918e026f` | OK · smoke 9/9 · Railway SUCCESS · /pay con token inválido rechaza | Railway redeploy anterior |
 | 2026-12-03 | next-auth beta.32 / @auth/core 0.41.3 | `5f5026e7` | OK · /api/auth/session null · /login 200 · Railway SUCCESS | Railway redeploy anterior |
+| 2026-12-03 | Overrides (undici, websocket-driver, vitest) | `1cb1e738` | OK · typecheck 12/12 · build 5/5 · smoke 9/9 | Railway/Vercel build anterior |
