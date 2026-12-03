@@ -62,3 +62,20 @@ No usar `--force` sobre `main` salvo que el árbol esté limpio y se haya acorda
 | 2026-12-03 | Admin → Next 16.5.0 | `918e026f` | OK · smoke 9/9 · Railway SUCCESS · /pay con token inválido rechaza | Railway redeploy anterior |
 | 2026-12-03 | next-auth beta.32 / @auth/core 0.41.3 | `5f5026e7` | OK · /api/auth/session null · /login 200 · Railway SUCCESS | Railway redeploy anterior |
 | 2026-12-03 | Overrides (undici, websocket-driver, vitest) | `1cb1e738` | OK · typecheck 12/12 · build 5/5 · smoke 9/9 | Railway/Vercel build anterior |
+| 2026-12-03 | maplibre-gl 5.24.1 | `4f5f0977` | OK · Vercel success · smoke 9/9 · **QA visual del mapa pendiente en dispositivo** | promote del build anterior |
+
+---
+
+## Riesgos aceptados (solo desarrollo / build)
+
+Tras esta ronda, `pnpm audit` ya no reporta críticas ni altas en dependencias de producción.
+Quedan avisos en herramientas que **no se ejecutan en el runtime**:
+
+| Paquete | Dónde | Por qué se acepta |
+|---|---|---|
+| `tinypool` (vía `vitest`) | tests | RCE solo si se controlan opciones de worker; el runner es local/CI. Subir a vitest 4 es un salto mayor que exige revisar la config. |
+| `cross-spawn` (vía `@capacitor/cli`) | build de la app nativa | Inyección solo en Windows al lanzar `.bat`; el build corre en macOS/CI. |
+| `brace-expansion`, `js-yaml` (vía `eslint`) | lint | DoS en el linter con entradas controladas por el repo. |
+
+Si se quiere cerrar también: vitest 4 + actualización de la cadena de ESLint en un bloque aparte,
+con las mismas pruebas. No afectan al servicio en producción.
