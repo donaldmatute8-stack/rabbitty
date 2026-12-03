@@ -175,7 +175,14 @@ export async function processOutboxBatch(limit = 20): Promise<{
         ? payload.emailSubject
         : item.title;
 
-      if ((recipient?.emailOn || transactional) && recipient.email) {
+      // ── Canal email: novedades y campañas, más lo transaccional explícito ──
+      // Los avisos OPERATIVOS (pedidos, Bunz, chat, propinas) NO se mandan por
+      // correo: viven en in-app + push. Así, activar "Email" en ajustes no
+      // llena la bandeja con cada cambio de estado del pedido. Las campañas
+      // (lifecycle o envío con `emailSubject`) siguen respetando el opt-in.
+      const emailCampaign = Boolean(runId) || Boolean(payload.emailSubject);
+      const emailAllowed = transactional || Boolean(recipient?.emailOn && emailCampaign);
+      if (emailAllowed && recipient.email) {
         const routeUrl = item.route
           ? `https://app.rabbitty.me${item.route}`
           : 'https://app.rabbitty.me/updates';

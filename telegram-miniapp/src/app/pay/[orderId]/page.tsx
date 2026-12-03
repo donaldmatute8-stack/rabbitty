@@ -41,6 +41,8 @@ export default function PayBillPage() {
   const [contextState, setContextState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [accepted, setAccepted] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
+  const [accepting, setAccepting] = useState(false);
+  const [acceptError, setAcceptError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!orderId || !user) return;
@@ -137,20 +139,50 @@ export default function PayBillPage() {
           />
           <span className="text-[11px] leading-snug text-white/70">
             Entiendo que este pago es de otra persona y acepto los{' '}
-            <Link href="/legal" className="font-bold text-pink-300 no-underline">
+            <a
+              href="/legal/pago-terceros"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold text-pink-300 no-underline"
+            >
               términos del pago por terceros
-            </Link>
+            </a>
             . Nadie puede obligarme a pagar una cuenta ajena.
           </span>
         </label>
 
+        {acceptError ? (
+          <p className="text-[11px] leading-snug text-red-300">{acceptError}</p>
+        ) : null}
+
         <button
           type="button"
-          disabled={!accepted}
-          onClick={() => setConfirmed(true)}
+          disabled={!accepted || accepting}
+          onClick={async () => {
+            if (!accepted || accepting) return;
+            setAccepting(true);
+            setAcceptError(null);
+            try {
+              const headers = await PlatformBridge.getAuthHeaders();
+              const res = await fetch('/api/pay/third-party/accept', {
+                method: 'POST',
+                headers: { ...(headers || {}), 'Content-Type': 'application/json' },
+                body: JSON.stringify({ orderId }),
+              });
+              if (!res.ok) {
+                setAcceptError('No pudimos registrar tu aceptación. Revisa tu conexión e intenta de nuevo.');
+                return;
+              }
+              setConfirmed(true);
+            } catch {
+              setAcceptError('No pudimos registrar tu aceptación. Revisa tu conexión e intenta de nuevo.');
+            } finally {
+              setAccepting(false);
+            }
+          }}
           className="w-full rounded-2xl bg-[#E91E63] px-5 py-3.5 text-sm font-black text-white disabled:opacity-40"
         >
-          Continuar y pagar
+          {accepting ? 'Registrando…' : 'Aceptar y continuar'}
         </button>
         <button
           type="button"

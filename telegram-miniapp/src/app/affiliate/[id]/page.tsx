@@ -199,7 +199,7 @@ function AffiliateProfileContent() {
   // Cart & Ordering
   const [cart, setCart] = useState<CartItem[]>([]);
   const [showCartSheet, setShowCartSheet] = useState(false);
-  /** Pedido en rampa: 5 s para arrepentirse antes de tocar el POS. */
+  /** Confirmación explícita: el pedido sale al tocar "Confirmar pedido". */
   const [pendingPosOrder, setPendingPosOrder] = useState<{
     orderType: 'DINE_IN' | 'PICKUP' | 'DELIVERY';
     address?: string;
@@ -218,8 +218,13 @@ function AffiliateProfileContent() {
     address?: string;
     items: Array<{ name: string; quantity: number }>;
     total: number;
+    orderId?: string;
   } | null>(null);
-  const pendingPosOrderTimerRef = useRef<number | null>(null);
+  /** Clave de idempotencia de la confirmación en curso: sobrevive reintentos. */
+  const orderKeyRef = useRef<string | null>(null);
+  const [isSendingOrder, setIsSendingOrder] = useState(false);
+  // Fuerza un refresco del "Pedido en curso" justo después de confirmar.
+  const [orderRefreshTick, setOrderRefreshTick] = useState(0);
 
   // Modals
   const [showMapSelector, setShowMapSelector] = useState(false);
@@ -341,7 +346,7 @@ function AffiliateProfileContent() {
       clearInterval(iv);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [affiliate?.id]);
+  }, [affiliate?.id, orderRefreshTick]);
 
   // H-PRESYNC: hidratar "Estoy aquí" del SERVER al entrar (el estado real vive en
   // presenceSessions/ledger, no en useState local) + sync en vivo cuando otro
@@ -507,6 +512,7 @@ function AffiliateProfileContent() {
     );
   };
 
+  /** Envía el pedido una sola vez. La clave hace que un reintento no duplique. */
   const dispatchPosOrder = async (order: {
     payload: Record<string, unknown>;
     orderType: 'DINE_IN' | 'PICKUP' | 'DELIVERY';
@@ -514,7 +520,7 @@ function AffiliateProfileContent() {
     items: Array<{ name: string; quantity: number }>;
     total: number;
     paymentMethod: 'CASH' | 'BUNZ' | 'CARD';
-  }) => {
+  }, idempotencyKey: string) => {
     try {
       // Fase C: headers de auth → la orden queda con customerId y se acumula
       // en el Tab abierto de la mesa que reclame (ya no una orden anónima nueva).
@@ -522,17 +528,21 @@ function AffiliateProfileContent() {
       const res = await fetch('/api/pos/checkout', {
         method: 'POST',
         headers: { ...(authHeaders || {}), 'Content-Type': 'application/json' },
-        body: JSON.stringify(order.payload),
+        body: JSON.stringify({ ...order.payload, idempotencyKey }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        showToast(data.error || 'Error al enviar orden', 'error');
+        // El carrito y la confirmación siguen abiertos: el Rabbitter reintenta
+        // con la MISMA clave, así que el servidor no crea otra orden.
+        showToast(data.error || 'No pudimos enviar tu pedido. Intenta de nuevo.', 'error');
         return;
       }
+      orderKeyRef.current = null;
+      setPendingPosOrder(null);
       setCart([]);
       PlatformBridge.hapticFeedback('success');
-      setSentOrder(order);
-      window.setTimeout(() => setSentOrder(null), 2800);
+      setSentOrder({ ...order, orderId: data.orderId });
+      setOrderRefreshTick((tick) => tick + 1);
 
       if (order.paymentMethod === 'CARD') {
         // El pedido ya existe sin pagar: se cobra aquí mismo.
@@ -541,31 +551,37 @@ function AffiliateProfileContent() {
       } else if (order.paymentMethod === 'BUNZ') {
         showToast('¡Pagado con Bunz! La cocina ya lo tiene.', 'success');
       } else {
-        showToast('Pedido enviado. Paga en caja para que la cocina arranque.', 'success');
+        showToast('Pedido confirmado. Paga en caja y tus Bunz se acreditan al cobrar.', 'success');
       }
     } catch {
-      showToast('Error al enviar orden', 'error');
+      // Error de red: no se pierde nada; se puede reintentar con la misma clave.
+      showToast('No pudimos enviar tu pedido. Tu carrito sigue aquí.', 'error');
+    }
+  };
+
+  const confirmPendingOrder = async () => {
+    if (!pendingPosOrder || isSendingOrder) return;
+    const key =
+      orderKeyRef.current ??
+      (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `k_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`);
+    orderKeyRef.current = key;
+    setIsSendingOrder(true);
+    PlatformBridge.hapticFeedback('medium');
+    try {
+      await dispatchPosOrder(pendingPosOrder, key);
+    } finally {
+      setIsSendingOrder(false);
     }
   };
 
   const cancelPendingPosOrder = () => {
-    if (pendingPosOrderTimerRef.current) {
-      clearTimeout(pendingPosOrderTimerRef.current);
-      pendingPosOrderTimerRef.current = null;
-    }
-    setPendingPosOrder(null);
-    setCart([]);
-    PlatformBridge.hapticFeedback('light');
-    showToast('Pedido cancelado', 'info');
-  };
-
-  const modifyPendingPosOrder = () => {
-    if (pendingPosOrderTimerRef.current) {
-      clearTimeout(pendingPosOrderTimerRef.current);
-      pendingPosOrderTimerRef.current = null;
-    }
+    // Volver al carrito NO borra el pedido: se puede ajustar y confirmar luego.
+    orderKeyRef.current = null;
     setPendingPosOrder(null);
     setShowCartSheet(true);
+    PlatformBridge.hapticFeedback('light');
   };
 
   const handleSubmitOrder = async (
@@ -613,14 +629,11 @@ function AffiliateProfileContent() {
         return acc + (item.price + mods) * item.quantity;
       }, 0),
     };
+    // Se abre la confirmación; el pedido NO sale hasta que el Rabbitter toca
+    // "Confirmar pedido". Si vuelve al carrito, la clave se regenera.
+    orderKeyRef.current = null;
     setShowCartSheet(false);
     setPendingPosOrder(order);
-    if (pendingPosOrderTimerRef.current) clearTimeout(pendingPosOrderTimerRef.current);
-    pendingPosOrderTimerRef.current = window.setTimeout(() => {
-      pendingPosOrderTimerRef.current = null;
-      setPendingPosOrder(null);
-      void dispatchPosOrder(order);
-    }, 5000);
   };
 
   /**
@@ -699,6 +712,10 @@ function AffiliateProfileContent() {
           .map((d) => ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'][d - 1] ?? '')
           .filter(Boolean)
           .join(' · ');
+
+  // Membresía activa del Rabbitter en ESTE negocio (aviso antes de confirmar,
+  // sin aplicarla desde la app: el POS la aplica al cobrar).
+  const activeMembershipPlan = membershipPlans.find((plan) => plan.alreadySubscribed) ?? null;
 
   return (
     <div className="bg-[var(--bg-primary)] min-h-screen pb-36 relative text-white">
@@ -1530,7 +1547,7 @@ function AffiliateProfileContent() {
         orderingBlocked={ordering ? !ordering.canOrder : false}
       />
 
-      {/* Pedido en rampa: identidad de tarjeta de pedido + barra de 5 s */}
+      {/* Confirmación explícita del pedido (sin cuenta regresiva) */}
       {pendingPosOrder && (
         <div
           style={{
@@ -1552,7 +1569,7 @@ function AffiliateProfileContent() {
               boxShadow: '0 16px 40px rgba(0,0,0,0.55)',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
               <span style={{ fontSize: 16 }}>🧾</span>
               <div style={{ minWidth: 0, flex: 1 }}>
                 <p
@@ -1565,11 +1582,7 @@ function AffiliateProfileContent() {
                     color: 'var(--rabbitty-pink-light)',
                   }}
                 >
-                  {pendingPosOrder.orderType === 'DELIVERY'
-                    ? 'Pedido a domicilio por enviar'
-                    : pendingPosOrder.orderType === 'DINE_IN'
-                      ? 'Pedido en local por enviar'
-                      : 'Pedido para recoger por enviar'}
+                  Confirma tu pedido
                 </p>
                 <p style={{ margin: '1px 0 0', fontSize: 13, fontWeight: 900, color: 'var(--text-primary)' }}>
                   {affiliate?.name}
@@ -1580,7 +1593,15 @@ function AffiliateProfileContent() {
               </span>
             </div>
 
-            <div style={{ maxHeight: 90, overflow: 'hidden', marginBottom: 8 }}>
+            <p style={{ margin: '0 0 6px', fontSize: 11, fontWeight: 800, color: 'var(--rabbitty-pink-light)' }}>
+              {pendingPosOrder.orderType === 'DELIVERY'
+                ? 'A domicilio'
+                : pendingPosOrder.orderType === 'DINE_IN'
+                  ? `Aquí${tableNumber ? ` · Mesa ${tableNumber}` : ''}`
+                  : 'Para llevar'}
+            </p>
+
+            <div style={{ maxHeight: 84, overflow: 'hidden', marginBottom: 6 }}>
               {pendingPosOrder.items.slice(0, 4).map((it, i) => (
                 <p key={i} style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
                   • {it.quantity}× {it.name}
@@ -1596,10 +1617,29 @@ function AffiliateProfileContent() {
               )}
             </div>
 
+            <p style={{ margin: '0 0 4px', fontSize: 11, color: 'var(--text-secondary)' }}>
+              {pendingPosOrder.paymentMethod === 'CASH'
+                ? 'Pago: en caja al recoger'
+                : pendingPosOrder.paymentMethod === 'BUNZ'
+                  ? 'Pago: Bunz ahora'
+                  : 'Pago: tarjeta ahora'}
+            </p>
+
+            {activeMembershipPlan ? (
+              <p style={{ margin: '0 0 4px', fontSize: 10.5, color: 'var(--warning, #fbbf24)' }}>
+                {activeMembershipPlan.planName} activa · el equipo aplica tu beneficio al cobrar
+              </p>
+            ) : null}
+
+            <p style={{ margin: '0 0 9px', fontSize: 10.5, color: 'var(--text-muted)', lineHeight: 1.45 }}>
+              La cocina lo recibe al confirmar. Nada se envía hasta que lo confirmes.
+            </p>
+
             <div style={{ display: 'flex', gap: 8 }}>
               <button
                 type="button"
                 onClick={cancelPendingPosOrder}
+                disabled={isSendingOrder}
                 style={{
                   flex: 1,
                   border: '1px solid rgba(255,255,255,0.16)',
@@ -1609,16 +1649,18 @@ function AffiliateProfileContent() {
                   fontSize: 12,
                   fontWeight: 800,
                   padding: '9px 11px',
-                  cursor: 'pointer',
+                  cursor: isSendingOrder ? 'not-allowed' : 'pointer',
+                  opacity: isSendingOrder ? 0.5 : 1,
                 }}
               >
-                Cancelar
+                Volver
               </button>
               <button
                 type="button"
-                onClick={modifyPendingPosOrder}
+                onClick={() => void confirmPendingOrder()}
+                disabled={isSendingOrder}
                 style={{
-                  flex: 1,
+                  flex: 1.4,
                   border: 'none',
                   background: 'var(--rabbitty-pink)',
                   color: '#fff',
@@ -1626,28 +1668,12 @@ function AffiliateProfileContent() {
                   fontSize: 12,
                   fontWeight: 900,
                   padding: '9px 11px',
-                  cursor: 'pointer',
+                  cursor: isSendingOrder ? 'wait' : 'pointer',
+                  opacity: isSendingOrder ? 0.7 : 1,
                 }}
               >
-                Modificar
+                {isSendingOrder ? 'Enviando…' : 'Confirmar pedido'}
               </button>
-            </div>
-
-            <div
-              style={{
-                marginTop: 9,
-                height: 3,
-                borderRadius: 999,
-                background: 'rgba(255,255,255,0.12)',
-                overflow: 'hidden',
-              }}
-            >
-              <motion.div
-                initial={{ width: '100%' }}
-                animate={{ width: '0%' }}
-                transition={{ duration: 5, ease: 'linear' }}
-                style={{ height: '100%', background: 'linear-gradient(90deg, var(--rabbitty-pink-light), var(--accent-violet))' }}
-              />
             </div>
           </div>
         </div>
@@ -1720,24 +1746,52 @@ function AffiliateProfileContent() {
             </div>
 
             <p style={{ margin: 0, fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.45 }}>
-              El local ya lo recibió. Te avisamos cuando esté en preparación, en camino y con el tiempo estimado.
+              {sentOrder.orderId
+                ? `Pedido #${sentOrder.orderId.slice(-6).toUpperCase()} recibido. `
+                : 'Pedido recibido. '}
+              El local ya lo tiene; te avisamos cuando esté en preparación, listo o en camino.
             </p>
 
-            <div
-              style={{
-                marginTop: 9,
-                height: 3,
-                borderRadius: 999,
-                background: 'rgba(16,185,129,0.18)',
-                overflow: 'hidden',
-              }}
-            >
-              <motion.div
-                initial={{ width: '100%' }}
-                animate={{ width: '0%' }}
-                transition={{ duration: 2.8, ease: 'linear' }}
-                style={{ height: '100%', background: 'linear-gradient(90deg, var(--success), var(--success))' }}
-              />
+            <div style={{ display: 'flex', gap: 8, marginTop: 9 }}>
+              <button
+                type="button"
+                onClick={() => setSentOrder(null)}
+                style={{
+                  flex: 1,
+                  border: '1px solid rgba(255,255,255,0.16)',
+                  background: 'rgba(255,255,255,0.06)',
+                  color: 'var(--text-primary)',
+                  borderRadius: 10,
+                  fontSize: 12,
+                  fontWeight: 800,
+                  padding: '9px 11px',
+                  cursor: 'pointer',
+                }}
+              >
+                Cerrar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (sentOrder.orderId) setTrackOpenId(sentOrder.orderId);
+                  setSentOrder(null);
+                }}
+                disabled={!sentOrder.orderId}
+                style={{
+                  flex: 1.4,
+                  border: 'none',
+                  background: 'var(--success)',
+                  color: '#04211a',
+                  borderRadius: 10,
+                  fontSize: 12,
+                  fontWeight: 900,
+                  padding: '9px 11px',
+                  cursor: sentOrder.orderId ? 'pointer' : 'not-allowed',
+                  opacity: sentOrder.orderId ? 1 : 0.5,
+                }}
+              >
+                Ver seguimiento
+              </button>
             </div>
           </div>
         </div>

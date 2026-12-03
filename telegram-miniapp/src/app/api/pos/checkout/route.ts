@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { restaurantDb } from '@/db/restaurant';
-import { orders, orderItems, tables, tableSessions, payments, branches, restaurants, menuItems, cashShifts } from '@rabbitty/database-restaurant/schema';
+import { orders, orderItems, orderEvents, tables, tableSessions, payments, branches, restaurants, menuItems, cashShifts } from '@rabbitty/database-restaurant/schema';
 import { eq, and, desc, sql, inArray } from 'drizzle-orm';
 import { checkStockForItems, deductOrderInventory } from '@rabbitty/api/services/inventoryDeduction';
 import { quoteDelivery } from '@rabbitty/api/services/deliveryQuote';
@@ -306,6 +306,31 @@ export async function POST(req: Request) {
       });
     }
 
+    // ── Idempotencia del pedido desde la app ──
+    // El cliente manda una clave por confirmación; un reintento (red lenta,
+    // doble toque o timeout) NO crea otra orden ni duplica platillos.
+    const rawIdempotencyKey =
+      typeof body.idempotencyKey === 'string' ? body.idempotencyKey.trim() : '';
+    const scopedKey =
+      caller && rawIdempotencyKey.length >= 8 && rawIdempotencyKey.length <= 120
+        ? `app_${caller.id}_${rawIdempotencyKey}`
+        : null;
+    if (scopedKey) {
+      const [prior] = await restaurantDb
+        .select({ id: orders.id })
+        .from(orders)
+        .where(eq(orders.idempotencyKey, scopedKey))
+        .limit(1);
+      if (prior?.id) {
+        return NextResponse.json({
+          success: true,
+          orderId: prior.id,
+          deliveryFee: 0,
+          deliveryFeeSource: 'idempotent',
+        });
+      }
+    }
+
     let targetOrderId = existingOrderId;
     let totalToPay = splitPaymentAmount;
     // Envío del pedido (0 fuera de domicilio). Vive aquí para poder devolverlo
@@ -427,6 +452,7 @@ export async function POST(req: Request) {
       // comanda PENDING en ella, los nuevos platillos se SUMAN a ESA orden
       // (un solo tab por mesa) — sin crear órdenes separadas.
       let accumulatedOrderId: string | null = null;
+      let accumulatedOrderVersion = 0;
       if (caller && tableId) {
         try {
           const [ownSession] = await restaurantDb
@@ -441,7 +467,10 @@ export async function POST(req: Request) {
               .where(and(eq(orders.tableId, tableId), eq(orders.status, 'PENDING')))
               .orderBy(desc(orders.createdAt))
               .limit(1);
-            if (pendingOrder) accumulatedOrderId = pendingOrder.id;
+            if (pendingOrder) {
+              accumulatedOrderId = pendingOrder.id;
+              accumulatedOrderVersion = Number(pendingOrder.version ?? 0);
+            }
           }
         } catch (tabErr) {
           console.warn('[POS_CHECKOUT] detección de tab falló, se crea orden nueva:', tabErr);
@@ -449,6 +478,24 @@ export async function POST(req: Request) {
       }
 
       if (accumulatedOrderId) {
+        // Si esta confirmación ya se aplicó a la comanda, no se repiten los
+        // platillos (el evento con la misma clave es el candado).
+        if (scopedKey) {
+          const [dup] = await restaurantDb
+            .select({ id: orderEvents.id })
+            .from(orderEvents)
+            .where(eq(orderEvents.idempotencyKey, scopedKey))
+            .limit(1);
+          if (dup?.id) {
+            return NextResponse.json({
+              success: true,
+              orderId: accumulatedOrderId,
+              deliveryFee,
+              deliveryFeeSource: 'idempotent',
+            });
+          }
+        }
+
         const orderItemsData = typedItems.map((i) => ({
           orderId: accumulatedOrderId,
           menuItemId: i.id,
@@ -475,6 +522,22 @@ export async function POST(req: Request) {
 
         targetOrderId = accumulatedOrderId;
         totalToPay = newTotal;
+
+        // Candado de idempotencia: si dos peticiones con la misma clave
+        // llegaran a la vez, la segunda choca con el índice único del evento.
+        if (scopedKey) {
+          await restaurantDb
+            .insert(orderEvents)
+            .values({
+              orderId: accumulatedOrderId,
+              type: 'APP_ITEMS_APPENDED',
+              versionBefore: accumulatedOrderVersion,
+              versionAfter: accumulatedOrderVersion,
+              idempotencyKey: scopedKey,
+              payload: { source: 'app_checkout', items: typedItems.length },
+            })
+            .onConflictDoNothing();
+        }
 
         // Notificar al staff: la mesa siguió pidiendo
         try {
@@ -512,7 +575,9 @@ export async function POST(req: Request) {
         }
       } else {
       // 1. Guardar la orden en la BD con estado PENDING
-      const [newOrder] = await restaurantDb.insert(orders).values({
+      let newOrder: typeof orders.$inferSelect | undefined;
+      try {
+      [newOrder] = await restaurantDb.insert(orders).values({
         branchId: orderBranchId,
         tableId: tableId || null,
         subtotal: r2(grandTotal / (1 + TAX_RATE)),
@@ -548,7 +613,30 @@ export async function POST(req: Request) {
         orderType: resolvedOrderType,
         deliveryAddress: normalizedAddress,
         deliveryAddressData: normalizedAddressData,
+        // Clave de idempotencia del cliente (única): un reintento devuelve
+        // esta misma orden en lugar de crear otra.
+        idempotencyKey: scopedKey,
       }).returning();
+      } catch (insertErr) {
+        // Carrera: otra petición con la misma clave ganó el insert.
+        if (scopedKey && describeError(insertErr).includes('23505')) {
+          const [prior] = await restaurantDb
+            .select({ id: orders.id })
+            .from(orders)
+            .where(eq(orders.idempotencyKey, scopedKey))
+            .limit(1);
+          if (prior?.id) {
+            return NextResponse.json({
+              success: true,
+              orderId: prior.id,
+              deliveryFee: 0,
+              deliveryFeeSource: 'idempotent',
+            });
+          }
+        }
+        throw insertErr;
+      }
+      if (!newOrder) throw new Error('No se pudo crear la orden en base de datos');
 
       // Fase C: identificar al comensal en la orden (para POS/cuenta/cashback)
       if (caller) {

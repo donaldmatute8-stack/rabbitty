@@ -1,9 +1,31 @@
 # Pedido móvil · propuesta de confirmación (sin ejecutar)
 
-**Estado:** propuesta. No hay cambios de código en este documento.
+**Estado:** implementado en rama local (sin deploy). Ver §0.
 **Fecha:** 2026-12-03
 **Alcance:** flujo de pedido del Rabbitter desde `telegram-miniapp/src/app/affiliate/[id]/page.tsx`
 hacia `POST /api/pos/checkout` y el POS.
+
+---
+
+## 0. Estado de implementación (2026-12-03, sin deploy)
+
+Hecho:
+- **Confirmación explícita** en la ficha del negocio: la tarjeta de pedido ya no tiene
+  cuenta regresiva; muestra modo (aquí/mesa, llevar, domicilio), ítems, total, forma de
+  pago y membresía activa, con “Confirmar pedido” / “Volver”.
+- **Idempotencia de extremo a extremo**: el cliente manda `idempotencyKey`; el servidor
+  deduplica por orden (`orders.idempotencyKey`, única) y, en la comanda abierta, por
+  `order_events.idempotencyKey`. Reintentar no crea otra orden ni duplica platillos.
+- **Carrito a salvo**: “Volver” regresa al carrito sin borrarlo; un error de red deja la
+  confirmación abierta para reintentar con la misma clave.
+- **Éxito persistente**: la tarjeta queda con el folio (#XXXXXX) y “Ver seguimiento”
+  (abre el mismo `OrderTrackSheet` del home); ya no desaparece a los 2.8 s.
+- **Aviso de membresía** antes de confirmar (solo lectura).
+
+Pendiente:
+- ETA prometida por el negocio dentro de la tarjeta de éxito (hoy se ve en seguimiento).
+- Idempotencia para pedidos anónimos sin sesión (hoy no aplica: no hay clave de usuario).
+- Pruebas automatizadas del endpoint (`/api/pos/checkout` es un route handler de Next).
 
 ---
 

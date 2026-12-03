@@ -33,7 +33,7 @@ export type LegalDoc = {
   published?: boolean;
 };
 
-export const LEGAL_VERSION = "2026-11-19.2";
+export const LEGAL_VERSION = "2026-12-03.1";
 
 /**
  * Huella del TEXTO de los documentos.
@@ -43,7 +43,7 @@ export const LEGAL_VERSION = "2026-11-19.2";
  * Si editas cualquier texto: sube `LEGAL_VERSION`, actualiza esta huella y
  * commitea las dos cosas juntas.
  */
-export const LEGAL_CONTENT_HASH = "b0575a3677188a60";
+export const LEGAL_CONTENT_HASH = "1a027b2d3311731d";
 
 /** Identificación del responsable legal (fuente: expediente corporativo). */
 const ENTIDAD =
@@ -785,6 +785,123 @@ export const LEGAL_DOCS: LegalDoc[] = [
           "Si al terminar el plazo no lo reclamaste ni transferiste, los Bunz se cancelan por ser un beneficio promocional sin uso, dejando constancia. En ningún caso se convierten en dinero ni en deuda a tu cargo.",
           "Rabbitty responde por el funcionamiento de su plataforma, no por el servicio del negocio. Nada limita los derechos que la ley reconoce como irrenunciables al consumidor.",
           `Para aclaraciones y reclamaciones: ${CONTACTO}. Conservamos la evidencia de la contratación electrónica conforme al Aviso de Privacidad.`,
+        ],
+      },
+    ],
+  },
+  {
+    slug: "pago-terceros",
+    title: "Términos del Pago de Cuentas de Terceros",
+    audience: "Comensales (quien paga y quien recibe el pago)",
+    version: LEGAL_VERSION,
+    updated: "3 de diciembre de 2026 (rev. 1)",
+    summary:
+      "Pagar la cuenta que otro Rabbitter generó: quién autoriza, qué se cobra, qué pasa con los Bunz, cómo se acepta y qué límites tiene. El pago no cambia de dueño la relación con el negocio.",
+    sections: [
+      {
+        heading: "1. Objeto y alcance",
+        body: [
+          `Estos Términos regulan el pago de una cuenta abierta en un negocio afiliado cuando quien paga no es el titular de esa cuenta (en adelante, «pago por terceros»). Se suman a los Términos de Uso del Rabbitter y al Reglamento de la Economía Bunz de ${ENTIDAD}, con domicilio en ${DOMICILIO}.`,
+          "Aplican a la app, al enlace de pago y al QR de cobro del negocio. No aplican a pagos hechos por el propio titular de la cuenta ni a cobros presenciales registrados por el personal del negocio.",
+          "El pago por terceros es una facilidad: nadie está obligado a pagar la cuenta de otra persona y nadie puede ser obligado a recibir ese pago.",
+        ],
+      },
+      {
+        heading: "2. Definiciones",
+        body: [
+          "Titular: el Rabbitter a cuya cuenta pertenece la orden o el consumo (quien la generó o quedó vinculado a ella).",
+          "Pagador: la persona con sesión en Rabbitty que decide cubrir total o parcialmente esa cuenta.",
+          "Negocio: el afiliado que prestó el consumo y a quien se le paga.",
+          "Orden: el registro del consumo, con folio, monto y estado.",
+          "Autorización: la conformidad del Titular —declarada por el Pagador o confirmada por el Titular en la app cuando la plataforma lo solicite— para que el Pagador cubra su cuenta, con monto, vigencia y destino de los Bunz.",
+        ],
+      },
+      {
+        heading: "3. Quién puede pagar y qué se necesita",
+        body: [
+          "El Pagador debe tener cuenta activa en Rabbitty, aceptar estos Términos y contar con un método de pago válido. Debe ser mayor de edad y tener capacidad legal.",
+          "La cuenta debe estar abierta (no liquidada, no cancelada y sin pagos previos incompatibles). El monto se calcula en el servidor a partir de los productos registrados en la orden; el Pagador no puede modificarlo ni condicionarlo.",
+          "El Pagador declara, bajo su responsabilidad, que cuenta con la conformidad del Titular para cubrir la cuenta, y responde por esa declaración. La plataforma puede solicitar además la confirmación del Titular en su propia sesión antes de cobrar; cuando lo haga, sin esa confirmación no se crea el cargo.",
+          "La conformidad se refiere a una sola orden y a un monto máximo. El cobro debe completarse dentro de la vigencia del intento de pago (por defecto, 10 minutos) y no es transferible.",
+        ],
+      },
+      {
+        heading: "4. Naturaleza del pago",
+        body: [
+          "El pago por terceros es un pago hecho por cuenta y en interés del Titular. Extingue la obligación del Titular frente al Negocio por el monto efectivamente pagado, en los términos del Código Civil Federal aplicable al pago hecho por un tercero.",
+          "El Pagador no adquiere por ello la calidad de consumidor frente al Negocio, no recibe el producto o servicio y no puede exigir al Negocio la entrega, salvo que el Negocio lo acepte expresamente.",
+          "El pago no crea sociedad, mandato retribuido, relación laboral ni representación entre Pagador, Titular y Rabbitty. Rabbitty sólo opera la plataforma, registra la operación y, cuando corresponde, procesa el cobro con un proveedor de pagos.",
+          "El Pagador puede pagar el total o la parte que la plataforma permita. Si paga una parte, el saldo sigue a cargo del Titular y se muestra en el comprobante.",
+        ],
+      },
+      {
+        heading: "5. Aceptación electrónica y prueba",
+        body: [
+          "La aceptación se otorga marcando la casilla correspondiente y confirmando la acción; no se presume por el silencio ni por el simple uso de la app.",
+          "Se registra en la bitácora de la orden: identificador de la cuenta que acepta, versión del documento, fecha y hora, orden e importe, y datos técnicos de la conexión. Esa evidencia se conserva al menos cinco años conforme a la Ley Federal de Protección al Consumidor, el Código de Comercio (mensajes de datos) y la NOM-151-SCFI-2016 en lo conducente.",
+          "Puedes solicitar copia de tu aceptación escribiendo a " + CONTACTO + ". Puedes revocar la Autorización antes de que se cobre, sin costo, cerrando la solicitud o pidiéndolo al Titular.",
+          "Cuando la operación requiera confirmación del Titular, éste la otorga por separado, en su propia sesión, con la misma mecánica y evidencia. Ninguna de las dos aceptaciones sustituye a la otra.",
+        ],
+      },
+      {
+        heading: "6. Bunz de la compra",
+        body: [
+          "Por defecto, los Bunz que genere la compra corresponden al Titular, porque es quien realizó el consumo y quien asume la relación con el Negocio.",
+          "El Titular puede elegir, al autorizar, ceder esos Bunz al Pagador. La cesión se registra con la Autorización y se ejecuta al liquidarse el pago. Si no elige, se aplica el valor por defecto.",
+          "Los Bunz no son dinero, no se compran ni se convierten a efectivo; su emisión, uso y transferencia se rigen por el Reglamento de la Economía Bunz.",
+          "[REVISAR-ABOGADO] La cesión de Bunz entre Titular y Pagador debe validarse con el dictamen pendiente sobre la naturaleza de la red (arts. 22 y 24 de la Ley para Regular las Instituciones de Tecnología Financiera).",
+          "[REVISAR-ABOGADO] Validar el modelo de declaración del Pagador sobre la conformidad del Titular: qué evidencia se exige, cómo se prueba la oposición del Titular y qué ocurre si el Titular niega haber autorizado.",
+        ],
+      },
+      {
+        heading: "7. Cobro, reembolsos y contracargos",
+        body: [
+          "El cobro se procesa con un proveedor de pagos autorizado. Rabbitty no custodia el dinero del Pagador ni del Negocio: registra la operación, calcula comisiones y concilia.",
+          "Un pago se considera realizado cuando el proveedor confirma la autorización y el importe queda liquidado, no cuando la pantalla muestra la confirmación.",
+          "Si el Negocio cancela el consumo o no lo presta, el reembolso corresponde al Pagador que cubrió el importe, por el mismo medio de pago, conforme al Anexo de Contracargos y Reembolsos. Si el pago fue parcial, el reembolso se aplica en la misma proporción.",
+          "Si el Titular o el Pagador impugnan el cargo, se sigue el procedimiento de contracargos: se aporta la evidencia de la orden, la Autorización aceptada y el comprobante. Rabbitty no decide la disputa; la resuelve el emisor conforme a sus reglas.",
+          "La comisión de plataforma se calcula sobre el monto pagado en dinero y no se duplica por el hecho de que pague un tercero.",
+        ],
+      },
+      {
+        heading: "8. Datos personales",
+        body: [
+          "Para que el pago sea informado, el Pagador ve el nombre visible del Titular, el Negocio, el monto y el estado de la cuenta. No se muestra teléfono, correo ni historial del Titular.",
+          "El Titular ve quién solicita pagar su cuenta (nombre visible y monto) y decide. No se muestran datos de pago del Pagador.",
+          "Bases legales: ejecución de la relación contractual, consentimiento para la Autorización y cumplimiento de obligaciones legales (prevención de fraude, conservación de evidencia). El detalle, los plazos y los derechos ARCO están en el Aviso de Privacidad.",
+          "Los proveedores de pago reciben los datos necesarios para procesar el cargo y están sujetos a sus propias obligaciones y a estándares de seguridad de la industria de tarjetas (PCI DSS).",
+          "[REVISAR-ABOGADO] Si la plataforma opera con usuarios en la Unión Europea, Reino Unido, Brasil o California, deben revisarse las bases legales y los derechos equivalentes (GDPR/UK GDPR, LGPD, CCPA/CPRA), así como las cláusulas contractuales para transferencias internacionales.",
+        ],
+      },
+      {
+        heading: "9. Prevención de fraude y límites",
+        body: [
+          "Rabbitty puede fijar montos máximos, número de operaciones, frecuencia y vigencia de las Autorizaciones; puede rechazar o revertir operaciones y suspender cuentas ante indicios de fraude, suplantación, colusión o uso de la plataforma para extraer valor.",
+          "Está prohibido usar el pago por terceros para lavar dinero, financiar actividades ilícitas, evadir controles, pagar deudas ajenas al consumo o lucrar con la operación. Rabbitty colabora con autoridades y proveedores de pago cuando existe requerimiento legal.",
+          "[REVISAR-ABOGADO] Confirmar si la operación cae en alguna hipótesis de la Ley Federal para la Prevención e Identificación de Operaciones con Recursos de Procedencia Ilícita y, en su caso, ajustar controles y avisos.",
+        ],
+      },
+      {
+        heading: "10. Responsabilidad",
+        body: [
+          "Rabbitty responde por el funcionamiento de su plataforma y por el tratamiento correcto de la Autorización y del cobro que opera directamente. No responde por la calidad del consumo, que corresponde al Negocio.",
+          "Rabbitty no garantiza la solvencia del Titular ni del Pagador, ni la disponibilidad del proveedor de pagos. Si el pago falla, se informa y no se genera cargo.",
+          "Nada en estos Términos limita los derechos irrenunciables que la ley reconoce al consumidor ni la responsabilidad por dolo o negligencia grave.",
+        ],
+      },
+      {
+        heading: "11. Menores de edad",
+        body: [
+          "El pago por terceros requiere mayoría de edad. Si detectamos una cuenta de menor, se suspende la función de pago hasta acreditar la capacidad o la autorización de quien ejerza la patria potestad, sin afectar el saldo de Bunz ya acreditado.",
+        ],
+      },
+      {
+        heading: "12. Cambios, ley aplicable y contacto",
+        body: [
+          "Los cambios a estos Términos se avisan con 30 días naturales en la app y por correo, con la fecha efectiva y la versión nueva; no aplican retroactivamente a Autorizaciones ya aceptadas.",
+          "Se rigen por las leyes de los Estados Unidos Mexicanos. Antes de demandar, las partes intentarán resolver la controversia de buena fe por escrito en 30 días. Para relaciones de consumo, el Pagador y el Titular pueden acudir a la Procuraduría Federal del Consumidor conforme a la Ley Federal de Protección al Consumidor.",
+          "[REVISAR-ABOGADO] Para usuarios fuera de México debe evaluarse la ley imperativa de su país de residencia (consumo y protección de datos) y una cláusula de resolución de controversias compatible.",
+          `Contacto para aclaraciones: ${CONTACTO}. Privacidad: ${PRIVACIDAD}.`,
         ],
       },
     ],

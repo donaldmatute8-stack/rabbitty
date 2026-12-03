@@ -1,7 +1,8 @@
 # Pago de la cuenta de otro Rabbitter · propuesta (no ejecutada)
 
-**Estado:** diseño. No hay cambios de código asociados a este documento.
+**Estado:** base legal y evidencia implementadas (sin deploy). Motor de aprobación del dueño: pendiente.
 **Fecha:** 2026-12-03
+**Distribución Android:** la app se publica en `/updates`, no en Play Store. Por eso no hay `assetlinks.json` todavía; los App Links https quedan para cuando exista una firma estable y verificable.
 **Alcance:** pagar desde la app la cuenta que otro Rabbitter generó, con consentimiento
 del dueño, términos y decisión sobre los Bunz.
 
@@ -17,11 +18,15 @@ del dueño, términos y decisión sobre los Bunz.
 | PII de la orden en la página pública | Reducido (sin teléfono/customerId) | `payments.getOrderForPayment` |
 | Bunz / Mercado Pago de terceros | Bloqueado en servidor | `api/pay/bunz-pay`, `payments` (owner checks) |
 | Tarjeta de terceros | Permitido (paga quien tenga el link) | carril Stripe web/app |
-| Aprobación del **dueño** de la cuenta | **No existe** | — |
-| Cesión de Bunz de la compra al que paga | **No existe** | — |
+| Aceptación de Términos de pago por terceros | **Hecho** (documento `pago-terceros`, v2026-12-03.1) | `packages/legal/src/documents.ts`, `src/app/pay/[orderId]/page.tsx` |
+| Evidencia de la aceptación | **Hecho** (bitácora `order_events`, versión y usuario) | `src/app/api/pay/third-party/accept/route.ts` |
+| Aprobación del **dueño** de la cuenta | **Pendiente** (el pagador declara conformidad) | — |
+| Cesión de Bunz de la compra al que paga | **Pendiente** | — |
 
-Hoy un tercero puede pagar con tarjeta tras aceptar la confirmación de UI. No hay
-notificación al dueño ni constancia legal más allá del checkbox del navegador.
+Hoy un tercero paga con tarjeta después de aceptar los Términos del Pago de Cuentas
+de Terceros; la aceptación queda registrada en la bitácora de la orden con la versión
+del documento. La aprobación explícita del dueño (notificación + aceptación) sigue
+siendo el siguiente paso.
 
 ## 2. Decisiones que se necesitan (producto / legal)
 

@@ -57,7 +57,7 @@ const SETTINGS_COPY = {
   },
   email: {
     label: 'Email',
-    desc: 'Novedades, funciones, resúmenes y promociones. Puedes desactivarlo cuando quieras.',
+    desc: 'Solo novedades, resúmenes y promociones. Los avisos de pedidos y pagos llegan en la app y por push.',
     icon: Mail,
   },
 } as const;
