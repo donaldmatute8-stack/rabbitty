@@ -59,3 +59,4 @@ No usar `--force` sobre `main` salvo que el árbol esté limpio y se haya acorda
 | 2026-12-03 | Base (post pago firmado) | `29d3f3a7` | OK | — |
 | 2026-12-03 | Landing → Next 16.5.0 | `c8b40c57` | OK · smoke 9/9 · deploy Vercel completado | promote del build anterior |
 | 2026-12-03 | App → Next 16.5.0 | `eeb94db0` | OK · smoke 9/9 · Vercel success · /pay sin sesión OK | promote del build anterior |
+| 2026-12-03 | Admin → Next 16.5.0 | `918e026f` | OK · smoke 9/9 · Railway SUCCESS · /pay con token inválido rechaza | Railway redeploy anterior |
