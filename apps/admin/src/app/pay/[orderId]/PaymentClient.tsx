@@ -83,11 +83,13 @@ function StripeCheckoutForm({
   clientSecret,
   orderId,
   intentId,
+  token,
   onSuccess,
 }: {
   clientSecret: string;
   orderId: string;
   intentId: string | null;
+  token?: string;
   onSuccess: (settled: boolean) => void;
 }) {
   const stripe = useStripe();
@@ -108,7 +110,7 @@ function StripeCheckoutForm({
     const { error, paymentIntent } = await stripe.confirmPayment({
       elements,
       confirmParams: {
-        return_url: `${window.location.origin}/pay/${orderId}`,
+        return_url: `${window.location.origin}/pay/${orderId}${token ? `?t=${encodeURIComponent(token)}` : ''}`,
       },
       redirect: "if_required",
     });
@@ -178,7 +180,7 @@ function StripeCheckoutForm({
   );
 }
 
-export function PaymentClient({ order }: { order: any }) {
+export function PaymentClient({ order, token }: { order: any; token?: string }) {
   const [notified, setNotified] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
   const [settling, setSettling] = useState(false);
@@ -322,6 +324,7 @@ export function PaymentClient({ order }: { order: any }) {
                 clientSecret={clientSecret}
                 orderId={order.id}
                 intentId={intentId}
+                token={token}
                 onSuccess={(settled) => {
                   if (settled) setPaymentSuccess(true);
                   else setSettling(true);

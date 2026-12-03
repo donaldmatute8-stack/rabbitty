@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { trpc } from "../../../lib/trpc-client";
 import { Card } from "@rabbitty/ui";
 import { QrCode, Receipt } from "lucide-react";
@@ -8,7 +9,10 @@ import { PaymentClient } from "./PaymentClient";
 
 export default function PayPage({ params }: { params: Promise<{ orderId: string }> }) {
   const { orderId } = use(params);
-  const { data, error } = trpc.payments.getOrderForPayment.useQuery({ orderId });
+  // Token firmado del enlace (sin él no se muestran datos de la cuenta).
+  const searchParams = useSearchParams();
+  const token = searchParams.get("t") ?? undefined;
+  const { data, error } = trpc.payments.getOrderForPayment.useQuery({ orderId, token });
 
   if (error) {
     return (
@@ -66,7 +70,7 @@ export default function PayPage({ params }: { params: Promise<{ orderId: string 
           </div>
         </Card>
 
-        <PaymentClient order={data.order} />
+        <PaymentClient order={data.order} token={token} />
       </div>
     </div>
   );

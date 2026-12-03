@@ -27,9 +27,8 @@ type PayContext = {
   businessName: string | null;
   total: number;
   settled: boolean;
+  flow: string | null;
 };
-
-const WEB_PAY_BASE = 'https://admin.rabbitty.me';
 
 export default function PayBillPage() {
   const params = useParams<{ orderId: string }>();
@@ -86,8 +85,6 @@ export default function PayBillPage() {
     );
   }
 
-  const webPayUrl = `${WEB_PAY_BASE}/pay/${encodeURIComponent(orderId)}`;
-
   if (authLoading) {
     return <FullScreenSpinner label="Abriendo tu cuenta…" />;
   }
@@ -99,15 +96,10 @@ export default function PayBillPage() {
         <p className="text-[11px] font-black uppercase tracking-[0.2em] text-white/40">Rabbitty Pay</p>
         <h1 className="text-xl font-black leading-tight">Inicia sesión para pagar desde la app</h1>
         <p className="max-w-xs text-xs leading-relaxed text-white/50">
-          Si no tienes cuenta o prefieres no entrar ahora, puedes pagar esta cuenta en el navegador.
+          Abre el enlace de pago que te compartió el negocio para pagar en el navegador, o inicia
+          sesión para pagar desde la app.
         </p>
-        <a
-          href={webPayUrl}
-          className="mt-1 w-full max-w-xs rounded-2xl bg-[#E91E63] px-5 py-3.5 text-sm font-black text-white no-underline"
-        >
-          Pagar en el navegador
-        </a>
-        <Link href="/login" className="text-xs font-bold text-pink-400 no-underline">
+        <Link href="/login" className="mt-1 w-full max-w-xs rounded-2xl bg-[#E91E63] px-5 py-3.5 text-center text-sm font-black text-white no-underline">
           Iniciar sesión
         </Link>
       </div>
@@ -200,7 +192,7 @@ export default function PayBillPage() {
               const res = await fetch('/api/pay/third-party/accept', {
                 method: 'POST',
                 headers: { ...(headers || {}), 'Content-Type': 'application/json' },
-                body: JSON.stringify({ orderId }),
+                body: JSON.stringify({ orderId, flow: context?.flow }),
               });
               if (!res.ok) {
                 setAcceptError('No pudimos registrar tu aceptación. Revisa tu conexión e intenta de nuevo.');

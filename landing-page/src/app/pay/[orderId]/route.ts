@@ -21,6 +21,10 @@ export async function GET(
   const base =
     process.env.RABBITTY_PAY_ADMIN_URL?.replace(/\/+$/, "") ||
     "https://admin.rabbitty.me";
-  const target = new URL(`/pay/${encodeURIComponent(orderId)}`, base);
+  const token = _req.nextUrl.searchParams.get("t");
+  const target = new URL(
+    `/pay/${encodeURIComponent(orderId)}${token ? `?t=${encodeURIComponent(token)}` : ""}`,
+    base,
+  );
   return NextResponse.redirect(target, 307);
 }

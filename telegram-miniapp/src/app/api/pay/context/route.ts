@@ -6,6 +6,7 @@ import { restaurantDb } from "@/db/restaurant";
 import { branches, orders, restaurants } from "@rabbitty/database-restaurant/schema";
 import { getAuthenticatedUser } from "@/lib/serverAuth";
 import { checkRateLimit } from "@/lib/rateLimit";
+import { signPayFlow } from "@/lib/payFlowToken";
 
 export const runtime = "nodejs";
 
@@ -93,6 +94,9 @@ export async function GET(req: NextRequest) {
         businessName,
         total: Number(order.total ?? 0),
         settled,
+        // Token de flujo (5 min): lo exige /accept para registrar la
+        // aceptación atada a esta orden y a este usuario.
+        flow: signPayFlow(order.id, caller.id),
       },
       { headers: { "Cache-Control": "no-store" } },
     );

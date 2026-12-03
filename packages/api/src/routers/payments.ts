@@ -378,21 +378,9 @@ export const paymentsRouter = router({
       })).min(2),
     }))
     .mutation(async ({ ctx, input }) => {
-      // Página PÚBLICA: solo se devuelve lo que la pantalla necesita.
-      // Antes se enviaba la fila completa (customerId, customerPhone, staffId,
-      // branchId, notas, dirección de entrega) a cualquiera con el UUID.
+      // Sólo se necesita el total de la orden para validar los splits.
       const [order] = await ctx.restaurantDb
-        .select({
-          id: orders.id,
-          status: orders.status,
-          total: orders.total,
-          subtotal: orders.subtotal,
-          tax: orders.tax,
-          tip: orders.tip,
-          orderType: orders.orderType,
-          tableId: orders.tableId,
-          createdAt: orders.createdAt,
-        })
+        .select({ id: orders.id, total: orders.total })
         .from(orders)
         .where(eq(orders.id, input.orderId));
       if (!order) throw new Error("Orden no encontrada");
@@ -507,9 +495,35 @@ export const paymentsRouter = router({
 
   // Public procedure for in-table QR payment
   getOrderForPayment: publicLimitedProcedure
-    .input(z.object({ orderId: z.string() }))
+    .input(z.object({ orderId: z.string(), token: z.string().optional() }))
     .query(async ({ ctx, input }) => {
-      const [order] = await ctx.restaurantDb.select().from(orders).where(eq(orders.id, input.orderId));
+      // Enlace firmado: sin token válido no se muestran datos de la cuenta,
+      // aunque se conozca el UUID de la orden.
+      const { verifyPayLink } = await import("../services/payLinkToken");
+      if (!verifyPayLink(input.orderId, input.token)) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Enlace de pago inválido o expirado. Pide un enlace nuevo en el negocio.",
+        });
+      }
+
+      // Página PÚBLICA: solo se devuelve lo que la pantalla necesita. Antes se
+      // enviaba la fila completa (customerId, customerPhone, staffId, branchId,
+      // notas, dirección de entrega) a cualquiera con el UUID.
+      const [order] = await ctx.restaurantDb
+        .select({
+          id: orders.id,
+          status: orders.status,
+          total: orders.total,
+          subtotal: orders.subtotal,
+          tax: orders.tax,
+          tip: orders.tip,
+          orderType: orders.orderType,
+          tableId: orders.tableId,
+          createdAt: orders.createdAt,
+        })
+        .from(orders)
+        .where(eq(orders.id, input.orderId));
       if (!order) throw new Error("Orden no encontrada");
       if (order.status === "PAID" || order.status === "VOID") throw new Error("Orden ya pagada o cancelada");
 
@@ -561,7 +575,7 @@ export const paymentsRouter = router({
 
       const { createOrGetPaymentIntent } = await import("../services/paymentCore");
 
-      return await createOrGetPaymentIntent(ctx.restaurantDb, {
+      const intent = await createOrGetPaymentIntent(ctx.restaurantDb, {
         branchId: order.branchId,
         orderId: input.orderId,
         payerUserId: effectiveUserId,
@@ -570,6 +584,18 @@ export const paymentsRouter = router({
         attemptNumber: input.attemptNumber,
         provider: input.provider,
       });
+      // El POS de Operación usa este enlace para su QR: va firmado igual que
+      // el del teclado y el de la cuenta enviada.
+      const { payUrlFor } = await import("../services/payLinkToken");
+      return {
+        ...intent,
+        payUrl: payUrlFor(
+          process.env.NEXT_PUBLIC_PAY_BASE_URL ||
+            process.env.NEXT_PUBLIC_APP_URL ||
+            "https://www.rabbitty.me",
+          input.orderId,
+        ),
+      };
     }),
 
   getPaymentIntent: publicLimitedProcedure

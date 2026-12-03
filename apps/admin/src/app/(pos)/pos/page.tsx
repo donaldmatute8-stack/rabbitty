@@ -1531,7 +1531,7 @@ export default function PosPage() {
       const defaultExpires = new Date();
       defaultExpires.setMinutes(defaultExpires.getMinutes() + 15);
       setStripePayModal({
-        payUrl: `${base}/pay/${tab.orderId}`,
+        payUrl: (intent as { payUrl?: string }).payUrl || `${base}/pay/${tab.orderId}`,
         amount: Math.round(intent.netFiatCents || 0) / 100 || tab.total,
         orderId: tab.orderId,
         expiresAt: intent.expiresAt ? new Date(intent.expiresAt) : defaultExpires,

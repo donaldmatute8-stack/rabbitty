@@ -20,13 +20,17 @@ del dueño, términos y decisión sobre los Bunz.
 | Tarjeta de terceros | Permitido (paga quien tenga el link) | carril Stripe web/app |
 | Aceptación de Términos de pago por terceros | **Hecho** (documento `pago-terceros`, v2026-12-03.1) | `packages/legal/src/documents.ts`, `src/app/pay/[orderId]/page.tsx` |
 | Evidencia de la aceptación | **Hecho** (bitácora `order_events`, versión y usuario) | `src/app/api/pay/third-party/accept/route.ts` |
+| Enlace de pago firmado con caducidad (12 h) | **Hecho**; sin token no se muestran datos | `packages/api/src/services/payLinkToken.ts` |
+| Aceptación atada al flujo (token de 5 min emitido por `/api/pay/context`) | **Hecho** | `telegram-miniapp/src/lib/payFlowToken.ts` |
 | Aprobación del **dueño** de la cuenta | **Pendiente** (el pagador declara conformidad) | — |
 | Cesión de Bunz de la compra al que paga | **Pendiente** | — |
 
 Hoy un tercero paga con tarjeta después de aceptar los Términos del Pago de Cuentas
-de Terceros; la aceptación queda registrada en la bitácora de la orden con la versión
-del documento. La aprobación explícita del dueño (notificación + aceptación) sigue
-siendo el siguiente paso.
+de Terceros. El enlace del QR/WhatsApp lleva un token firmado con caducidad (sin él no
+se muestran datos de la cuenta) y la aceptación exige un token de flujo emitido al
+consultar esa cuenta, y se registra en la bitácora con versión y usuario.
+La aprobación explícita del dueño (notificación + aceptación) sigue siendo el
+siguiente paso.
 
 ## 2. Decisiones que se necesitan (producto / legal)
 

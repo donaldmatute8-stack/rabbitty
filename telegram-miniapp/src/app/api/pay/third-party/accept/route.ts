@@ -5,6 +5,7 @@ import { restaurantDb } from "@/db/restaurant";
 import { orderEvents, orders } from "@rabbitty/database-restaurant/schema";
 import { getAuthenticatedUser } from "@/lib/serverAuth";
 import { checkRateLimit } from "@/lib/rateLimit";
+import { verifyPayFlow } from "@/lib/payFlowToken";
 
 export const runtime = "nodejs";
 
@@ -34,7 +35,16 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json().catch(() => null);
     const orderId = typeof body?.orderId === "string" ? body.orderId.trim() : "";
+    const flow = typeof body?.flow === "string" ? body.flow : "";
     if (!orderId) return NextResponse.json({ error: "orderId requerido" }, { status: 400 });
+    // Solo se registra una aceptación emitida por esta pantalla de contexto
+    // para esta orden y este usuario (evita escrituras "a ciegas").
+    if (!verifyPayFlow(orderId, caller.id, flow)) {
+      return NextResponse.json(
+        { error: "Vuelve a abrir la cuenta para aceptar los términos." },
+        { status: 409 },
+      );
+    }
 
     const [order] = await restaurantDb
       .select({
