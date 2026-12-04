@@ -18,7 +18,21 @@ export type DbSslOptions = false | { rejectUnauthorized: boolean; ca?: string };
 export function dbWantsSsl(url: string | undefined): boolean {
   if (!url) return false;
   if (/[?&]sslmode=(require|verify-ca|verify-full)/i.test(url)) return true;
-  return process.env.DATABASE_SSL === "1";
+  if (process.env.DATABASE_SSL === "1") return true;
+  // Mismo criterio que `needsSsl` del miniapp: cualquier host remoto va por
+  // TLS. Sin esto, una URL de Neon sin `sslmode` intentaba texto plano.
+  return !isLocalHost(hostOf(url));
+}
+
+function isLocalHost(host: string): boolean {
+  return (
+    !host ||
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "::1" ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal")
+  );
 }
 
 function hostOf(url: string): string {
