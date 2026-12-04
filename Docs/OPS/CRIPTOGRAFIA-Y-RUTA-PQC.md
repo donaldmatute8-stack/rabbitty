@@ -1,7 +1,8 @@
 # Criptografía, RSA-408 y ruta post-cuántica
 
 **Fecha:** 2026-12-04
-**Estado:** inventario y plan. **No se cambió criptografía en este documento.**
+**Estado:** Fase 1 (AES-GCM A) y 2FA implementadas; TLS de DB verificado en el admin.
+**Actualizado:** 2026-12-04
 **Alcance:** `www.rabbitty.me`, `app.rabbitty.me`, `admin.rabbitty.me`, base de datos y
 secretos de aplicación.
 
@@ -164,6 +165,25 @@ echo | openssl s_client -connect admin.rabbitty.me:443 -servername admin.rabbitt
 # Dependencias
 pnpm audit --audit-level=high
 ```
+
+## 8. Ejecutado (2026-12-04)
+
+- **AES-GCM Fase A**: `decryptText` acepta `v2:` (GCM autenticado) y el formato v1;
+  `encryptText` sigue escribiendo v1 para que el rollback no rompa filas. Sin
+  `ENCRYPTION_KEY` en producción se **falla** en vez de usar la clave de dev. 7 pruebas.
+- **TLS de la DB**: `dbSslOptions` con validación opt-in. El admin corre con
+  `DATABASE_SSL_VERIFY=1` y `/api/health` confirma base OK. La app (Vercel) quedó
+  temporalmente sin base al intentar validar un host cuyo certificado no coincide
+  (probable pooler de Neon); se revirtió a opt-in y el servicio se restauró.
+  **Para activarlo en la app:** usar el host directo de Neon en `CORE_DATABASE_URL` /
+  `RESTAURANT_DATABASE_URL` y añadir `DATABASE_SSL_VERIFY=1` en Vercel.
+- **2FA**: el God Admin ya estaba forzado (allowlist + cookie `god2fa`). Se añadió el
+  gate para Admin/Afiliado detrás de `ADMIN_2FA_ENFORCE=1`, la página `/setup-2fa`
+  (enrolamiento) y la cookie firmada `admin2fa`. Se corrigió `/auth/2fa`, que caía al
+  error boundary por usar `useSession` sin provider. **Para activarlo:** probar con
+  una cuenta de afiliado, luego definir `ADMIN_2FA_ENFORCE=1` en el admin.
+- **Bug corregido:** `trustedSessions.verify` aceptaba sesiones **caducadas** por una
+  comparación invertida; ahora solo acepta vigentes.
 
 ## 7. Decisiones que necesito de ti
 
