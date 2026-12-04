@@ -9,8 +9,9 @@ secretos de aplicación.
 
 ## 1. Resumen ejecutivo
 
-- **No hay RSA en el código de la aplicación.** Los únicos RSA son los certificados TLS,
-  emitidos y gestionados por Vercel y Railway, firmados con **RSA-PSS** (`sha256WithRSAEncryption`).
+- **El único RSA en código es la firma de pases Apple Wallet** (`node-forge`, PKCS#7 detached,
+  RSA con padding PKCS#1 v1.5 y **SHA-1**), además de los certificados TLS del proveedor
+  (RSA-PSS). No existe ningún oráculo de firma RSA sin padding.
 - **El ataque RSA-408 (forja de firmas RSA de 2026) no aplica a este stack.** Requiere acceso
   repetido a un oráculo de firma RSA **sin padding**; el trabajo publicado forjó firmas de
   1024 bits con ~1380 años-CPU y los propios autores indican que RSA-2048 con PKCS#1 v1.5 o PSS
@@ -39,6 +40,7 @@ secretos de aplicación.
 | 11 | Base de datos | `sslmode=require` + `rejectUnauthorized:false` | Activo | **Medio**: TLS sin verificar cadena |
 | 12 | Passkeys (God Admin y desbloqueo en app) | WebAuthn **ES256** (`@simplewebauthn`) | Parcial | Bajo; falta extender a todos los roles |
 | 13 | Blockchain/wallets | secp256k1 (ethers) | Fuera de alcance | Shor; migración es del ecosistema, no unilateral |
+| 14 | Pases Apple Wallet (`wallet/pkpass.ts`) | PKCS#7 + RSA (padding) con **SHA-1** | Activo si hay credenciales | **Medio**: SHA-1 colisionable; actualizar el digest a SHA-256 |
 
 Evidencia TLS (2026-12-04):
 
@@ -99,6 +101,15 @@ Una sola `ENCRYPTION_KEY` cifra todo (TOTP, CFDI, PII). **Acciones:** derivar su
 propósito con HKDF (`totp`, `cfdi`, `pii`), incluir `keyId` en el sobre v2 y documentar la
 rotación (nueva clave, re-cifrado perezoso, retención de la anterior para leer).
 
+### P1-3 · Pases Apple Wallet: SHA-1 → SHA-256
+
+`telegram-miniapp/src/lib/wallet/pkpass.ts` firma el manifiesto con
+`digestAlgorithm: sha1` (heredado de `signpass`). La firma usa RSA con padding, así que el
+ataque RSA-408 no aplica, pero SHA-1 está roto para colisiones. **Acción:** cambiar el digest
+del PKCS#7 a SHA-256 (el manifiesto interno sigue con SHA-1 porque lo exige el formato),
+probar en un iPhone real que Wallet acepte el pase y dejar el cambio detrás de una bandera
+para revertir sin desplegar. Mantener el resto del flujo igual.
+
 ### P1-2 · Crypto-agility en tokens
 
 Los HMAC actuales son sólidos, pero el formato no declara algoritmo/clave. **Acciones:** prefijo
@@ -134,6 +145,7 @@ romper tokens vivos.
 | 4 | AES-GCM Fase B (escritor v2) + fail-closed | Medio | 2 h | requiere Fase A en rollback |
 | 5 | Subclaves por propósito + `kid` + rotación | Medio | 4–6 h | doble lectura |
 | 6 | Versionado de tokens HMAC | Bajo | 2–3 h | aceptar v1 |
+| 6b | Pase Wallet: SHA-1 → SHA-256 | Bajo | 1 h + prueba en iPhone | bandera |
 | 7 | ML-DSA/certs PQC | Bajo (espera) | — | — |
 
 ## 6. Verificación
