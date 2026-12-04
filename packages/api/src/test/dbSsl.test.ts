@@ -24,14 +24,20 @@ describe("dbSslOptions", () => {
     expect(dbSslOptions(url)).toEqual({ rejectUnauthorized: false });
   });
 
-  it("Neon valida por defecto (CA pública de Let's Encrypt)", () => {
+  it("Neon NO se valida por defecto (cada entorno puede usar otro host)", () => {
+    const url = "postgres://u:p@ep-x.c-15.us-east-1.aws.neon.tech:5432/x?sslmode=require";
+    expect(dbSslOptions(url)).toEqual({ rejectUnauthorized: false });
+  });
+
+  it("Neon con DATABASE_SSL_VERIFY=1 sí valida", () => {
+    process.env.DATABASE_SSL_VERIFY = "1";
     const url = "postgres://u:p@ep-x.c-15.us-east-1.aws.neon.tech:5432/x?sslmode=require";
     expect(dbSslOptions(url)).toEqual({ rejectUnauthorized: true });
   });
 
   it("DATABASE_SSL_VERIFY=0 desactiva la validación (rollback)", () => {
     process.env.DATABASE_SSL_VERIFY = "0";
-    const url = "postgres://u:p@ep-x.c-15.us-east-1.aws.neon.tech:5432/x?sslmode=require";
+    const url = "postgres://u:p@ep-x.c-15.us-east-1.aws.neon.tech:5432/x?sslmode=require&x=1";
     expect(dbSslOptions(url)).toEqual({ rejectUnauthorized: false });
   });
 

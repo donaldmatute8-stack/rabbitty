@@ -31,17 +31,13 @@ function hostOf(url: string): string {
 
 export function dbSslOptions(url: string | undefined): DbSslOptions {
   if (!url || !dbWantsSsl(url)) return false;
-  // Neon sirve su certificado con Let's Encrypt (cadena pública): se puede
-  // validar sin CA propia. Verificado desde el contenedor de producción el
-  // 2026-12-04 (authorized: true). Escape hatch sin redeploy:
-  // DATABASE_SSL_VERIFY=0.
-  const neonPublicCa = hostOf(url).endsWith(".neon.tech");
+  // La validación se activa explícitamente (DATABASE_SSL_VERIFY=1 o
+  // sslmode=verify-full). No se activa por proveedor: cada entorno puede
+  // apuntar a un host distinto y un certificado que no cubra ese nombre deja
+  // la base inaccesible. El escape hatch sigue siendo DATABASE_SSL_VERIFY=0.
+  void hostOf;
   const verify =
-    process.env.DATABASE_SSL_VERIFY === "0"
-      ? false
-      : process.env.DATABASE_SSL_VERIFY === "1" ||
-        neonPublicCa ||
-        /[?&]sslmode=verify-(ca|full)/i.test(url);
+    process.env.DATABASE_SSL_VERIFY === "1" || /[?&]sslmode=verify-(ca|full)/i.test(url);
   if (!verify) return { rejectUnauthorized: false };
   const caRaw = process.env.DATABASE_SSL_CA;
   // Las variables de entorno suelen traer "\n" literales en el PEM.
