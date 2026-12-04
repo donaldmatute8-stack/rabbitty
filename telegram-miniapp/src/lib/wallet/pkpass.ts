@@ -160,8 +160,11 @@ function sha1Hex(bytes: Buffer): string {
 }
 
 /**
- * Firma PKCS#7 detached del manifiesto. SHA-1 es lo que usa `signpass` de Apple;
- * Wallet lo sigue aceptando y evita sorpresas entre versiones de iOS.
+ * Firma PKCS#7 detached del manifiesto.
+ *
+ * El DIGEST de la firma va con SHA-256 (antes SHA-1, colisionable). El
+ * `manifest.json` sigue usando SHA-1 porque así lo exige el formato del pase;
+ * lo que cambia es la firma que valida Wallet.
  */
 export function signManifest(manifestJson: string, creds: WalletCredentials): Buffer {
   const cert = forge.pki.certificateFromPem(creds.certPem);
@@ -175,7 +178,7 @@ export function signManifest(manifestJson: string, creds: WalletCredentials): Bu
   p7.addSigner({
     key,
     certificate: cert,
-    digestAlgorithm: forge.pki.oids.sha1,
+    digestAlgorithm: forge.pki.oids.sha256,
     authenticatedAttributes: [
       { type: forge.pki.oids.contentType, value: forge.pki.oids.data },
       { type: forge.pki.oids.messageDigest },
