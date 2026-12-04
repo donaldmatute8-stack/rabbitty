@@ -17,6 +17,6 @@
   "devDependencies": {
     "@rabbitty/config": "workspace:*",
     "typescript": "^5",
-    "vitest": "^3.2.6"
+    "vitest": "^4.1.12"
   }
 }

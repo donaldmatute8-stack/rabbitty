@@ -63,6 +63,7 @@ No usar `--force` sobre `main` salvo que el árbol esté limpio y se haya acorda
 | 2026-12-03 | next-auth beta.32 / @auth/core 0.41.3 | `5f5026e7` | OK · /api/auth/session null · /login 200 · Railway SUCCESS | Railway redeploy anterior |
 | 2026-12-03 | Overrides (undici, websocket-driver, vitest) | `1cb1e738` | OK · typecheck 12/12 · build 5/5 · smoke 9/9 | Railway/Vercel build anterior |
 | 2026-12-03 | maplibre-gl 5.24.1 | `4f5f0977` | OK · Vercel success · smoke 9/9 · **QA visual del mapa pendiente en dispositivo** | promote del build anterior |
+| 2026-12-04 | Cierre de riesgos de dev (vitest 4, overrides) | pendiente | typecheck 12/12 · build 5/5 · tests 334 · audit 0 críticas | Railway/Vercel build anterior |
 
 ---
 
@@ -71,11 +72,16 @@ No usar `--force` sobre `main` salvo que el árbol esté limpio y se haya acorda
 Tras esta ronda, `pnpm audit` ya no reporta críticas ni altas en dependencias de producción.
 Quedan avisos en herramientas que **no se ejecutan en el runtime**:
 
-| Paquete | Dónde | Por qué se acepta |
-|---|---|---|
-| `tinypool` (vía `vitest`) | tests | RCE solo si se controlan opciones de worker; el runner es local/CI. Subir a vitest 4 es un salto mayor que exige revisar la config. |
-| `cross-spawn` (vía `@capacitor/cli`) | build de la app nativa | Inyección solo en Windows al lanzar `.bat`; el build corre en macOS/CI. |
-| `brace-expansion`, `js-yaml` (vía `eslint`) | lint | DoS en el linter con entradas controladas por el repo. |
+Estado tras la ronda de mitigación (2026-12-04): **0 críticas** y ninguna alta en runtime.
+`vitest` subió a 4.1.12 (elimina `tinypool`), `vite` a 7.3.8 y se fijaron `cross-spawn 7.1.0`,
+`brace-expansion 1.1.20`, `js-yaml 4.3.2`, `source-map-js 1.2.2`, `browserslist 4.28.7`,
+`ws 8.23.0` y `tar 7.5.24`.
 
-Si se quiere cerrar también: vitest 4 + actualización de la cadena de ESLint en un bloque aparte,
-con las mismas pruebas. No afectan al servicio en producción.
+Quedan altas **solo de herramientas**, documentadas:
+
+| Paquete | Dónde | Por qué se acepta | Cómo se cerraría |
+|---|---|---|---|
+| `tar` (vía `@capacitor/cli`) | build de la app nativa | Exige `tar >= 8` (salto mayor) y solo procesa plantillas propias, no tarballs de terceros. | Probar `capacitor` con tar 8 en un build nativo y subir el override. |
+| `zod 4.4.1` (vía `eslint-plugin-react-hooks`) | lint | Dependencia fija de `eslint-config-next`; no se ejecuta en runtime. | Subir `eslint-plugin-react-hooks` cuando Next lo permita. |
+
+Cero críticas: `pnpm audit` ya no reporta ninguna.
