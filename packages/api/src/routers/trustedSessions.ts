@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { eq, and, lt } from "drizzle-orm";
+import { eq, and, gt } from "drizzle-orm";
 import { randomBytes } from "crypto";
 import { verify as verifyTotp } from "otplib";
 import { router, protectedProcedure, publicLimitedProcedure } from "../trpc";
@@ -48,7 +48,9 @@ export const trustedSessionsRouter = router({
         .where(and(
           eq(trustedSessions.token, input.token),
           eq(trustedSessions.userId, ctx.userId ?? ""),
-          lt(trustedSessions.expiresAt, new Date()),
+          // Un dispositivo confiable es válido MIENTRAS no expire. Antes la
+          // comparación estaba invertida y sólo aceptaba sesiones caducadas.
+          gt(trustedSessions.expiresAt, new Date()),
         ))
         .limit(1);
       if (!session) return { valid: false };

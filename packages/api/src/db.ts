@@ -2,6 +2,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as restaurantSchema from "@rabbitty/database-restaurant";
 import * as coreSchema from "@rabbitty/database-core";
+import { dbSslOptions } from "./services/dbSsl";
 
 let restaurantClient: ReturnType<typeof postgres> | null = null;
 let restaurantDbInstance: ReturnType<typeof drizzle> | null = null;
@@ -103,7 +104,7 @@ export function getRestaurantDb() {
           "Define RESTAURANT_DATABASE_URL (o CORE_DATABASE_URL / DATABASE_URL / POSTGRES_URL).",
       );
     }
-    restaurantClient = postgres(url);
+    restaurantClient = postgres(url, { ssl: dbSslOptions(url) });
     restaurantDbInstance = drizzle(restaurantClient, { schema: restaurantSchema });
     if (!migrationPromise) {
       migrationPromise = ensureRestaurantColumns(restaurantClient);
@@ -121,7 +122,7 @@ export function getCoreDb() {
           "Define CORE_DATABASE_URL (o RESTAURANT_DATABASE_URL / DATABASE_URL / POSTGRES_URL).",
       );
     }
-    coreClient = postgres(url);
+    coreClient = postgres(url, { ssl: dbSslOptions(url) });
     coreDbInstance = drizzle(coreClient, { schema: coreSchema });
   }
   return coreDbInstance;

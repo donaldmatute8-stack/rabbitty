@@ -2,14 +2,12 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
 import { trpc } from "../../../../lib/trpc-client";
 import { Button, Input, toast } from "@rabbitty/ui";
 import { Key, Fingerprint, Smartphone, Shield, CheckCircle, LogIn } from "lucide-react";
 
 export default function TwoFactorAuthPage() {
   const router = useRouter();
-  const { data: session } = useSession();
   const utils = trpc.useUtils();
 
   const [totpCode, setTotpCode] = useState("");
@@ -17,9 +15,12 @@ export default function TwoFactorAuthPage() {
   const [verifyingPasskey, setVerifyingPasskey] = useState(false);
   const [completed, setCompleted] = useState(false);
 
+  // Sin SessionProvider en este panel: el estado de la sesión se deduce del
+  // propio tRPC (protectedProcedure). Antes `useSession()` lanzaba y la página
+  // caía al error boundary.
   const checkRequirement = trpc.totp.checkRequirement.useQuery(undefined, {
-    enabled: !!session,
     retry: false,
+    refetchOnWindowFocus: false,
   });
 
   const verifyTotp = trpc.totp.verify.useMutation({
@@ -36,10 +37,8 @@ export default function TwoFactorAuthPage() {
   });
 
   useEffect(() => {
-    if (!session) {
-      router.replace("/login");
-    }
-  }, [session, router]);
+    if (checkRequirement.error) router.replace("/login");
+  }, [checkRequirement.error, router]);
 
   const handleTotpVerify = async () => {
     try {
@@ -53,6 +52,8 @@ export default function TwoFactorAuthPage() {
         });
       }
 
+      // Cookie firmada: el layout exige 2FA en esta sesión para Admin/Afiliado.
+      await fetch("/api/auth/2fa/session", { method: "POST" }).catch(() => {});
       setCompleted(true);
       toast.success("Verificación exitosa");
       setTimeout(() => router.replace("/"), 800);
@@ -99,6 +100,7 @@ export default function TwoFactorAuthPage() {
         });
       }
 
+      await fetch("/api/auth/2fa/session", { method: "POST" }).catch(() => {});
       setCompleted(true);
       toast.success("Passkey verificada");
       setTimeout(() => router.replace("/"), 800);
@@ -109,7 +111,7 @@ export default function TwoFactorAuthPage() {
     }
   };
 
-  if (!session || checkRequirement.isLoading) {
+  if (checkRequirement.isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-black">
         <div className="h-10 w-10 animate-spin rounded-full border-4 border-pink-500 border-t-transparent" />

@@ -3,6 +3,7 @@ import Resend from "next-auth/providers/resend";
 import Credentials from "next-auth/providers/credentials";
 import crypto, { createHash } from "crypto";
 import { getCoreDb } from "@rabbitty/api/db";
+import { dbSslOptions } from "@rabbitty/api/services/dbSsl";
 import { verificationTokens, users, ownedBusinesses } from "@rabbitty/database-core";
 import { isGodAdminIdentity } from "@rabbitty/api/services/god2fa";
 import { eq, sql } from "drizzle-orm";
@@ -42,9 +43,8 @@ async function getPool() {
   return new Pool({
     connectionString: NEON_URL,
     max: 3,
-    ssl: NEON_URL.includes("neon.tech") || process.env.NODE_ENV === "production"
-      ? { rejectUnauthorized: false }
-      : false,
+    // Validación opcional por entorno (sslmode=verify-full o DATABASE_SSL_VERIFY=1).
+    ssl: dbSslOptions(NEON_URL),
   });
 }
 

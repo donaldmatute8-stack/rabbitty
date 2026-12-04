@@ -1,7 +1,8 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import * as schema from './schema';
-import { resolveDbUrl, logDbResolution, needsSsl } from './config';
+import { resolveDbUrl, logDbResolution } from './config';
+import { dbSslOptions } from '@rabbitty/api/services/dbSsl';
 
 // La URL se resuelve en `./config`: si falta en runtime desplegado lanza un
 // error de configuración explícito en vez de dejar que `pg` caiga a localhost.
@@ -18,7 +19,7 @@ const dbUrl = resolved.url;
 
 export const pool = new Pool({
   connectionString: dbUrl,
-  ssl: needsSsl(dbUrl) ? { rejectUnauthorized: false } : false,
+  ssl: dbSslOptions(dbUrl),
 });
 
 export const db = drizzle(pool, { schema });

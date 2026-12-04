@@ -1,7 +1,8 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import * as schema from '@rabbitty/database-restaurant/schema';
-import { resolveDbUrl, logDbResolution, needsSsl } from './config';
+import { resolveDbUrl, logDbResolution } from './config';
+import { dbSslOptions } from '@rabbitty/api/services/dbSsl';
 
 // Ver `./config`: fail-fast si falta la URL en runtime desplegado (sin esto,
 // `pg` apunta en silencio a 127.0.0.1:5432 y el checkout/POS revientan con
@@ -24,7 +25,7 @@ const dbUrl = resolved.url;
 
 export const restaurantPool = new Pool({
   connectionString: dbUrl,
-  ssl: needsSsl(dbUrl) ? { rejectUnauthorized: false } : false,
+  ssl: dbSslOptions(dbUrl),
 });
 
 export const restaurantDb = drizzle(restaurantPool, { schema });
