@@ -56,7 +56,7 @@ paquete→app, y `@rabbitty/ui` está limpio (solo se importa a sí mismo).
 
 | Regla | Qué prohíbe | Estado |
 |---|---|---|
-| `client-imports-db` | `telegram-miniapp`, `landing-page`, `apps/pos`, `apps/kds` importando `@rabbitty/database-core`/`-restaurant` | **57 imports en 50 archivos** (baseline congelado) |
+| `client-imports-db` | `telegram-miniapp`, `landing-page`, `apps/pos`, `apps/kds` importando `@rabbitty/database-core`/`-restaurant` | **56 imports en 49 archivos** (baseline; el feed ya salió) |
 | `package-imports-app` | que un paquete importe una app | 0 violaciones |
 | `app-imports-app` | que una app importe otra app | 0 violaciones |
 | `ui-imports-business` | que `@rabbitty/ui` importe api/auth/database | 0 violaciones |
@@ -94,8 +94,9 @@ más y no cambiaría nada.
 2. **Corte 2 (hecho):** el **feed** se sirve por el gateway interno
    (`GET /api/internal/reads`, secreto servidor-a-servidor). La app responde con
    `x-feed-source: gateway` y la paridad fue exacta (mismo id y hash del catálogo).
-   El SQL directo queda como **respaldo temporal**; el corte 3 lo retira y recorta el
-   baseline.
-3. Siguiente: `business/[id]` (detalle/menú) por el mismo canal; luego pedidos y pagos.
-4. KDS por contratos/eventos.
-5. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
+3. **Corte 3 (hecho):** se retiró el SQL de respaldo del feed. Si el gateway falla se
+   sirve la última copia buena por 10 min (`x-feed-source: stale`); sin copia, 503.
+   Baseline recortado: 56 imports en 49 archivos.
+4. Siguiente: `business/[id]` (detalle/menú) por el mismo canal; luego pedidos y pagos.
+5. KDS por contratos/eventos.
+6. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
