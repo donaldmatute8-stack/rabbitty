@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { getFeedPayload } from "@rabbitty/api/services/feedRead";
 import { getBusinessPayload } from "@rabbitty/api/services/businessRead";
-import { isInternalAuthorized } from "@rabbitty/core/internalChannel";
+import { getBunzDiscoverPayload } from "@rabbitty/api/services/bunzDiscoverRead";
+import { getPosMenuPayload } from "@rabbitty/api/services/posMenuRead";
+import { internalUserId, isInternalAuthorized } from "@rabbitty/core/internalChannel";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,12 +12,16 @@ export const dynamic = "force-dynamic";
  * ── Lecturas internas (app → admin) ─────────────────────────────────────────
  *
  * Gateway de Fase 1: la app deja de consultar la base y pide estas lecturas al
- * admin con el secreto interno. Datos públicos del catálogo; la autorización es
- * servidor-a-servidor (x-pay-secret), nunca del cliente.
+ * admin con el secreto interno. La autorización es servidor-a-servidor
+ * (x-pay-secret), nunca del cliente. La identidad, cuando aplica, llega en
+ * `x-rabbitty-user` y solo después de que la app verificó su propia sesión.
  *
- *   GET /api/internal/reads                      → feed
- *   GET /api/internal/reads?kind=business&id=…   → detalle/menú
+ *   GET /api/internal/reads                        → feed
+ *   GET /api/internal/reads?kind=business&id=…     → detalle/menú
  *          (&branchId, &table, &lat, &lng se reenvían tal cual)
+ *   GET /api/internal/reads?kind=bunz&lat&lng&q    → descubrimiento Bunz
+ *          (x-rabbitty-user opcional: cambia el saldo y los canjes)
+ *   GET /api/internal/reads?kind=pos-menu&tableId= → carta por mesa
  */
 export async function GET(req: Request) {
   if (!isInternalAuthorized(req.headers)) {
@@ -24,6 +30,7 @@ export async function GET(req: Request) {
 
   const url = new URL(req.url);
   const kind = url.searchParams.get("kind") || "feed";
+  const noStore = { "cache-control": "private, no-store" } as const;
 
   try {
     if (kind === "business") {
@@ -35,9 +42,36 @@ export async function GET(req: Request) {
       if (!payload) {
         return NextResponse.json({ error: "Business not found" }, { status: 404 });
       }
-      return NextResponse.json(payload, {
-        headers: { "cache-control": "private, no-store" },
+      return NextResponse.json(payload, { headers: noStore });
+    }
+
+    if (kind === "bunz") {
+      const toNumber = (value: string | null) => {
+        const n = Number(value);
+        return Number.isFinite(n) ? n : undefined;
+      };
+      const payload = await getBunzDiscoverPayload({
+        lat: toNumber(url.searchParams.get("lat")),
+        lng: toNumber(url.searchParams.get("lng")),
+        q: url.searchParams.get("q") || "",
+        userId: internalUserId(req.headers),
       });
+      return NextResponse.json(payload, { headers: noStore });
+    }
+
+    if (kind === "pos-menu") {
+      const tableId = url.searchParams.get("tableId");
+      if (!tableId) {
+        return NextResponse.json(
+          { success: false, error: "tableId is required" },
+          { status: 400 },
+        );
+      }
+      const payload = await getPosMenuPayload(tableId);
+      if (!payload) {
+        return NextResponse.json({ success: false, error: "Mesa no encontrada" }, { status: 404 });
+      }
+      return NextResponse.json(payload, { headers: noStore });
     }
 
     if (kind !== "feed") {
@@ -45,9 +79,7 @@ export async function GET(req: Request) {
     }
 
     const payload = await getFeedPayload();
-    return NextResponse.json(payload, {
-      headers: { "cache-control": "private, no-store" },
-    });
+    return NextResponse.json(payload, { headers: noStore });
   } catch (error) {
     console.error(`[INTERNAL_READS] ${kind} falló:`, error);
     return NextResponse.json({ ok: false, error: "Lectura no disponible." }, { status: 500 });

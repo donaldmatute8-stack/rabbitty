@@ -33,3 +33,18 @@ export function isInternalAuthorized(headers: Headers): boolean {
     return false;
   }
 }
+
+/**
+ * Identidad en el canal interno.
+ *
+ * La app verifica el Bearer del Rabbitter contra su propia sesión y reenvía el
+ * `userId` ya autenticado; el admin NO lo toma de un body público. Este header
+ * solo tiene valor detrás del secreto interno (si el secreto falla, la petición
+ * se rechaza antes de leerlo).
+ */
+export const INTERNAL_USER_HEADER = "x-rabbitty-user";
+
+export function internalUserId(headers: Headers): string | null {
+  const value = (headers.get(INTERNAL_USER_HEADER) || "").trim();
+  return /^[\w.:-]{1,128}$/.test(value) ? value : null;
+}

@@ -20,8 +20,11 @@ export function internalBaseUrl(): string {
 }
 
 /** Lectura interna (Fase 1: gateway). Devuelve null si falla: el caller decide. */
-export async function callInternalRead(path: string): Promise<Record<string, unknown> | null> {
-  const result = await callInternalReadDetailed(path);
+export async function callInternalRead(
+  path: string,
+  userId?: string | null,
+): Promise<Record<string, unknown> | null> {
+  const result = await callInternalReadDetailed(path, 2500, userId);
   if (!result || result.status < 200 || result.status >= 300) return null;
   return result.body;
 }
@@ -34,12 +37,16 @@ export async function callInternalRead(path: string): Promise<Record<string, unk
 export async function callInternalReadDetailed(
   path: string,
   timeoutMs = 2500,
+  userId?: string | null,
 ): Promise<{ status: number; body: Record<string, unknown> | null } | null> {
   const secret = internalPaySecret();
   if (!secret) return null;
+  // `userId` solo viaja cuando la app ya verificó la sesión contra su Bearer.
+  const headers: Record<string, string> = { 'x-pay-secret': secret };
+  if (userId) headers['x-rabbitty-user'] = userId;
   try {
     const res = await fetch(`${internalBaseUrl()}/api/internal/${path}`, {
-      headers: { 'x-pay-secret': secret },
+      headers,
       signal: AbortSignal.timeout(timeoutMs),
       cache: 'no-store',
     });

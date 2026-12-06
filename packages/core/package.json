@@ -14,7 +14,8 @@
     "./businessCover": "./src/businessCover.ts",
     "./mapOpenState": "./src/mapOpenState.ts",
     "./openHours": "./src/openHours.ts",
-    "./internalChannel": "./src/internalChannel.ts"
+    "./internalChannel": "./src/internalChannel.ts",
+    "./searchText": "./src/searchText.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
