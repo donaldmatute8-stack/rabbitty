@@ -49,14 +49,14 @@
 | telegram-miniapp | packages/capacitor-rabbitty-scanner | 9 |
 
 **Lectura:** el `admin` es hoy el “servidor” (API + dominio + datos); la app móvil es
-su propio backend (54 imports de base en 47 archivos). No hay aristas app→app ni
+su propio backend (52 imports de base en 45 archivos). No hay aristas app→app ni
 paquete→app, y `@rabbitty/ui` está limpio (solo se importa a sí mismo).
 
 ## 3. Reglas que ahora se verifican
 
 | Regla | Qué prohíbe | Estado |
 |---|---|---|
-| `client-imports-db` | `telegram-miniapp`, `landing-page`, `apps/pos`, `apps/kds` importando `@rabbitty/database-core`/`-restaurant` | **54 imports en 47 archivos** (baseline; feed y detalle de negocio ya salieron) |
+| `client-imports-db` | `telegram-miniapp`, `landing-page`, `apps/pos`, `apps/kds` importando `@rabbitty/database-core`/`-restaurant` | **52 imports en 45 archivos** (baseline; feed, detalle, Bunz y carta por mesa ya salieron) |
 | `package-imports-app` | que un paquete importe una app | 0 violaciones |
 | `app-imports-app` | que una app importe otra app | 0 violaciones |
 | `ui-imports-business` | que `@rabbitty/ui` importe api/auth/database | 0 violaciones |
@@ -101,6 +101,11 @@ más y no cambiaría nada.
    unavailable`; un 404 del API se respeta (no se sirve copia de algo que ya no
    existe). `orderingStatus` pasó al API y la app solo lo re-exporta.
    Baseline recortado: 54 imports en 47 archivos.
-5. Siguiente: pedidos y pagos por contratos.
-6. Después: KDS por eventos.
-7. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
+5. **Corte 5 (hecho):** `bunz/discover` y `pos/menu` también se leen por el gateway.
+   Bunz reenvía la identidad ya verificada por la app (`x-rabbitty-user`, solo
+   detrás del secreto interno); la copia stale está separada por Rabbitter.
+   `searchText` pasó a `@rabbitty/core` (lo usan cliente y servidor).
+   Baseline recortado: 52 imports en 45 archivos.
+6. Siguiente: pedidos/pagos con el mismo contrato de identidad.
+7. Después: KDS por eventos.
+8. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
