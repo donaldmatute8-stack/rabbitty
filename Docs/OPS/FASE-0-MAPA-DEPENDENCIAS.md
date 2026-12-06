@@ -1,7 +1,7 @@
 # Fase 0 — Mapa de dependencias y fronteras congeladas
 
 **Fecha:** 2026-12-06
-**Estado:** ejecutado + primer corte de Fase 1 (inversión auth → api). Sin cambios de runtime.
+**Estado:** Fase 0 ejecutada; Fase 1 corte 1 (auth → core) y corte 2 (feed por gateway) desplegados.
 **Herramienta:** `packages/api/src/test/architecture/importBoundaries.test.ts` (corre en la suite normal).
 
 ---
@@ -88,10 +88,14 @@ más y no cambiaría nada.
 - La prueba también avisa (sin fallar) cuando una entrada del baseline quedó obsoleta,
   para mantenerlo en orden.
 
-## 6. Siguiente (Fase 1 en curso)
+## 6. Fase 1 en curso
 
 1. ~~Invertir `auth → api`~~ **Hecho** (`@rabbitty/core`).
-2. Gateway único para lecturas: `/api/feed` y `/api/business/[id]` dejan de consultar la
-   base y pasan por contratos del API. Después pedidos y pagos.
-3. KDS por contratos/eventos.
-4. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
+2. **Corte 2 (hecho):** el **feed** se sirve por el gateway interno
+   (`GET /api/internal/reads`, secreto servidor-a-servidor). La app responde con
+   `x-feed-source: gateway` y la paridad fue exacta (mismo id y hash del catálogo).
+   El SQL directo queda como **respaldo temporal**; el corte 3 lo retira y recorta el
+   baseline.
+3. Siguiente: `business/[id]` (detalle/menú) por el mismo canal; luego pedidos y pagos.
+4. KDS por contratos/eventos.
+5. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
