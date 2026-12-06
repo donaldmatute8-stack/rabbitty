@@ -2,10 +2,10 @@ import NextAuth from "next-auth";
 import Resend from "next-auth/providers/resend";
 import Credentials from "next-auth/providers/credentials";
 import crypto, { createHash } from "crypto";
-import { getCoreDb } from "@rabbitty/api/db";
-import { dbSslOptions } from "@rabbitty/api/services/dbSsl";
+import { getCoreDb } from "@rabbitty/core/db";
+import { dbSslOptions } from "@rabbitty/core/dbSsl";
 import { verificationTokens, users, ownedBusinesses } from "@rabbitty/database-core";
-import { isGodAdminIdentity } from "@rabbitty/api/services/god2fa";
+import { isGodAdminIdentity } from "@rabbitty/core/god2fa";
 import { eq, sql } from "drizzle-orm";
 
 if (process.env.NODE_ENV === "production") {

@@ -15,6 +15,7 @@ import baseline from "./import-boundaries-baseline.json";
  *  · package-imports-app: un paquete no importa una app.
  *  · app-imports-app: una app no importa otra app.
  *  · ui-imports-business: @rabbitty/ui no importa api/auth/database.
+ *  · auth-imports-api / core-imports-api: la base (auth/core) no depende del API.
  *
  * El admin queda fuera de la regla 1 a propósito: hoy hospeda el API/dominio
  * (monolito modular). Se moverá en la Fase 1 con el gateway.
@@ -96,6 +97,13 @@ function collectViolations(): string[] {
         }
         if (dir === "packages/ui" && UI_FORBIDDEN.includes(base)) {
           found.push(`ui-imports-business:${rel}`);
+        }
+        // La base no depende del API (inversión de Fase 1).
+        if (dir === "packages/auth" && base === "@rabbitty/api") {
+          found.push(`auth-imports-api:${rel}`);
+        }
+        if (dir === "packages/core" && base === "@rabbitty/api") {
+          found.push(`core-imports-api:${rel}`);
         }
       }
     }

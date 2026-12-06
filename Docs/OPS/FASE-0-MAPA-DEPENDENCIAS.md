@@ -1,7 +1,7 @@
 # Fase 0 — Mapa de dependencias y fronteras congeladas
 
 **Fecha:** 2026-12-06
-**Estado:** ejecutado. Sin cambios de runtime.
+**Estado:** ejecutado + primer corte de Fase 1 (inversión auth → api). Sin cambios de runtime.
 **Herramienta:** `packages/api/src/test/architecture/importBoundaries.test.ts` (corre en la suite normal).
 
 ---
@@ -32,11 +32,14 @@
 | apps/pos | packages/auth | 4 |
 | apps/pos | packages/ui | 18 |
 | landing-page | packages/legal | 3 |
-| packages/api | packages/database-core | 75 |
-| packages/api | packages/database-restaurant | 120 |
+| packages/api | packages/core | 4 |
+| packages/api | packages/database-core | 74 |
+| packages/api | packages/database-restaurant | 119 |
+| packages/core | packages/database-core | 1 |
+| packages/core | packages/database-restaurant | 1 |
 | packages/api | packages/events | 14 |
 | packages/api | packages/legal | 5 |
-| packages/auth | packages/api | 3 |
+| packages/auth | packages/core | 3 |
 | telegram-miniapp | packages/database-core | 3 |
 | telegram-miniapp | packages/database-restaurant | 53 |
 | telegram-miniapp | packages/api | 35 |
@@ -57,6 +60,7 @@ paquete→app, y `@rabbitty/ui` está limpio (solo se importa a sí mismo).
 | `package-imports-app` | que un paquete importe una app | 0 violaciones |
 | `app-imports-app` | que una app importe otra app | 0 violaciones |
 | `ui-imports-business` | que `@rabbitty/ui` importe api/auth/database | 0 violaciones |
+| `auth-imports-api` / `core-imports-api` | que la base dependa del API | 0 violaciones (invertida en Fase 1) |
 
 El **admin queda fuera de la regla 1 a propósito**: hoy hospeda el API y el dominio.
 Se moverá en la Fase 1 (gateway). Si se aplicara hoy, el baseline sería de 64 imports
@@ -66,9 +70,10 @@ más y no cambiaría nada.
 
 1. **La app móvil es su propio backend** (49 archivos con SQL directo). Es el objetivo
    principal del gateway: cada ruta debe pasar a un contrato del API.
-2. **Dependencia invertida `packages/auth → packages/api`** (3 imports: `getCoreDb`,
-   `god2fa`, `crypto`). Auth debería estar por debajo del API. Se resuelve moviendo esos
-   helpers a un paquete base (`@rabbitty/core` o `@rabbitty/services`).
+2. ~~Dependencia invertida `packages/auth → packages/api`~~ **Resuelto (Fase 1, corte 1):**
+   `getCoreDb`, `crypto`, `god2fa` y `dbSsl` viven en `@rabbitty/core`; auth y api
+   dependen de core y ya no hay arista auth → api. `@rabbitty/api` mantiene
+   re-exports para no tocar a los consumidores.
 3. **`apps/kds` con acceso directo a la base** (1 import) y 9 al API; el KDS puede vivir
    solo con contratos y eventos.
 4. **`packages/api/routers/pos.ts` ~4.8k líneas**: señal de que el dominio POS necesita
@@ -83,10 +88,10 @@ más y no cambiaría nada.
 - La prueba también avisa (sin fallar) cuando una entrada del baseline quedó obsoleta,
   para mantenerlo en orden.
 
-## 6. Siguiente (Fase 1, cuando lo indiques)
+## 6. Siguiente (Fase 1 en curso)
 
-1. Gateway único: la app deja de leer/escribir la DB; primero las lecturas del feed y
-   catálogo (menor riesgo), después pedidos y pagos.
-2. Invertir `auth → api`: mover `getCoreDb`/`crypto`/`god2fa` a un paquete base.
+1. ~~Invertir `auth → api`~~ **Hecho** (`@rabbitty/core`).
+2. Gateway único para lecturas: `/api/feed` y `/api/business/[id]` dejan de consultar la
+   base y pasan por contratos del API. Después pedidos y pagos.
 3. KDS por contratos/eventos.
 4. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.

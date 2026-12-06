@@ -34,7 +34,8 @@
     "postgres": "^3.4.5",
     "qrcode": "^1.5.4",
     "stripe": "^23.0.1",
-    "zod": "^3.25.76"
+    "zod": "^3.25.76",
+    "@rabbitty/core": "workspace:*"
   },
   "peerDependencies": {
     "next": "^16"

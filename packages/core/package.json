@@ -1,0 +1,24 @@
+{
+  "name": "@rabbitty/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./db": "./src/db.ts",
+    "./crypto": "./src/crypto.ts",
+    "./god2fa": "./src/god2fa.ts",
+    "./dbSsl": "./src/dbSsl.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@rabbitty/database-core": "workspace:*",
+    "@rabbitty/database-restaurant": "workspace:*",
+    "drizzle-orm": "^0.45.2",
+    "postgres": "^3.4.5"
+  }
+}
