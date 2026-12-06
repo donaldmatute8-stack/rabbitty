@@ -32,6 +32,18 @@ check "feed" 200 "https://app.rabbitty.me/api/feed"
 FEED_SRC=$(curl -s -D - -o /dev/null -m 25 "https://app.rabbitty.me/api/feed" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-feed-source"{print $2}' | tail -1)
 printf "  info  %-34s %s\n" "feed source" "${FEED_SRC:-?}"
 
+# Detalle de negocio por el gateway: se toma el primer id del feed para no
+# fijar un negocio concreto en el script.
+BIZ_ID=$(curl -s -m 25 "https://app.rabbitty.me/api/feed" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);process.stdout.write(j.data?.[0]?.id||"")}catch{}})')
+if [ -n "$BIZ_ID" ]; then
+  check "business detalle" 200 "https://app.rabbitty.me/api/business/$BIZ_ID"
+  BIZ_SRC=$(curl -s -D - -o /dev/null -m 25 "https://app.rabbitty.me/api/business/$BIZ_ID" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-business-source"{print $2}' | tail -1)
+  printf "  info  %-34s %s\n" "business source" "${BIZ_SRC:-?}"
+else
+  printf "  FAIL  %-34s %s\n" "business detalle" "sin id en el feed"
+  FAIL=1
+fi
+
 echo "── Admin ──"
 check "home" 200 "https://admin.rabbitty.me/"
 check "pos" 200 "https://admin.rabbitty.me/pos"
