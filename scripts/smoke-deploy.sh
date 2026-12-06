@@ -45,6 +45,8 @@ if [ -n "$BIZ_ID" ]; then
   check "pay capabilities" 200 "https://app.rabbitty.me/api/pay/capabilities?businessId=$BIZ_ID"
   CAPS_SRC=$(curl -s -D - -o /dev/null -m 25 "https://app.rabbitty.me/api/pay/capabilities?businessId=$BIZ_ID" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-pay-caps-source"{print $2}' | tail -1)
   printf "  info  %-34s %s\n" "pay caps source" "${CAPS_SRC:-?}"
+  check "orders activos 401" 401 "https://app.rabbitty.me/api/orders/active"
+  check "seguimiento 404" 404 "https://app.rabbitty.me/api/track/00000000-0000-4000-8000-000000000000"
 else
   printf "  FAIL  %-34s %s\n" "business detalle" "sin id en el feed"
   FAIL=1
