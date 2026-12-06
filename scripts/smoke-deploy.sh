@@ -42,6 +42,9 @@ if [ -n "$BIZ_ID" ]; then
   check "bunz discover" 200 "https://app.rabbitty.me/api/bunz/discover?lat=19.4326&lng=-99.1332"
   BUNZ_SRC=$(curl -s -D - -o /dev/null -m 25 "https://app.rabbitty.me/api/bunz/discover?lat=19.4326&lng=-99.1332" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-bunz-source"{print $2}' | tail -1)
   printf "  info  %-34s %s\n" "bunz source" "${BUNZ_SRC:-?}"
+  check "pay capabilities" 200 "https://app.rabbitty.me/api/pay/capabilities?businessId=$BIZ_ID"
+  CAPS_SRC=$(curl -s -D - -o /dev/null -m 25 "https://app.rabbitty.me/api/pay/capabilities?businessId=$BIZ_ID" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-pay-caps-source"{print $2}' | tail -1)
+  printf "  info  %-34s %s\n" "pay caps source" "${CAPS_SRC:-?}"
 else
   printf "  FAIL  %-34s %s\n" "business detalle" "sin id en el feed"
   FAIL=1

@@ -49,14 +49,14 @@
 | telegram-miniapp | packages/capacitor-rabbitty-scanner | 9 |
 
 **Lectura:** el `admin` es hoy el “servidor” (API + dominio + datos); la app móvil es
-su propio backend (52 imports de base en 45 archivos). No hay aristas app→app ni
+su propio backend (50 imports de base en 43 archivos). No hay aristas app→app ni
 paquete→app, y `@rabbitty/ui` está limpio (solo se importa a sí mismo).
 
 ## 3. Reglas que ahora se verifican
 
 | Regla | Qué prohíbe | Estado |
 |---|---|---|
-| `client-imports-db` | `telegram-miniapp`, `landing-page`, `apps/pos`, `apps/kds` importando `@rabbitty/database-core`/`-restaurant` | **52 imports en 45 archivos** (baseline; feed, detalle, Bunz y carta por mesa ya salieron) |
+| `client-imports-db` | `telegram-miniapp`, `landing-page`, `apps/pos`, `apps/kds` importando `@rabbitty/database-core`/`-restaurant` | **50 imports en 43 archivos** (baseline; feed, detalle, Bunz, carta, capacidades de pago y pase ya salieron) |
 | `package-imports-app` | que un paquete importe una app | 0 violaciones |
 | `app-imports-app` | que una app importe otra app | 0 violaciones |
 | `ui-imports-business` | que `@rabbitty/ui` importe api/auth/database | 0 violaciones |
@@ -106,6 +106,11 @@ más y no cambiaría nada.
    detrás del secreto interno); la copia stale está separada por Rabbitter.
    `searchText` pasó a `@rabbitty/core` (lo usan cliente y servidor).
    Baseline recortado: 52 imports en 45 archivos.
-6. Siguiente: pedidos/pagos con el mismo contrato de identidad.
-7. Después: KDS por eventos.
-8. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
+6. **Corte 6 (hecho):** `pay/capabilities` y `rabbit-chair/slot` se leen por el
+   gateway. Capacidades es fail-closed (si no hay datos, el carrito deja la
+   tarjeta oculta y el checkout sigue recalculando); el pase reenvía la
+   identidad verificada y su copia stale está separada por Rabbitter.
+   Baseline recortado: 50 imports en 43 archivos.
+7. Siguiente: pedidos activos y seguimiento (identidad), después historial.
+8. Después: KDS por eventos.
+9. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
