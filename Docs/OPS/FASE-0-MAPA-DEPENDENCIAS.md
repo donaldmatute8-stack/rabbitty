@@ -49,14 +49,14 @@
 | telegram-miniapp | packages/capacitor-rabbitty-scanner | 9 |
 
 **Lectura:** el `admin` es hoy el “servidor” (API + dominio + datos); la app móvil es
-su propio backend (56 imports de base en 49 archivos). No hay aristas app→app ni
+su propio backend (54 imports de base en 47 archivos). No hay aristas app→app ni
 paquete→app, y `@rabbitty/ui` está limpio (solo se importa a sí mismo).
 
 ## 3. Reglas que ahora se verifican
 
 | Regla | Qué prohíbe | Estado |
 |---|---|---|
-| `client-imports-db` | `telegram-miniapp`, `landing-page`, `apps/pos`, `apps/kds` importando `@rabbitty/database-core`/`-restaurant` | **56 imports en 49 archivos** (baseline; el feed ya salió) |
+| `client-imports-db` | `telegram-miniapp`, `landing-page`, `apps/pos`, `apps/kds` importando `@rabbitty/database-core`/`-restaurant` | **54 imports en 47 archivos** (baseline; feed y detalle de negocio ya salieron) |
 | `package-imports-app` | que un paquete importe una app | 0 violaciones |
 | `app-imports-app` | que una app importe otra app | 0 violaciones |
 | `ui-imports-business` | que `@rabbitty/ui` importe api/auth/database | 0 violaciones |
@@ -96,7 +96,11 @@ más y no cambiaría nada.
    `x-feed-source: gateway` y la paridad fue exacta (mismo id y hash del catálogo).
 3. **Corte 3 (hecho):** se retiró el SQL de respaldo del feed. Si el gateway falla se
    sirve la última copia buena por 10 min (`x-feed-source: stale`); sin copia, 503.
-   Baseline recortado: 56 imports en 49 archivos.
-4. Siguiente: `business/[id]` (detalle/menú) por el mismo canal; luego pedidos y pagos.
-5. KDS por contratos/eventos.
-6. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
+4. **Corte 4 (hecho):** el **detalle de negocio** (`business/[id]`) también se lee por
+   el gateway (`kind=business`). La app responde `x-business-source: gateway|stale|
+   unavailable`; un 404 del API se respeta (no se sirve copia de algo que ya no
+   existe). `orderingStatus` pasó al API y la app solo lo re-exporta.
+   Baseline recortado: 54 imports en 47 archivos.
+5. Siguiente: pedidos y pagos por contratos.
+6. Después: KDS por eventos.
+7. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
