@@ -14,6 +14,28 @@ import crypto from 'crypto';
  */
 const PAY_INTERNAL_URL = process.env.PAY_INTERNAL_URL || 'https://admin.rabbitty.me/api/internal/pay';
 
+/** Base del canal interno (sin la ruta de pagos). */
+export function internalBaseUrl(): string {
+  return PAY_INTERNAL_URL.replace(/\/api\/internal\/pay\/?$/, '');
+}
+
+/** Lectura interna (Fase 1: gateway). Devuelve null si falla: el caller decide. */
+export async function callInternalRead(path: string): Promise<Record<string, unknown> | null> {
+  const secret = internalPaySecret();
+  if (!secret) return null;
+  try {
+    const res = await fetch(`${internalBaseUrl()}/api/internal/${path}`, {
+      headers: { 'x-pay-secret': secret },
+      signal: AbortSignal.timeout(2500),
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    return (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  } catch {
+    return null;
+  }
+}
+
 export function internalPaySecret(): string {
   if (process.env.PAY_INTERNAL_SECRET) return process.env.PAY_INTERNAL_SECRET;
   if (process.env.RATING_INTERNAL_SECRET) return process.env.RATING_INTERNAL_SECRET;

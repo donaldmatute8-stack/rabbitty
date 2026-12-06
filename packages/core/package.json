@@ -10,7 +10,11 @@
     "./db": "./src/db.ts",
     "./crypto": "./src/crypto.ts",
     "./god2fa": "./src/god2fa.ts",
-    "./dbSsl": "./src/dbSsl.ts"
+    "./dbSsl": "./src/dbSsl.ts",
+    "./businessCover": "./src/businessCover.ts",
+    "./mapOpenState": "./src/mapOpenState.ts",
+    "./openHours": "./src/openHours.ts",
+    "./internalChannel": "./src/internalChannel.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

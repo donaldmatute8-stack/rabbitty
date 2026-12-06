@@ -8,10 +8,15 @@ import { branches, restaurants, cashShifts } from '@rabbitty/database-restaurant
 import { resolveBusinessCover } from '@/lib/businessCover';
 import { isBusinessOpen } from '@/lib/chat';
 import { resolveMapOpenState } from '@/lib/mapOpenState';
+import { callInternalRead } from '@/lib/internalPay';
 
 // H-COVER-SSOT: el feed es dato vivo (cover/negocios cambian). Sin esto Next
 // puede servir la respuesta cacheada del build y la portada nueva no aparece.
 export const dynamic = 'force-dynamic';
+
+const FEED_CACHE_HEADERS = {
+  'cache-control': 'public, max-age=30, s-maxage=60, stale-while-revalidate=300',
+} as const;
 
 const parseSafeJson = <T>(str: string | null | undefined, fallback: T): T => {
   if (!str) return fallback;
@@ -24,6 +29,17 @@ const parseSafeJson = <T>(str: string | null | undefined, fallback: T): T => {
 
 export async function GET() {
   try {
+    // ── Fase 1: gateway ────────────────────────────────────────────────────
+    // La lectura vive en el API (canal interno servidor-a-servidor). Si falla,
+    // se conserva el SQL directo como respaldo hasta retirarlo en el corte 3.
+    const gateway = await callInternalRead('reads');
+    // `data.length > 0` evita servir un feed vacío si el API apunta a otra base.
+    if (gateway && gateway.success === true && Array.isArray(gateway.data) && gateway.data.length > 0) {
+      return NextResponse.json(gateway, {
+        headers: { ...FEED_CACHE_HEADERS, 'x-feed-source': 'gateway' },
+      });
+    }
+
     // Los negocios sandbox (demo, pruebas del fundador) viven en la misma tabla
     // pero NO son parte del catálogo público. Antes Ka13 y Bull Box aparecían a
     // usuarios reales porque solo se filtraba por status.
@@ -160,11 +176,7 @@ export async function GET() {
     return NextResponse.json(
       { success: true, data: feedItems },
       {
-        headers: {
-          // El catálogo cambia poco; cachear 30 s en navegador y 60 s en CDN
-          // evita reenviar cientos de KB en cada apertura del mapa.
-          "cache-control": "public, max-age=30, s-maxage=60, stale-while-revalidate=300",
-        },
+        headers: { ...FEED_CACHE_HEADERS, 'x-feed-source': 'fallback' },
       },
     );
   } catch (error: unknown) {
