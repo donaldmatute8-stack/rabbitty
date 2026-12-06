@@ -5,9 +5,12 @@ import * as coreSchema from "@rabbitty/database-core";
 import { dbSslOptions } from "./dbSsl";
 
 let restaurantClient: ReturnType<typeof postgres> | null = null;
-let restaurantDbInstance: ReturnType<typeof drizzle> | null = null;
+// Los tipos de `drizzle` se declaran con el esquema: si se anota como
+// `ReturnType<typeof drizzle>` a secas, `db.query` queda como `{}` y se pierden
+// las consultas relacionales (ownedBusinesses, restaurants, …).
+let restaurantDbInstance: ReturnType<typeof drizzle<typeof restaurantSchema>> | null = null;
 let coreClient: ReturnType<typeof postgres> | null = null;
-let coreDbInstance: ReturnType<typeof drizzle> | null = null;
+let coreDbInstance: ReturnType<typeof drizzle<typeof coreSchema>> | null = null;
 
 let migrationPromise: Promise<void> | null = null;
 

@@ -2,6 +2,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as restaurantSchema from "@rabbitty/database-restaurant";
 import { seed as seedRestaurantDb } from "@rabbitty/database-restaurant/seed";
+import type { Context } from "../trpc";
 
 let client: ReturnType<typeof postgres> | null = null;
 let seeded = false;
@@ -32,7 +33,9 @@ export async function createTestContext() {
     userId: "test-user",
     user: { id: "test-user", name: "Test", email: "test@rabbitty.me" },
     restaurantDb: db,
-    coreDb: db,
+    // Las pruebas viven en una sola base (mismo Neon): se reutiliza la conexión
+    // del restaurante para las lecturas core. El cast es solo de tipos.
+    coreDb: db as unknown as Context["coreDb"],
     branchId: process.env.BRANCH_ID ?? "b1",
   };
 }

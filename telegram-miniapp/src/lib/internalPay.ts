@@ -21,16 +21,30 @@ export function internalBaseUrl(): string {
 
 /** Lectura interna (Fase 1: gateway). Devuelve null si falla: el caller decide. */
 export async function callInternalRead(path: string): Promise<Record<string, unknown> | null> {
+  const result = await callInternalReadDetailed(path);
+  if (!result || result.status < 200 || result.status >= 300) return null;
+  return result.body;
+}
+
+/**
+ * Igual que `callInternalRead` pero conserva el estado HTTP: el detalle de
+ * negocio distingue "no existe" (404) de "gateway caído", para no servir una
+ * copia vieja de un negocio que ya no está.
+ */
+export async function callInternalReadDetailed(
+  path: string,
+  timeoutMs = 2500,
+): Promise<{ status: number; body: Record<string, unknown> | null } | null> {
   const secret = internalPaySecret();
   if (!secret) return null;
   try {
     const res = await fetch(`${internalBaseUrl()}/api/internal/${path}`, {
       headers: { 'x-pay-secret': secret },
-      signal: AbortSignal.timeout(2500),
+      signal: AbortSignal.timeout(timeoutMs),
       cache: 'no-store',
     });
-    if (!res.ok) return null;
-    return (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    return { status: res.status, body };
   } catch {
     return null;
   }
