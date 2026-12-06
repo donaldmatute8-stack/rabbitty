@@ -109,6 +109,11 @@ DOCS/*
 # Conceptos de producto (experiencias y lanzamientos): sí se versiona
 !DOCS/CONCEPTOS/
 !Docs/CONCEPTOS/
+# Merch Intelligence: documento local (su README pide no subirlo)
+DOCS/CONCEPTOS/MERCH-INTELLIGENCE/
+Docs/CONCEPTOS/MERCH-INTELLIGENCE/
+# Capturas de verificación (artefactos, no fuente)
+telegram-miniapp/screenshots/
 MB-REFERENCE.md
 \!LEEME.md
 
