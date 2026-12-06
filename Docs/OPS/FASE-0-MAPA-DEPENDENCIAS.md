@@ -1,0 +1,92 @@
+# Fase 0 — Mapa de dependencias y fronteras congeladas
+
+**Fecha:** 2026-12-06
+**Estado:** ejecutado. Sin cambios de runtime.
+**Herramienta:** `packages/api/src/test/architecture/importBoundaries.test.ts` (corre en la suite normal).
+
+---
+
+## 1. Qué se hizo
+
+1. **Mapa de dependencias real** entre apps y paquetes del monorepo (escaneo de imports
+   estáticos, dinámicos y `require` en `src/`).
+2. **Trinquete de fronteras** en CI: las apps cliente ya no pueden agregar acceso directo
+   a la base; las violaciones actuales están en un baseline y **solo pueden encoger**.
+3. **Regla documentada** y verificada con una prueba real: al agregar un import de
+   `@rabbitty/database-core` en `telegram-miniapp`, la suite falla con el archivo exacto.
+
+## 2. Mapa actual (conteo de imports por arista)
+
+| Desde | Hacia | Imports |
+|---|---|---|
+| apps/admin | packages/api | 136 |
+| apps/admin | packages/database-core | 41 |
+| apps/admin | packages/database-restaurant | 23 |
+| apps/admin | packages/auth | 25 |
+| apps/admin | packages/ui | 115 |
+| apps/kds | packages/api | 9 |
+| apps/kds | packages/auth | 6 |
+| apps/kds | packages/database-restaurant | 1 |
+| apps/kds | packages/events | 1 |
+| apps/pos | packages/api | 4 |
+| apps/pos | packages/auth | 4 |
+| apps/pos | packages/ui | 18 |
+| landing-page | packages/legal | 3 |
+| packages/api | packages/database-core | 75 |
+| packages/api | packages/database-restaurant | 120 |
+| packages/api | packages/events | 14 |
+| packages/api | packages/legal | 5 |
+| packages/auth | packages/api | 3 |
+| telegram-miniapp | packages/database-core | 3 |
+| telegram-miniapp | packages/database-restaurant | 53 |
+| telegram-miniapp | packages/api | 35 |
+| telegram-miniapp | packages/events | 4 |
+| telegram-miniapp | packages/legal | 3 |
+| telegram-miniapp | packages/ui | 19 |
+| telegram-miniapp | packages/capacitor-rabbitty-scanner | 9 |
+
+**Lectura:** el `admin` es hoy el “servidor” (API + dominio + datos); la app móvil es
+su propio backend (56 imports de base en 49 archivos). No hay aristas app→app ni
+paquete→app, y `@rabbitty/ui` está limpio (solo se importa a sí mismo).
+
+## 3. Reglas que ahora se verifican
+
+| Regla | Qué prohíbe | Estado |
+|---|---|---|
+| `client-imports-db` | `telegram-miniapp`, `landing-page`, `apps/pos`, `apps/kds` importando `@rabbitty/database-core`/`-restaurant` | **57 imports en 50 archivos** (baseline congelado) |
+| `package-imports-app` | que un paquete importe una app | 0 violaciones |
+| `app-imports-app` | que una app importe otra app | 0 violaciones |
+| `ui-imports-business` | que `@rabbitty/ui` importe api/auth/database | 0 violaciones |
+
+El **admin queda fuera de la regla 1 a propósito**: hoy hospeda el API y el dominio.
+Se moverá en la Fase 1 (gateway). Si se aplicara hoy, el baseline sería de 64 imports
+más y no cambiaría nada.
+
+## 4. Deuda estructural detectada (para Fase 1)
+
+1. **La app móvil es su propio backend** (49 archivos con SQL directo). Es el objetivo
+   principal del gateway: cada ruta debe pasar a un contrato del API.
+2. **Dependencia invertida `packages/auth → packages/api`** (3 imports: `getCoreDb`,
+   `god2fa`, `crypto`). Auth debería estar por debajo del API. Se resuelve moviendo esos
+   helpers a un paquete base (`@rabbitty/core` o `@rabbitty/services`).
+3. **`apps/kds` con acceso directo a la base** (1 import) y 9 al API; el KDS puede vivir
+   solo con contratos y eventos.
+4. **`packages/api/routers/pos.ts` ~4.8k líneas**: señal de que el dominio POS necesita
+   separarse por casos de uso (no por servicio) antes de extraerlo.
+
+## 5. Cómo se usa el trinquete
+
+- Correr la suite (`pnpm --filter @rabbitty/api test`). Si una app cliente agrega un
+  import de base, falla con `client-imports-db:<archivo>`.
+- Para cerrar una frontera ya existente: mueve el archivo al API, corre la suite y
+  **recorta** `import-boundaries-baseline.json`. Nunca agregues entradas nuevas.
+- La prueba también avisa (sin fallar) cuando una entrada del baseline quedó obsoleta,
+  para mantenerlo en orden.
+
+## 6. Siguiente (Fase 1, cuando lo indiques)
+
+1. Gateway único: la app deja de leer/escribir la DB; primero las lecturas del feed y
+   catálogo (menor riesgo), después pedidos y pagos.
+2. Invertir `auth → api`: mover `getCoreDb`/`crypto`/`god2fa` a un paquete base.
+3. KDS por contratos/eventos.
+4. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
