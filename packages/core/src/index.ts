@@ -7,3 +7,4 @@ export * from './mapOpenState';
 export * from './openHours';
 export * from './internalChannel';
 export * from './searchText';
+export * from './describeError';

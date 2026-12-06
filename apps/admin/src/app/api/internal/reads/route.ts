@@ -5,6 +5,8 @@ import { getBunzDiscoverPayload } from "@rabbitty/api/services/bunzDiscoverRead"
 import { getPosMenuPayload } from "@rabbitty/api/services/posMenuRead";
 import { getPayCapabilitiesPayload } from "@rabbitty/api/services/payCapabilities";
 import { getRabbitChairSlotPayload } from "@rabbitty/api/services/rabbitChairSlot";
+import { getOrdersActivePayload } from "@rabbitty/api/services/ordersActiveRead";
+import { getTrackPayload } from "@rabbitty/api/services/trackRead";
 import { internalUserId, isInternalAuthorized } from "@rabbitty/core/internalChannel";
 
 export const runtime = "nodejs";
@@ -27,6 +29,9 @@ export const dynamic = "force-dynamic";
  *   GET /api/internal/reads?kind=pay-capabilities&businessId= → rieles de pago
  *   GET /api/internal/reads?kind=rabbit-chair-slot&activationId=
  *          (x-rabbitty-user obligatorio: el pase es de ese Rabbitter)
+ *   GET /api/internal/reads?kind=orders-active
+ *          (x-rabbitty-user obligatorio: solo sus pedidos)
+ *   GET /api/internal/reads?kind=track&orderId= → seguimiento público
  */
 export async function GET(req: Request) {
   if (!isInternalAuthorized(req.headers)) {
@@ -61,6 +66,30 @@ export async function GET(req: Request) {
         q: url.searchParams.get("q") || "",
         userId: internalUserId(req.headers),
       });
+      return NextResponse.json(payload, { headers: noStore });
+    }
+
+    if (kind === "orders-active") {
+      const userId = internalUserId(req.headers);
+      if (!userId) {
+        return NextResponse.json(
+          { success: false, error: "No autenticado" },
+          { status: 401 },
+        );
+      }
+      const payload = await getOrdersActivePayload(userId);
+      return NextResponse.json(payload, { headers: noStore });
+    }
+
+    if (kind === "track") {
+      const orderId = url.searchParams.get("orderId")?.trim() || "";
+      if (!orderId) {
+        return NextResponse.json({ error: "Pedido no encontrado" }, { status: 404 });
+      }
+      const payload = await getTrackPayload(orderId);
+      if (!payload) {
+        return NextResponse.json({ error: "Pedido no encontrado" }, { status: 404 });
+      }
       return NextResponse.json(payload, { headers: noStore });
     }
 

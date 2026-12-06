@@ -15,7 +15,8 @@
     "./mapOpenState": "./src/mapOpenState.ts",
     "./openHours": "./src/openHours.ts",
     "./internalChannel": "./src/internalChannel.ts",
-    "./searchText": "./src/searchText.ts"
+    "./searchText": "./src/searchText.ts",
+    "./describeError": "./src/describeError.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
