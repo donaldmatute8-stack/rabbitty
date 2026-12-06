@@ -3,6 +3,8 @@ import { getFeedPayload } from "@rabbitty/api/services/feedRead";
 import { getBusinessPayload } from "@rabbitty/api/services/businessRead";
 import { getBunzDiscoverPayload } from "@rabbitty/api/services/bunzDiscoverRead";
 import { getPosMenuPayload } from "@rabbitty/api/services/posMenuRead";
+import { getPayCapabilitiesPayload } from "@rabbitty/api/services/payCapabilities";
+import { getRabbitChairSlotPayload } from "@rabbitty/api/services/rabbitChairSlot";
 import { internalUserId, isInternalAuthorized } from "@rabbitty/core/internalChannel";
 
 export const runtime = "nodejs";
@@ -22,6 +24,9 @@ export const dynamic = "force-dynamic";
  *   GET /api/internal/reads?kind=bunz&lat&lng&q    → descubrimiento Bunz
  *          (x-rabbitty-user opcional: cambia el saldo y los canjes)
  *   GET /api/internal/reads?kind=pos-menu&tableId= → carta por mesa
+ *   GET /api/internal/reads?kind=pay-capabilities&businessId= → rieles de pago
+ *   GET /api/internal/reads?kind=rabbit-chair-slot&activationId=
+ *          (x-rabbitty-user obligatorio: el pase es de ese Rabbitter)
  */
 export async function GET(req: Request) {
   if (!isInternalAuthorized(req.headers)) {
@@ -56,6 +61,25 @@ export async function GET(req: Request) {
         q: url.searchParams.get("q") || "",
         userId: internalUserId(req.headers),
       });
+      return NextResponse.json(payload, { headers: noStore });
+    }
+
+    if (kind === "pay-capabilities") {
+      const businessId = url.searchParams.get("businessId")?.trim() || null;
+      const payload = await getPayCapabilitiesPayload(businessId);
+      return NextResponse.json(payload, { headers: noStore });
+    }
+
+    if (kind === "rabbit-chair-slot") {
+      const userId = internalUserId(req.headers);
+      if (!userId) {
+        return NextResponse.json({ error: "No autenticado" }, { status: 401 });
+      }
+      const activationId = url.searchParams.get("activationId")?.trim() || "";
+      if (!activationId) {
+        return NextResponse.json({ error: "activationId requerido" }, { status: 400 });
+      }
+      const payload = await getRabbitChairSlotPayload(userId, activationId);
       return NextResponse.json(payload, { headers: noStore });
     }
 
