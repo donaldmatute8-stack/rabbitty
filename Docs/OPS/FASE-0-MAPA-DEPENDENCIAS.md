@@ -49,14 +49,14 @@
 | telegram-miniapp | packages/capacitor-rabbitty-scanner | 9 |
 
 **Lectura:** el `admin` es hoy el “servidor” (API + dominio + datos); la app móvil es
-su propio backend (45 imports de base en 38 archivos). No hay aristas app→app ni
+su propio backend (43 imports de base en 37 archivos). No hay aristas app→app ni
 paquete→app, y `@rabbitty/ui` está limpio (solo se importa a sí mismo).
 
 ## 3. Reglas que ahora se verifican
 
 | Regla | Qué prohíbe | Estado |
 |---|---|---|
-| `client-imports-db` | `telegram-miniapp`, `landing-page`, `apps/pos`, `apps/kds` importando `@rabbitty/database-core`/`-restaurant` | **45 imports en 38 archivos** (baseline; feed, detalle, Bunz, carta, capacidades, pase, pedidos activos, seguimiento, pagos e historial ya salieron) |
+| `client-imports-db` | `telegram-miniapp`, `landing-page`, `apps/pos`, `apps/kds` importando `@rabbitty/database-core`/`-restaurant` | **43 imports en 37 archivos** (baseline; todas las lecturas salieron y empieza el canal de comandos) |
 | `package-imports-app` | que un paquete importe una app | 0 violaciones |
 | `app-imports-app` | que una app importe otra app | 0 violaciones |
 | `ui-imports-business` | que `@rabbitty/ui` importe api/auth/database | 0 violaciones |
@@ -125,6 +125,12 @@ más y no cambiaría nada.
    despliegue (mismas 10 entradas, mismo hash); copia stale separada por
    Rabbitter. Solo lectura: no escribe ni recalcula saldos.
    Baseline recortado: 45 imports en 38 archivos.
-10. Siguiente: escrituras (checkout/pedidos) y KDS por eventos.
-11. Después: KDS por eventos.
-12. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
+10. **Corte 10 (hecho):** primer corte de **escrituras**. Nuevo canal
+    `POST /api/internal/commands` (secreto interno + identidad verificada) y
+    primer comando: `request-cash` (pedir la cuenta). La app conserva sesión y
+    rate limit; el comando es idempotente por estado y pasa por
+    `withOrderMutation`. No cobra ni mueve Bunz.
+    Baseline recortado: 43 imports en 37 archivos.
+11. Siguiente: comandos de pedido (checkout) con idempotencia; después KDS.
+12. Después: KDS por eventos.
+13. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.

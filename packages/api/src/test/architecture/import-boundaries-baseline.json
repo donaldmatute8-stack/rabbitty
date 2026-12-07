@@ -32,7 +32,6 @@
     "client-imports-db:telegram-miniapp/src/app/api/pos/checkout/route.ts": 1,
     "client-imports-db:telegram-miniapp/src/app/api/pos/claim-table/route.ts": 1,
     "client-imports-db:telegram-miniapp/src/app/api/pos/claim-ticket/route.ts": 1,
-    "client-imports-db:telegram-miniapp/src/app/api/pos/request-cash/route.ts": 2,
     "client-imports-db:telegram-miniapp/src/app/api/pos/reward/route.ts": 1,
     "client-imports-db:telegram-miniapp/src/app/api/pos/table-bill/route.ts": 3,
     "client-imports-db:telegram-miniapp/src/app/api/pos/voice-order/route.ts": 1,

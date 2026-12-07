@@ -57,6 +57,37 @@ export async function callInternalReadDetailed(
   }
 }
 
+/**
+ * Comando interno (escritura). Solo se llama después de verificar la sesión:
+ * `userId` viaja en `x-rabbitty-user` y el admin resuelve la autorización.
+ * Devuelve null si no hay secreto o no hubo respuesta (el caller decide).
+ */
+export async function callInternalCommand(
+  input: Record<string, unknown>,
+  userId: string,
+  timeoutMs = 8000,
+): Promise<{ status: number; body: Record<string, unknown> | null } | null> {
+  const secret = internalPaySecret();
+  if (!secret || !userId) return null;
+  try {
+    const res = await fetch(`${internalBaseUrl()}/api/internal/commands`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-pay-secret': secret,
+        'x-rabbitty-user': userId,
+      },
+      body: JSON.stringify(input),
+      signal: AbortSignal.timeout(timeoutMs),
+      cache: 'no-store',
+    });
+    const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    return { status: res.status, body };
+  } catch {
+    return null;
+  }
+}
+
 export function internalPaySecret(): string {
   if (process.env.PAY_INTERNAL_SECRET) return process.env.PAY_INTERNAL_SECRET;
   if (process.env.RATING_INTERNAL_SECRET) return process.env.RATING_INTERNAL_SECRET;
