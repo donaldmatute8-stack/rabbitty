@@ -362,7 +362,8 @@ export async function POST(req: Request) {
         })
         .from(branches)
         .innerJoin(restaurants, eq(branches.restaurantId, restaurants.id))
-        .innerJoin(ownedBusinesses, eq(ownedBusinesses.id, restaurants.businessId))
+        // leftJoin: un restaurante sin businessId no debe perder su config de envío.
+        .leftJoin(ownedBusinesses, eq(ownedBusinesses.id, restaurants.businessId))
         .where(eq(branches.id, orderBranchId))
         .limit(1);
 
