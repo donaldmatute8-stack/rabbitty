@@ -134,7 +134,9 @@ export async function createCheckoutOrder(
     input.orderType === "DINE_IN" || input.orderType === "DELIVERY" ? input.orderType : "TAKEAWAY";
 
   try {
-    const [created] = await restaurantDb
+    // Orden + ítems en una sola transacción: nunca queda una orden sin líneas.
+    const created = await restaurantDb.transaction(async (tx: any) => {
+      const [row] = await tx
       .insert(orders)
       .values({
         branchId: input.branchId,
@@ -157,18 +159,21 @@ export async function createCheckoutOrder(
       })
       .returning({ id: orders.id });
 
-    if (!created?.id) throw new Error("No se pudo crear la orden");
+      if (!row?.id) throw new Error("No se pudo crear la orden");
 
-    await restaurantDb.insert(orderItems).values(
-      items.map((i) => ({
-        orderId: created.id,
-        menuItemId: i.id,
-        quantity: Number(i.quantity),
-        unitPrice: Number(i.price),
-        totalPrice: Number(i.price) * Number(i.quantity),
-        notes: i.notes || null,
-      })),
-    );
+      await tx.insert(orderItems).values(
+        items.map((i) => ({
+          orderId: row.id,
+          menuItemId: i.id,
+          quantity: Number(i.quantity),
+          unitPrice: Number(i.price),
+          totalPrice: Number(i.price) * Number(i.quantity),
+          notes: i.notes || null,
+        })),
+      );
+
+      return row;
+    });
 
     return {
       status: 200,
