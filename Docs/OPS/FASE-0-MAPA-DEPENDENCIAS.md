@@ -144,7 +144,13 @@ más y no cambiaría nada.
     `@rabbitty/api/services/checkoutMath` con **pruebas de equivalencia** contra
     las fórmulas originales (5.000 casos). La ruta la usa; no cambia ningún
     cálculo ni la topología. Es el paso previo para comandar el checkout.
-13. Siguiente: comando de checkout (efectivo/Bunz) con prueba real de un pedido
-    de bajo monto; tarjeta después. Luego KDS por eventos.
-14. Después: KDS por eventos.
-15. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
+13. **Corte 13 (hecho):** checkout en **sombra**. El API recalcula totales
+    (IVA incluido) y comisión sin escribir (`kind=preview-checkout`) y la app
+    compara con lo que creó. Resultado en `x-checkout-shadow`
+    (`ok|mismatch|skipped|unavailable`); nunca cambia la respuesta.
+    Validado con un pedido real en **Ka13** (sandbox): `ok`, total $75,
+    idempotente y cancelado sin pagos. Cubre solo el camino de orden nueva.
+14. Siguiente: invertir el checkout (el API crea, la app notifica) tras varios
+    días de sombra `ok`; después Bunz y tarjeta. Luego KDS por eventos.
+15. Después: KDS por eventos.
+16. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
