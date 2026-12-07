@@ -27,6 +27,11 @@
       "category": "PROTECTED",
       "importsHelper": true
     },
+    "packages/api/src/routers/comandero.ts": {
+      "count": 3,
+      "category": "PENDING_MIGRATION",
+      "importsHelper": false
+    },
     "packages/api/src/routers/customer.ts": {
       "count": 1,
       "category": "PROTECTED",
@@ -47,6 +52,11 @@
       "category": "ALLOWED_EXCEPTION",
       "importsHelper": false
     },
+    "packages/api/src/routers/pos.integration.test.ts": {
+      "count": 12,
+      "category": "SANDBOX",
+      "importsHelper": false
+    },
     "packages/api/src/routers/pos.ts": {
       "count": 45,
       "category": "PROTECTED",
@@ -56,6 +66,21 @@
       "count": 8,
       "category": "SANDBOX",
       "importsHelper": false
+    },
+    "packages/api/src/services/aggregatorOrders.ts": {
+      "count": 2,
+      "category": "PROTECTED",
+      "importsHelper": true
+    },
+    "packages/api/src/services/cfdi/index.ts": {
+      "count": 2,
+      "category": "PROTECTED",
+      "importsHelper": true
+    },
+    "packages/api/src/services/orderCommands.ts": {
+      "count": 1,
+      "category": "PROTECTED",
+      "importsHelper": true
     },
     "packages/api/src/services/orderIntegrity.ts": {
       "count": 2,
@@ -72,9 +97,19 @@
       "category": "ALLOWED_EXCEPTION",
       "importsHelper": false
     },
+    "packages/api/src/services/rabbitChair.ts": {
+      "count": 4,
+      "category": "PROTECTED",
+      "importsHelper": true
+    },
     "packages/api/src/services/tabsSweep.ts": {
       "count": 3,
       "category": "ALLOWED_EXCEPTION",
+      "importsHelper": false
+    },
+    "packages/api/src/test/payLinkToken.test.ts": {
+      "count": 3,
+      "category": "SANDBOX",
       "importsHelper": false
     },
     "packages/database-restaurant/src/seed.ts": {
@@ -83,6 +118,16 @@
       "importsHelper": false
     },
     "telegram-miniapp/src/app/api/bot/webhook/route.ts": {
+      "count": 1,
+      "category": "ALLOWED_EXCEPTION",
+      "importsHelper": false
+    },
+    "telegram-miniapp/src/app/api/business/scan/charge/route.ts": {
+      "count": 1,
+      "category": "ALLOWED_EXCEPTION",
+      "importsHelper": false
+    },
+    "telegram-miniapp/src/app/api/business/scan/charge/settle/route.ts": {
       "count": 1,
       "category": "ALLOWED_EXCEPTION",
       "importsHelper": false
@@ -107,55 +152,10 @@
       "category": "PROTECTED",
       "importsHelper": true
     },
-    "telegram-miniapp/src/app/api/pos/request-cash/route.ts": {
-      "count": 1,
-      "category": "PROTECTED",
-      "importsHelper": true
-    },
     "telegram-miniapp/src/app/api/track/[orderId]/cancel/route.ts": {
       "count": 1,
       "category": "PROTECTED",
       "importsHelper": true
-    },
-    "packages/api/src/routers/comandero.ts": {
-      "count": 3,
-      "category": "PENDING_MIGRATION",
-      "importsHelper": false
-    },
-    "telegram-miniapp/src/app/api/business/scan/charge/route.ts": {
-      "count": 1,
-      "category": "ALLOWED_EXCEPTION",
-      "importsHelper": false
-    },
-    "telegram-miniapp/src/app/api/business/scan/charge/settle/route.ts": {
-      "count": 1,
-      "category": "ALLOWED_EXCEPTION",
-      "importsHelper": false
-    },
-    "packages/api/src/services/cfdi/index.ts": {
-      "count": 2,
-      "category": "PROTECTED",
-      "importsHelper": true
-    },
-    "packages/api/src/services/aggregatorOrders.ts": {
-      "count": 2,
-      "category": "PROTECTED",
-      "importsHelper": true
-    },
-    "packages/api/src/services/rabbitChair.ts": {
-      "count": 4,
-      "category": "PROTECTED",
-      "importsHelper": true
-    },
-    "packages/api/src/routers/pos.integration.test.ts": {
-      "count": 12,
-      "category": "SANDBOX",
-      "importsHelper": false
-    },
-    "packages/api/src/test/payLinkToken.test.ts": {
-      "count": 3,
-      "category": "SANDBOX",
-      "importsHelper": false
     }
   },
   "pendingFiles": [
@@ -164,7 +164,7 @@
   "pendingPosProcedures": [],
   "totals": {
     "files": 29,
-    "writes": 93,
+    "writes": 118,
     "pendingFiles": 1,
     "pendingPosProcedures": 0
   },
