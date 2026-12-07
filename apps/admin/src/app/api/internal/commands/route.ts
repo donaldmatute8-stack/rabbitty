@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requestCashPayment } from "@rabbitty/api/services/orderCommands";
 import { createChatOrder } from "@rabbitty/api/services/chatOrderCommand";
+import { previewCheckoutOrder } from "@rabbitty/api/services/checkoutPreview";
 import { internalUserId, isInternalAuthorized } from "@rabbitty/core/internalChannel";
 
 export const runtime = "nodejs";
@@ -18,6 +19,7 @@ export const dynamic = "force-dynamic";
  *   POST /api/internal/commands  { "kind": "request-cash", "orderId": "…" }
  *   POST /api/internal/commands  { "kind": "create-chat-order", "businessId": "…",
  *                                   "orderType": "TAKEAWAY", "notes": "…" }
+ *   POST /api/internal/commands  { "kind": "preview-checkout", … }  (solo calcula)
  */
 export async function POST(req: Request) {
   if (!isInternalAuthorized(req.headers)) {
@@ -28,12 +30,17 @@ export async function POST(req: Request) {
     kind?: string;
     orderId?: string;
     businessId?: string;
+    branchId?: string;
+    itemsTotal?: number;
+    tip?: number;
+    deliveryFee?: number;
+    paymentMethod?: string;
     orderType?: "DINE_IN" | "TAKEAWAY" | "DELIVERY";
     deliveryAddress?: string;
     notes?: string;
   };
 
-  const ALLOWED = ["request-cash", "create-chat-order"] as const;
+  const ALLOWED = ["request-cash", "create-chat-order", "preview-checkout"] as const;
   if (!body.kind || !(ALLOWED as readonly string[]).includes(body.kind)) {
     return NextResponse.json({ ok: false, error: "Comando desconocido." }, { status: 400 });
   }
@@ -44,6 +51,26 @@ export async function POST(req: Request) {
   }
 
   try {
+    if (body.kind === "preview-checkout") {
+      const branchId = String(body.branchId || "").trim();
+      if (!branchId) {
+        return NextResponse.json(
+          { success: false, error: "Falta la sucursal." },
+          { status: 400, headers: { "cache-control": "private, no-store" } },
+        );
+      }
+      const preview = await previewCheckoutOrder({
+        branchId,
+        itemsTotal: Number(body.itemsTotal) || 0,
+        tip: Number(body.tip) || 0,
+        deliveryFee: Number(body.deliveryFee) || 0,
+        paymentMethod: String(body.paymentMethod || "CASH"),
+      });
+      return NextResponse.json(preview, {
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
+
     if (body.kind === "create-chat-order") {
       const businessId = String(body.businessId || "").trim();
       const notes = String(body.notes || "").trim();
