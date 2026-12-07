@@ -2,12 +2,11 @@ import { NextResponse } from 'next/server';
 import { db } from '@/db';
 import { conversations, messages, ownedBusinesses } from '@/db/schema';
 import { restaurantDb } from '@/db/restaurant';
-import { branches, orders, restaurants } from '@rabbitty/database-restaurant/schema';
 import { and, eq, or } from 'drizzle-orm';
 import { getAuthenticatedUser } from '@/lib/serverAuth';
+import { callInternalCommand } from '@/lib/internalPay';
 import { resolveTelegramRecipient, notifyChatRecipient, isBusinessOpen } from '@/lib/chat';
 import { hasOpenCashShiftForBusiness } from '@/lib/orderingStatus';
-import { withOrderCreate } from "@rabbitty/api/services/orderIntegrity";
 
 export async function POST(req: Request) {
   try {
@@ -72,52 +71,32 @@ export async function POST(req: Request) {
 
     const summary = `🛒 Pedido Bunzy\n${itemLines.join('\n')}${body.notes ? `\n\n📝 ${body.notes.trim()}` : ''}`;
 
-    // ── Orden real en el POS ──
+    // ── Orden real en el POS (comando interno) ──
     // Antes el pedido por chat era solo un mensaje: el POS nunca lo veía.
-    // Se crea como borrador sin productos (el cajero los carga) para que
-    // entre a la cola, tenga seguimiento y pueda asignarse repartidor.
+    // La creación de la orden vive ahora en el API; el mensaje, la conversación
+    // y la notificación siguen aquí. Si el comando falla, el chat NO se rompe:
+    // el mensaje sigue siendo válido y la orden se puede cargar en el POS.
     let posOrderId: string | null = null;
     try {
-      // Preferir la sucursal de PRODUCCIÓN activa (no Sandbox/Entrenamiento).
-      const branchRows = await restaurantDb
-        .select({ id: branches.id, name: branches.name, isActive: branches.isActive })
-        .from(branches)
-        .innerJoin(restaurants, eq(branches.restaurantId, restaurants.id))
-        .where(eq(restaurants.businessId, businessId));
-      const activeBranchRows = branchRows.filter((b) => b.isActive !== false);
-      const branch =
-        activeBranchRows.find((b) => !/sandbox|entrenamiento|prueba|test/i.test(b.name || '')) ??
-        activeBranchRows[0] ??
-        branchRows[0];
-      if (branch?.id) {
-        const orderType =
-          body.orderType === 'DINE_IN' || body.orderType === 'DELIVERY' ? body.orderType : 'TAKEAWAY';
-        const created = await restaurantDb.transaction(async (tx: any) =>
-          withOrderCreate(tx, { actor: { staffId: null, terminalId: null } }, async () => {
-            const [row] = await tx
-          .insert(orders)
-          .values({
-            branchId: branch.id,
-            customerId: caller.id,
-            orderType,
-            status: 'PENDING',
-            subtotal: 0,
-            tax: 0,
-            discount: 0,
-            tip: 0,
-            total: 0,
-            notes: summary.slice(0, 500),
-            deliveryAddress:
-              orderType === 'DELIVERY' ? body.deliveryAddress?.trim().slice(0, 300) ?? null : null,
-          })
-          .returning({ id: orders.id });
-            return row;
-          }),
-        );
-        posOrderId = created?.id ?? null;
+      const orderType =
+        body.orderType === 'DINE_IN' || body.orderType === 'DELIVERY' ? body.orderType : 'TAKEAWAY';
+      const result = await callInternalCommand(
+        {
+          kind: 'create-chat-order',
+          businessId,
+          orderType,
+          deliveryAddress: body.deliveryAddress?.trim().slice(0, 300) ?? null,
+          notes: summary.slice(0, 500),
+        },
+        caller.id,
+      );
+      const confirmed = result?.status === 200 ? result.body : null;
+      if (confirmed?.posOrderId) {
+        posOrderId = String(confirmed.posOrderId);
+      } else {
+        console.warn('[CHAT ORDER] POS no confirmó la orden:', result?.status ?? 'sin respuesta');
       }
     } catch (posErr) {
-      // Nunca romper el chat por el POS: el mensaje sigue siendo válido.
       console.warn('[CHAT ORDER] no se pudo crear la orden en POS:', posErr);
     }
 

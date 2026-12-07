@@ -47,6 +47,8 @@ if [ -n "$BIZ_ID" ]; then
   CAPS_SRC=$(curl -s -D - -o /dev/null -m 25 "https://app.rabbitty.me/api/pay/capabilities?businessId=$BIZ_ID" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-pay-caps-source"{print $2}' | tail -1)
   printf "  info  %-34s %s\n" "pay caps source" "${CAPS_SRC:-?}"
   check "orders activos 401" 401 "https://app.rabbitty.me/api/orders/active"
+  CHAT_CODE=$(curl -s -o /dev/null -w "%{http_code}" -m 25 -X POST -H "Content-Type: application/json" -d '{}' "https://app.rabbitty.me/api/chat/order")
+  if [ "$CHAT_CODE" = "401" ]; then printf "  ok    %-34s %s\n" "pedido chat sin sesión" "$CHAT_CODE"; else printf "  FAIL  %-34s %s (esperado 401)\n" "pedido chat sin sesión" "$CHAT_CODE"; FAIL=1; fi
   CASH_CODE=$(curl -s -o /dev/null -w "%{http_code}" -m 25 -X POST -H "Content-Type: application/json" -d '{"orderId":"00000000-0000-4000-8000-000000000000"}' "https://app.rabbitty.me/api/pos/request-cash")
   if [ "$CASH_CODE" = "401" ]; then printf "  ok    %-34s %s\n" "pedir cuenta sin sesión" "$CASH_CODE"; else printf "  FAIL  %-34s %s (esperado 401)\n" "pedir cuenta sin sesión" "$CASH_CODE"; FAIL=1; fi
   check "seguimiento 404" 404 "https://app.rabbitty.me/api/track/00000000-0000-4000-8000-000000000000"
