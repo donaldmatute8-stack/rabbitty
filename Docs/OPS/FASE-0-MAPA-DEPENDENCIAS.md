@@ -150,7 +150,14 @@ más y no cambiaría nada.
     (`ok|mismatch|skipped|unavailable`); nunca cambia la respuesta.
     Validado con un pedido real en **Ka13** (sandbox): `ok`, total $75,
     idempotente y cancelado sin pagos. Cubre solo el camino de orden nueva.
-14. Siguiente: invertir el checkout (el API crea, la app notifica) tras varios
-    días de sombra `ok`; después Bunz y tarjeta. Luego KDS por eventos.
-15. Después: KDS por eventos.
-16. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
+14. **Corte 14 (hecho):** **inversión del checkout en sandbox**. En negocios
+    sandbox el API crea la orden y los ítems (`kind=create-checkout-order`) y la
+    app solo notifica; 626 sigue con el flujo local. Respaldo local si el
+    comando no confirma, con idempotencia por clave única (no duplica).
+    Validado en Ka13: `x-checkout-create: command`, total correcto, reintento
+    idempotente y cancelación limpia.
+    Pendiente: extender a todos los negocios y retirar el alta local (entonces
+    el baseline de escritura baja).
+15. Siguiente: Bunz y tarjeta en Ka13; después KDS por eventos.
+16. Después: KDS por eventos.
+17. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
