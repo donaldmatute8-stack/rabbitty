@@ -162,6 +162,13 @@ más y no cambiaría nada.
     suyo y registra desvíos > $0.01. El alta local queda como respaldo.
     Pendiente: prueba real en 626 y, después, retirar el respaldo (baja el
     baseline de escritura).
-16. Siguiente: Bunz y tarjeta en Ka13; después KDS por eventos.
-17. Después: KDS por eventos.
-18. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
+16. **Corte 15 (hecho):** el KDS ya no importa el esquema de restaurante: la
+    validación de estación vive en `kdsContext` (`stationBelongsToBranch`).
+    Fronteras: **41 imports en 35 archivos**.
+17. **Corte 11c (hecho):** `create-chat-order` validado en Ka13
+    (`posSource=command`); se retiró el alta local del chat. Si el comando
+    falla, el mensaje se manda igual y la orden se carga en el POS.
+    ADR-018: 30 archivos / 120 escrituras.
+18. Siguiente: Bunz en Ka13 (sin débito real) y KDS por eventos.
+19. Después: KDS por eventos.
+20. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
