@@ -572,9 +572,10 @@ export async function POST(req: Request) {
       let newOrder: typeof orders.$inferSelect | undefined;
       let orderCreatedByCommand = false;
 
-      // Inversión (solo sandbox por ahora): el API crea la orden y los ítems.
-      // Si no confirma, se usa el alta local de siempre (respaldo).
-      if (caller && restCfg?.sandbox === true) {
+      // Inversión: el API crea la orden y los ítems para pedidos con sesión.
+      // Los pedidos anónimos (QR de mesa sin sesión) siguen con el alta local,
+      // y si el comando no confirma, también se usa el alta local (respaldo).
+      if (caller) {
         try {
           const remote = await callInternalCommand(
             {
@@ -603,6 +604,18 @@ export async function POST(req: Request) {
             newOrder = { id: String(confirmed.orderId) } as typeof orders.$inferSelect;
             orderCreatedByCommand = true;
             checkoutCreate = 'command';
+
+            // Defensa: el total del API debe coincidir con el cálculo local.
+            // Si difiere, se registra con cifras (sin PII); la orden ya existe.
+            const remoteTotal = Number(confirmed.total);
+            if (Number.isFinite(remoteTotal) && Math.abs(remoteTotal - orderTotals.total) > 0.01) {
+              console.error('[CHECKOUT_COMMAND_MISMATCH]', JSON.stringify({
+                local: orderTotals.total,
+                remote: remoteTotal,
+                subtotalRemote: confirmed.subtotal,
+                taxRemote: confirmed.tax,
+              }));
+            }
           } else {
             console.warn('[CHECKOUT_COMMAND] sin confirmación, se usa el alta local:', remote?.status ?? 'sin respuesta');
           }
