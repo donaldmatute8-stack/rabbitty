@@ -65,6 +65,8 @@ export interface TicketData {
   loyaltyBonus?: number;
   orderId?: string;
   claimToken?: string;
+  /** Pre-cuenta: revisión antes de cobrar. No es comprobante fiscal. */
+  preview?: boolean;
   isRefund?: boolean;
   refundAmount?: number;
   reason?: string;
@@ -107,6 +109,17 @@ export function TicketTemplate({
       {/* Decorative Glow inside screen mode */}
       {!isThermalPaper && (
         <div className="absolute top-0 right-0 h-32 w-32 rounded-full bg-cyan-500/10 blur-3xl pointer-events-none" />
+      )}
+
+      {data.preview && (
+        <div
+          className={`mb-3 border-2 border-dashed px-2 py-1.5 text-center ${
+            isThermalPaper ? "border-black text-black" : "border-amber-400/60 bg-amber-400/10 text-amber-300"
+          }`}
+        >
+          <p className="text-[10px] font-black uppercase tracking-[0.2em]">Pre-cuenta</p>
+          <p className="text-[9px] font-bold uppercase tracking-wider">No es comprobante fiscal</p>
+        </div>
       )}
 
       {/* ── TOP HEADER / BRANDING ── */}

@@ -113,6 +113,14 @@ export async function generateEscPosTicketPayload(data: any, is58mm: boolean = t
     }
   }
 
+  // PRE-CUENTA (revisión antes de cobrar)
+  if (data.preview) {
+    chunks.push(boldOn);
+    addText("*** PRE-CUENTA ***\n");
+    addText("NO ES COMPROBANTE FISCAL\n");
+    chunks.push(boldOff);
+  }
+
   // HEADER
   chunks.push(boldOn);
   addText(`\n${(data.restaurantName || "RABBITTY POS").toUpperCase()}\n`);

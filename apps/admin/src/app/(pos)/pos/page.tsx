@@ -208,6 +208,9 @@ export default function PosPage() {
   const [cashReceived, setCashReceived] = useState<string>("");
   const [isCharging, setIsCharging] = useState(false);
   const [paidTicketData, setPaidTicketData] = useState<TicketData | null>(null);
+  // Pre-cuenta: revisión imprimible SIN cobrar (no crea orden ni mueve dinero).
+  const [previewTicketData, setPreviewTicketData] = useState<TicketData | null>(null);
+  const [previewTicketOpen, setPreviewTicketOpen] = useState(false);
   const [btConnected, setBtConnected] = useState(false);
   const [btDeviceName, setBtDeviceName] = useState<string | null>(null);
   const [waPhone, setWaPhone] = useState("");
@@ -2251,6 +2254,86 @@ export default function PosPage() {
     }
   };
 
+  const buildPreviewTicket = (): TicketData => {
+    const rest: any = ticketContext?.restaurant;
+    const branch: any = ticketContext?.branch;
+    const selectedTable = tables?.find((t) => t.id === selectedTableId);
+    const tableLabel =
+      orderType === "DINE_IN"
+        ? selectedTable
+          ? `Mesa ${selectedTable.number}`
+          : "Salón"
+        : orderType === "TAKEAWAY"
+          ? "Para Llevar"
+          : orderType === "DELIVERY"
+            ? "Domicilio"
+            : "Mostrador";
+
+    return {
+      restaurantName: rest?.name || "Rabbitty Bistro",
+      logoUrl: rest?.logoUrl || undefined,
+      address: branch?.address || undefined,
+      phone: rest?.phone || branch?.phone || undefined,
+      ticketFooter: "Pre-cuenta para revisión. El ticket final se emite al cobrar.",
+      tableNumber: tableLabel,
+      orderType:
+        orderType === "DINE_IN"
+          ? "Consumo en Sitio"
+          : orderType === "TAKEAWAY"
+            ? "Para Llevar"
+            : orderType === "DELIVERY"
+              ? "A Domicilio"
+              : "Caja Rápida",
+      cashierName: "Caja Principal",
+      date: new Date().toLocaleString("es-MX", {
+        timeZone: rest?.timezone || "America/Mexico_City",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      items: cart.map((i) => ({
+        id: i.id,
+        name: i.name,
+        quantity: i.quantity,
+        unitPrice: i.price,
+        totalPrice: i.price * i.quantity,
+      })),
+      subtotal,
+      taxRate,
+      tax,
+      discount: 0,
+      total,
+      tip: Number(posTip || 0) || undefined,
+      gratuityMode: String(rest?.gratuityMode || "OFF"),
+      currency: rest?.currency || "MXN",
+      customerName: selectedRabbitter?.name || undefined,
+      preview: true,
+    };
+  };
+
+  /** Imprime (o muestra) la pre-cuenta del carrito actual. No cobra ni crea orden. */
+  const handlePrintPreview = async () => {
+    if (cart.length === 0) return;
+    const ticket = buildPreviewTicket();
+    if (!printEngine.isConnected()) {
+      setPreviewTicketData(ticket);
+      setPreviewTicketOpen(true);
+      toast.info("Pre-cuenta lista. Conecta la impresora térmica o usa Imprimir del sistema.");
+      return;
+    }
+    await runPrint("preview", async () => {
+      const r = await printEngine.printTicket(ticket, true);
+      if (r.success) toast.success("Pre-cuenta impresa.");
+      else {
+        toast.warning(r.error || "No se pudo imprimir. Se muestra en pantalla.");
+        setPreviewTicketData(ticket);
+        setPreviewTicketOpen(true);
+      }
+    });
+  };
+
   const handlePrintReceipt = async () => {
     if (!paidTicketData) return;
     if (!printEngine.isConnected()) {
@@ -3382,6 +3465,15 @@ export default function PosPage() {
             {/* Quick action to zoom order */}
             <div className="flex justify-between items-center mb-1">
               <span className="text-[10px] text-gray-400 uppercase tracking-widest font-black">Resumen de Orden</span>
+              <div className="flex items-center gap-3">
+              <button
+                onClick={handlePrintPreview}
+                disabled={cart.length === 0}
+                title="Imprimir pre-cuenta (revisión, sin cobrar)"
+                className="text-[11px] text-amber-300 hover:text-amber-200 font-bold flex items-center gap-1 disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+              >
+                <Printer className="h-3 w-3" /> Pre-cuenta
+              </button>
               <button 
                 onClick={() => setOrderZoomModal(true)}
                 disabled={cart.length === 0}
@@ -3389,6 +3481,7 @@ export default function PosPage() {
               >
                 <Maximize2 className="h-3 w-3" /> Ampliar
               </button>
+              </div>
             </div>
             
             <div className="space-y-0.5 mb-2 bg-white/2 px-2.5 py-1.5 rounded-xl border border-white/5">
@@ -3954,6 +4047,31 @@ export default function PosPage() {
 
           <div className="flex justify-end pt-3 border-t border-white/5">
             <Button onClick={() => setOrderZoomModal(false)}>Cerrar Resumen</Button>
+          </div>
+        </div>
+      </Dialog>
+
+      {/* Pre-cuenta: revisión imprimible sin cobrar */}
+      <Dialog
+        open={previewTicketOpen}
+        onClose={() => setPreviewTicketOpen(false)}
+        title="Pre-cuenta"
+        kicker="Revisión antes de cobrar"
+        className="max-w-md w-full"
+      >
+        <div className="space-y-3">
+          {previewTicketData && <TicketTemplate data={previewTicketData} isThermalPaper />}
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => setPreviewTicketOpen(false)}
+              className="py-3 text-xs font-bold rounded-2xl"
+            >
+              Cerrar
+            </Button>
+            <Button onClick={() => window.print()} className="py-3 text-xs font-black rounded-2xl">
+              Imprimir
+            </Button>
           </div>
         </div>
       </Dialog>
