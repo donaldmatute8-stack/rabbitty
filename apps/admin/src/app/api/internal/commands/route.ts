@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requestCashPayment } from "@rabbitty/api/services/orderCommands";
 import { createChatOrder } from "@rabbitty/api/services/chatOrderCommand";
 import { previewCheckoutOrder } from "@rabbitty/api/services/checkoutPreview";
+import { createCheckoutOrder } from "@rabbitty/api/services/checkoutCommand";
 import { internalUserId, isInternalAuthorized } from "@rabbitty/core/internalChannel";
 
 export const runtime = "nodejs";
@@ -20,6 +21,7 @@ export const dynamic = "force-dynamic";
  *   POST /api/internal/commands  { "kind": "create-chat-order", "businessId": "…",
  *                                   "orderType": "TAKEAWAY", "notes": "…" }
  *   POST /api/internal/commands  { "kind": "preview-checkout", … }  (solo calcula)
+ *   POST /api/internal/commands  { "kind": "create-checkout-order", … }
  */
 export async function POST(req: Request) {
   if (!isInternalAuthorized(req.headers)) {
@@ -37,10 +39,19 @@ export async function POST(req: Request) {
     paymentMethod?: string;
     orderType?: "DINE_IN" | "TAKEAWAY" | "DELIVERY";
     deliveryAddress?: string;
+    deliveryAddressData?: unknown;
     notes?: string;
+    tableId?: string | null;
+    items?: Array<{ id: string; price: number; quantity: number; notes?: string | null }>;
+    idempotencyKey?: string | null;
   };
 
-  const ALLOWED = ["request-cash", "create-chat-order", "preview-checkout"] as const;
+  const ALLOWED = [
+    "request-cash",
+    "create-chat-order",
+    "preview-checkout",
+    "create-checkout-order",
+  ] as const;
   if (!body.kind || !(ALLOWED as readonly string[]).includes(body.kind)) {
     return NextResponse.json({ ok: false, error: "Comando desconocido." }, { status: 400 });
   }
@@ -51,6 +62,33 @@ export async function POST(req: Request) {
   }
 
   try {
+    if (body.kind === "create-checkout-order") {
+      const branchId = String(body.branchId || "").trim();
+      if (!branchId || !Array.isArray(body.items) || body.items.length === 0) {
+        return NextResponse.json(
+          { success: false, error: "Faltan sucursal o artículos." },
+          { status: 400, headers: { "cache-control": "private, no-store" } },
+        );
+      }
+      const result = await createCheckoutOrder({
+        userId,
+        branchId,
+        tableId: body.tableId ?? null,
+        items: body.items,
+        orderType: body.orderType ?? "TAKEAWAY",
+        deliveryAddress: body.deliveryAddress ?? null,
+        deliveryAddressData: body.deliveryAddressData ?? null,
+        tip: Number(body.tip) || 0,
+        deliveryFee: Number(body.deliveryFee) || 0,
+        paymentMethod: String(body.paymentMethod || "CASH"),
+        idempotencyKey: body.idempotencyKey ?? null,
+      });
+      return NextResponse.json(result.body, {
+        status: result.status,
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
+
     if (body.kind === "preview-checkout") {
       const branchId = String(body.branchId || "").trim();
       if (!branchId) {

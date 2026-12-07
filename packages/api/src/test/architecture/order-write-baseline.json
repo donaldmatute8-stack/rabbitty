@@ -82,6 +82,11 @@
       "category": "PROTECTED",
       "importsHelper": true
     },
+    "packages/api/src/services/checkoutCommand.ts": {
+      "count": 2,
+      "category": "ALLOWED_EXCEPTION",
+      "importsHelper": false
+    },
     "packages/api/src/services/orderCommands.ts": {
       "count": 1,
       "category": "PROTECTED",
@@ -168,8 +173,8 @@
   ],
   "pendingPosProcedures": [],
   "totals": {
-    "files": 30,
-    "writes": 119,
+    "files": 31,
+    "writes": 121,
     "pendingFiles": 1,
     "pendingPosProcedures": 0
   },
