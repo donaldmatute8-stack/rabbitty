@@ -356,9 +356,13 @@ export async function POST(req: Request) {
         .select({
           deliveryConfig: restaurants.deliveryConfig,
           platformCommission: restaurants.platformCommission,
+          // Sombra activa solo en negocios sandbox (banco de pruebas): los
+          // pedidos reales no pagan latencia extra.
+          sandbox: ownedBusinesses.sandbox,
         })
         .from(branches)
         .innerJoin(restaurants, eq(branches.restaurantId, restaurants.id))
+        .innerJoin(ownedBusinesses, eq(ownedBusinesses.id, restaurants.businessId))
         .where(eq(branches.id, orderBranchId))
         .limit(1);
 
@@ -614,8 +618,9 @@ export async function POST(req: Request) {
       }
 
       // Sombra: el API recalcula totales y comisión (sin escribir) y se comparan.
-      // No altera el pedido; el resultado solo viaja como diagnóstico.
-      if (caller) {
+      // No altera el pedido; el resultado solo viaja como diagnóstico. Se limita
+      // a sandbox para no añadir latencia a los pedidos reales.
+      if (caller && restCfg?.sandbox === true) {
         shadowResult = await shadowCompareCheckout({
           userId: caller.id,
           branchId: orderBranchId,
