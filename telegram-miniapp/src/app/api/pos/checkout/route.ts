@@ -12,85 +12,15 @@ import { resolveOrderingStatus } from '@/lib/orderingStatus';
 import { resolveLedgerSandbox } from '@/lib/ledgerSandbox';
 import { recordLedgerTransaction, findLedgerEntry } from '@/lib/ledgerHelper';
 import { describeError } from '@/lib/errors';
+import {
+  r2,
+  normalizeDeliveryAddress,
+  computeOrderTotals,
+  computeAccumulatedTotals,
+} from '@rabbitty/api/services/checkoutMath';
 
-// IVA canónico idéntico al POS (packages/api/src/routers/pos.ts calcTax):
-// los precios del menú incluyen IVA 16% — el desglose se deriva, nunca se suma.
-const TAX_RATE = 0.16;
-const r2 = (n: number) => Math.round(n * 100) / 100;
-
-/**
- * Dirección estructurada de entrega.
- * Uber Direct (y cualquier proveedor serio) necesita campos separados, no una
- * línea de texto. `text` se conserva para mostrar/WhatsApp/seguimiento.
- */
-interface DeliveryAddressData {
-  street1: string;
-  street2?: string;
-  neighborhood?: string;
-  city: string;
-  state: string;
-  zip: string;
-  country: string;
-  phone?: string;
-  notes?: string;
-  lat?: number;
-  lng?: number;
-}
-
-function normalizeDeliveryAddress(
-  raw: unknown,
-  fallbackText?: string,
-): { text: string; data: DeliveryAddressData } | null {
-  const a = (raw ?? {}) as Record<string, unknown>;
-  const str = (k: string) => (typeof a[k] === 'string' ? (a[k] as string).trim() : '');
-  const num = (k: string) => (typeof a[k] === 'number' && Number.isFinite(a[k]) ? (a[k] as number) : undefined);
-
-  const street1 = str('street1');
-  const city = str('city');
-  const state = str('state');
-  const zip = str('zip');
-
-  // Si no viene estructurada, aceptamos el texto libre (compatibilidad) como calle.
-  if (!street1 && fallbackText) {
-    return {
-      text: fallbackText.trim().slice(0, 300),
-      data: {
-        street1: fallbackText.trim().slice(0, 200),
-        city: city || '',
-        state: state || '',
-        zip: zip || '',
-        country: (str('country') || 'MX').toUpperCase(),
-      },
-    };
-  }
-
-  if (street1.length < 4 || city.length < 3 || state.length < 2 || zip.length < 4) return null;
-
-  const data: DeliveryAddressData = {
-    street1,
-    street2: str('street2') || undefined,
-    neighborhood: str('neighborhood') || undefined,
-    city,
-    state,
-    zip,
-    country: (str('country') || 'MX').toUpperCase(),
-    phone: str('phone') || undefined,
-    notes: str('notes') || undefined,
-    lat: num('lat'),
-    lng: num('lng'),
-  };
-
-  const text = [
-    data.street1,
-    data.street2,
-    data.neighborhood ? `Col. ${data.neighborhood}` : '',
-    `${data.city}, ${data.state} ${data.zip}`,
-  ]
-    .filter(Boolean)
-    .join(', ');
-
-  return { text: text.slice(0, 300), data };
-}
+// Los cálculos viven en `@rabbitty/api/services/checkoutMath` y están fijados
+// por pruebas de equivalencia: no se cambia el redondeo del dinero.
 
 // H-ORDER-LOCAL: el cliente del perfil afiliado manda el id del NEGOCIO
 // (ownedBusinesses.id) en `branchId` — NO es un branches.id, y el INSERT en
@@ -550,19 +480,19 @@ export async function POST(req: Request) {
         // Recalcular totales desde order_items (fuente de verdad)
         const allItems = await restaurantDb.select().from(orderItems).where(eq(orderItems.orderId, accumulatedOrderId!));
         const itemsSum = r2(allItems.reduce((s: number, it: any) => s + Number(it.totalPrice || 0), 0));
-        const newTotal = r2(itemsSum);
+        const accumulatedTotals = computeAccumulatedTotals(itemsSum);
         await restaurantDb
           .update(orders)
           .set({
-            subtotal: r2(newTotal / (1 + TAX_RATE)),
-            tax: r2(newTotal - newTotal / (1 + TAX_RATE)),
-            total: newTotal,
+            subtotal: accumulatedTotals.subtotal,
+            tax: accumulatedTotals.tax,
+            total: accumulatedTotals.total,
             updatedAt: new Date(),
           })
           .where(eq(orders.id, accumulatedOrderId!));
 
         targetOrderId = accumulatedOrderId;
-        totalToPay = newTotal;
+        totalToPay = accumulatedTotals.total;
 
         // Candado de idempotencia: si dos peticiones con la misma clave
         // llegaran a la vez, la segunda choca con el índice único del evento.
@@ -616,16 +546,21 @@ export async function POST(req: Request) {
         }
       } else {
       // 1. Guardar la orden en la BD con estado PENDING
+      const orderTotals = computeOrderTotals({
+        itemsTotal: grandTotal,
+        tip: totalTip,
+        deliveryFee,
+      });
       let newOrder: typeof orders.$inferSelect | undefined;
       try {
       [newOrder] = await restaurantDb.insert(orders).values({
         branchId: orderBranchId,
         tableId: tableId || null,
-        subtotal: r2(grandTotal / (1 + TAX_RATE)),
-        tax: r2(grandTotal - grandTotal / (1 + TAX_RATE)),
+        subtotal: orderTotals.subtotal,
+        tax: orderTotals.tax,
         tip: totalTip,
         deliveryFee,
-        total: r2(grandTotal + totalTip + deliveryFee),
+        total: orderTotals.total,
         // Canal del pedido: el POS filtra reportes por canal (POS/APP/…).
         channel: "APP",
         // Comisión de plataforma congelada al vender. `fromApp` es true aquí por
@@ -633,12 +568,12 @@ export async function POST(req: Request) {
         // comisión en pedidos que también nacieron en la app.
         ...(() => {
           const commission = computePlatformCommission({
-            grossCents: Math.round(r2(grandTotal + totalTip + deliveryFee) * 100),
+            grossCents: Math.round(orderTotals.total * 100),
             // Un pago con Bunz cubre el pedido completo al crearse; el resto de
             // métodos deja la base completa (se ajusta al cobrar en el POS).
             bunzCents:
               paymentMethod === 'BUNZ'
-                ? Math.round(r2(grandTotal + totalTip + deliveryFee) * 100)
+                ? Math.round(orderTotals.total * 100)
                 : 0,
             fromApp: true,
             config: restCfg?.platformCommission as Parameters<typeof computePlatformCommission>[0]['config'],
@@ -738,7 +673,7 @@ export async function POST(req: Request) {
 
         targetOrderId = newOrder.id;
         // El envío forma parte de lo que se cobra (Bunz/efectivo) y del ticket.
-        totalToPay = r2(grandTotal + totalTip + deliveryFee);
+        totalToPay = orderTotals.total;
         if (deliveryFee === 0 && deliveryQuoteSource === 'UNCONFIGURED') {
           // Sin config de envío no se cobra, pero queda rastro para que el
           // comercio lo configure en vez de absorber el costo en silencio.
