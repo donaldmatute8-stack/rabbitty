@@ -156,8 +156,12 @@ más y no cambiaría nada.
     comando no confirma, con idempotencia por clave única (no duplica).
     Validado en Ka13: `x-checkout-create: command`, total correcto, reintento
     idempotente y cancelación limpia.
-    Pendiente: extender a todos los negocios y retirar el alta local (entonces
-    el baseline de escritura baja).
-15. Siguiente: Bunz y tarjeta en Ka13; después KDS por eventos.
-16. Después: KDS por eventos.
-17. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
+15. **Corte 14c/14d (hecho):** la inversión se extiende a **todos los negocios**
+    para pedidos con sesión (los anónimos de QR siguen locales). Orden e ítems
+    se insertan en una sola transacción; la app compara el total del API con el
+    suyo y registra desvíos > $0.01. El alta local queda como respaldo.
+    Pendiente: prueba real en 626 y, después, retirar el respaldo (baja el
+    baseline de escritura).
+16. Siguiente: Bunz y tarjeta en Ka13; después KDS por eventos.
+17. Después: KDS por eventos.
+18. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
