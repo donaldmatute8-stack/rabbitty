@@ -139,7 +139,12 @@ más y no cambiaría nada.
     del feed) para no depender de un salto de red en plena operación. Se retira
     en el corte 11c, cuando el comando tenga historial en producción.
     Baseline: 43 imports en 37 archivos.
-12. Siguiente: checkout por partes (efectivo/Bunz primero, tarjeta después);
-    luego KDS por eventos.
-13. Después: KDS por eventos.
-14. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
+12. **Corte 12 (hecho):** preparación del checkout. La aritmética del dinero
+    (IVA incluido, redondeo y dirección de entrega) se movió a
+    `@rabbitty/api/services/checkoutMath` con **pruebas de equivalencia** contra
+    las fórmulas originales (5.000 casos). La ruta la usa; no cambia ningún
+    cálculo ni la topología. Es el paso previo para comandar el checkout.
+13. Siguiente: comando de checkout (efectivo/Bunz) con prueba real de un pedido
+    de bajo monto; tarjeta después. Luego KDS por eventos.
+14. Después: KDS por eventos.
+15. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
