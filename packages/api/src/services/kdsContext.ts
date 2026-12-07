@@ -15,7 +15,7 @@
  */
 
 import { and, eq } from "drizzle-orm";
-import { staff, branches, restaurants } from "@rabbitty/database-restaurant/schema";
+import { staff, branches, restaurants, stations } from "@rabbitty/database-restaurant/schema";
 import { users, ownedBusinesses } from "@rabbitty/database-core/schema";
 import { validateBranchMembership } from "./branchMembership";
 import { isTerminalSessionsEnabled, readTerminalToken, resolvePosTerminalSession } from "./posTerminalAuth";
@@ -166,4 +166,23 @@ export async function resolveKdsCaller(params: {
       : { method: userId ? "admin" : "none" },
     posTerminal,
   };
+}
+
+/**
+ * ¿La estación pertenece a esta sucursal? El canal de Centrifugo se construye
+ * solo después de esta comprobación, así nadie se suscribe al canal de otro
+ * tenant adivinando el nombre.
+ */
+export async function stationBelongsToBranch(
+  db: { select: Function },
+  stationId: string,
+  branchId: string,
+): Promise<boolean> {
+  const query = (db as any)
+    .select({ id: stations.id })
+    .from(stations)
+    .where(and(eq(stations.id, stationId), eq(stations.branchId, branchId)))
+    .limit(1);
+  const [station] = await query;
+  return Boolean(station);
 }

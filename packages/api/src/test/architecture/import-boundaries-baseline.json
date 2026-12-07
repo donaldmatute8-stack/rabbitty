@@ -10,14 +10,12 @@
     }
   },
   "allowed": {
-    "client-imports-db:apps/kds/src/app/api/realtime/token/route.ts": 1,
     "client-imports-db:telegram-miniapp/src/app/api/admin/scaling/route.ts": 1,
     "client-imports-db:telegram-miniapp/src/app/api/bot/webhook/route.ts": 1,
     "client-imports-db:telegram-miniapp/src/app/api/business/route.ts": 1,
     "client-imports-db:telegram-miniapp/src/app/api/business/scan/charge/route.ts": 2,
     "client-imports-db:telegram-miniapp/src/app/api/business/scan/charge/settle/route.ts": 1,
     "client-imports-db:telegram-miniapp/src/app/api/business/scan/mint/route.ts": 1,
-    "client-imports-db:telegram-miniapp/src/app/api/chat/order/route.ts": 1,
     "client-imports-db:telegram-miniapp/src/app/api/delivery/quote/route.ts": 1,
     "client-imports-db:telegram-miniapp/src/app/api/location/confirm-presence/route.ts": 1,
     "client-imports-db:telegram-miniapp/src/app/api/location/ping/route.ts": 1,

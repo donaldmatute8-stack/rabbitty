@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
 import { auth } from "@rabbitty/auth";
 import { getRestaurantDb, getCoreDb } from "@rabbitty/api/db";
-import { stations } from "@rabbitty/database-restaurant/schema";
-import { resolveKdsCaller, KdsAuthError } from "@rabbitty/api/services/kdsContext";
+import { resolveKdsCaller, KdsAuthError, stationBelongsToBranch } from "@rabbitty/api/services/kdsContext";
 import { resolveBusinessIdFromBranch } from "@rabbitty/api/services/businessContext";
 import { issueStationTokens } from "@rabbitty/api/services/centrifugoToken";
 
@@ -45,12 +43,8 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Esta terminal está asignada a otra estación" }, { status: 403 });
   }
 
-  const [station] = await restaurantDb
-    .select({ id: stations.id })
-    .from(stations)
-    .where(and(eq(stations.id, stationId), eq(stations.branchId, caller.branchId)))
-    .limit(1);
-  if (!station) {
+  const stationOk = await stationBelongsToBranch(restaurantDb, stationId, caller.branchId);
+  if (!stationOk) {
     return NextResponse.json({ error: "La estación no pertenece a esta sucursal" }, { status: 403 });
   }
 
