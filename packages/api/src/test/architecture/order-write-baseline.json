@@ -137,6 +137,11 @@
       "category": "ALLOWED_EXCEPTION",
       "importsHelper": false
     },
+    "telegram-miniapp/src/app/api/chat/order/route.ts": {
+      "count": 1,
+      "category": "PROTECTED",
+      "importsHelper": true
+    },
     "telegram-miniapp/src/app/api/pos/checkout/route.ts": {
       "count": 7,
       "category": "ALLOWED_EXCEPTION",
@@ -163,8 +168,8 @@
   ],
   "pendingPosProcedures": [],
   "totals": {
-    "files": 29,
-    "writes": 118,
+    "files": 30,
+    "writes": 119,
     "pendingFiles": 1,
     "pendingPosProcedures": 0
   },

@@ -49,14 +49,14 @@
 | telegram-miniapp | packages/capacitor-rabbitty-scanner | 9 |
 
 **Lectura:** el `admin` es hoy el “servidor” (API + dominio + datos); la app móvil es
-su propio backend (42 imports de base en 36 archivos). No hay aristas app→app ni
+su propio backend (43 imports de base en 37 archivos). No hay aristas app→app ni
 paquete→app, y `@rabbitty/ui` está limpio (solo se importa a sí mismo).
 
 ## 3. Reglas que ahora se verifican
 
 | Regla | Qué prohíbe | Estado |
 |---|---|---|
-| `client-imports-db` | `telegram-miniapp`, `landing-page`, `apps/pos`, `apps/kds` importando `@rabbitty/database-core`/`-restaurant` | **42 imports en 36 archivos** (baseline; todas las lecturas salieron y el canal de comandos ya crea pedidos) |
+| `client-imports-db` | `telegram-miniapp`, `landing-page`, `apps/pos`, `apps/kds` importando `@rabbitty/database-core`/`-restaurant` | **43 imports en 37 archivos** (baseline; todas las lecturas salieron y los comandos ya crean pedidos; el chat conserva respaldo local temporal) |
 | `package-imports-app` | que un paquete importe una app | 0 violaciones |
 | `app-imports-app` | que una app importe otra app | 0 violaciones |
 | `ui-imports-business` | que `@rabbitty/ui` importe api/auth/database | 0 violaciones |
@@ -135,7 +135,10 @@ más y no cambiaría nada.
     la orden del pedido por chat vive en el API (`withOrderCreate`); la app
     conserva conversación, mensaje y notificación. Si el comando falla, el chat
     sigue igual que antes (el mensaje se manda y la orden se carga en el POS).
-    Baseline recortado: 42 imports en 36 archivos.
+    Respaldo: si el comando no confirma, la app crea la orden localmente (patrón
+    del feed) para no depender de un salto de red en plena operación. Se retira
+    en el corte 11c, cuando el comando tenga historial en producción.
+    Baseline: 43 imports en 37 archivos.
 12. Siguiente: checkout por partes (efectivo/Bunz primero, tarjeta después);
     luego KDS por eventos.
 13. Después: KDS por eventos.

@@ -2,11 +2,64 @@ import { NextResponse } from 'next/server';
 import { db } from '@/db';
 import { conversations, messages, ownedBusinesses } from '@/db/schema';
 import { restaurantDb } from '@/db/restaurant';
+import { branches, orders, restaurants } from '@rabbitty/database-restaurant/schema';
+import { withOrderCreate } from '@rabbitty/api/services/orderIntegrity';
 import { and, eq, or } from 'drizzle-orm';
 import { getAuthenticatedUser } from '@/lib/serverAuth';
 import { callInternalCommand } from '@/lib/internalPay';
 import { resolveTelegramRecipient, notifyChatRecipient, isBusinessOpen } from '@/lib/chat';
 import { hasOpenCashShiftForBusiness } from '@/lib/orderingStatus';
+
+/**
+ * Respaldo temporal: crea la orden en el POS desde la app si el comando interno
+ * no confirma. Misma lógica de siempre (sucursal de producción + withOrderCreate).
+ * Se retira cuando el comando tenga historial en producción (corte 11c).
+ */
+async function createPosOrderLocally(input: {
+  businessId: string;
+  userId: string;
+  orderType: 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY';
+  deliveryAddress?: string | null;
+  notes: string;
+}): Promise<string | null> {
+  const branchRows = await restaurantDb
+    .select({ id: branches.id, name: branches.name, isActive: branches.isActive })
+    .from(branches)
+    .innerJoin(restaurants, eq(branches.restaurantId, restaurants.id))
+    .where(eq(restaurants.businessId, input.businessId));
+  const activeBranchRows = branchRows.filter((b) => b.isActive !== false);
+  const branch =
+    activeBranchRows.find((b) => !/sandbox|entrenamiento|prueba|test/i.test(b.name || '')) ??
+    activeBranchRows[0] ??
+    branchRows[0];
+  if (!branch?.id) return null;
+
+  const created = await restaurantDb.transaction(async (tx: any) =>
+    withOrderCreate(tx, { actor: { staffId: null, terminalId: null } }, async () => {
+      const [row] = await tx
+        .insert(orders)
+        .values({
+          branchId: branch.id,
+          customerId: input.userId,
+          orderType: input.orderType,
+          status: 'PENDING',
+          subtotal: 0,
+          tax: 0,
+          discount: 0,
+          tip: 0,
+          total: 0,
+          notes: input.notes.slice(0, 500),
+          deliveryAddress:
+            input.orderType === 'DELIVERY'
+              ? (input.deliveryAddress || '').trim().slice(0, 300) || null
+              : null,
+        })
+        .returning({ id: orders.id });
+      return row;
+    }),
+  );
+  return created?.id ?? null;
+}
 
 export async function POST(req: Request) {
   try {
@@ -71,33 +124,40 @@ export async function POST(req: Request) {
 
     const summary = `🛒 Pedido Bunzy\n${itemLines.join('\n')}${body.notes ? `\n\n📝 ${body.notes.trim()}` : ''}`;
 
-    // ── Orden real en el POS (comando interno) ──
-    // Antes el pedido por chat era solo un mensaje: el POS nunca lo veía.
-    // La creación de la orden vive ahora en el API; el mensaje, la conversación
-    // y la notificación siguen aquí. Si el comando falla, el chat NO se rompe:
-    // el mensaje sigue siendo válido y la orden se puede cargar en el POS.
+    // ── Orden real en el POS (comando interno, con respaldo local) ──
+    // La creación vive en el API; si el canal no confirma, se usa el alta local
+    // (respaldo temporal, igual que el feed en su corte 2). El chat nunca se
+    // rompe: el mensaje sigue siendo válido y la orden se carga en el POS.
+    const orderType: 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY' =
+      body.orderType === 'DINE_IN' || body.orderType === 'DELIVERY' ? body.orderType : 'TAKEAWAY';
+    const orderInput = {
+      businessId,
+      userId: caller.id,
+      orderType,
+      deliveryAddress: body.deliveryAddress?.trim().slice(0, 300) ?? null,
+      notes: summary.slice(0, 500),
+    };
     let posOrderId: string | null = null;
+    let posSource: 'command' | 'fallback' | null = null;
     try {
-      const orderType =
-        body.orderType === 'DINE_IN' || body.orderType === 'DELIVERY' ? body.orderType : 'TAKEAWAY';
-      const result = await callInternalCommand(
-        {
-          kind: 'create-chat-order',
-          businessId,
-          orderType,
-          deliveryAddress: body.deliveryAddress?.trim().slice(0, 300) ?? null,
-          notes: summary.slice(0, 500),
-        },
-        caller.id,
-      );
+      const result = await callInternalCommand({ kind: 'create-chat-order', ...orderInput }, caller.id);
       const confirmed = result?.status === 200 ? result.body : null;
       if (confirmed?.posOrderId) {
         posOrderId = String(confirmed.posOrderId);
+        posSource = 'command';
       } else {
-        console.warn('[CHAT ORDER] POS no confirmó la orden:', result?.status ?? 'sin respuesta');
+        console.warn('[CHAT ORDER] comando sin confirmar:', result?.status ?? 'sin respuesta');
       }
     } catch (posErr) {
-      console.warn('[CHAT ORDER] no se pudo crear la orden en POS:', posErr);
+      console.warn('[CHAT ORDER] comando falló:', posErr);
+    }
+    if (!posOrderId) {
+      try {
+        posOrderId = await createPosOrderLocally(orderInput);
+        posSource = posOrderId ? 'fallback' : null;
+      } catch (posErr) {
+        console.warn('[CHAT ORDER] respaldo local falló:', posErr);
+      }
     }
 
     const [orderMessage] = await db
@@ -141,6 +201,7 @@ export async function POST(req: Request) {
       success: true,
       orderId: posOrderId || orderId,
       posOrderId,
+      posSource,
       conversationId: conversation.id,
       message: orderMessage,
     });
