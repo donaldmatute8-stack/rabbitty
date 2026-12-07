@@ -7,6 +7,8 @@ import { getPayCapabilitiesPayload } from "@rabbitty/api/services/payCapabilitie
 import { getRabbitChairSlotPayload } from "@rabbitty/api/services/rabbitChairSlot";
 import { getOrdersActivePayload } from "@rabbitty/api/services/ordersActiveRead";
 import { getTrackPayload } from "@rabbitty/api/services/trackRead";
+import { getPayContextPayload } from "@rabbitty/api/services/payContextRead";
+import { getPayReceiptPayload } from "@rabbitty/api/services/payReceiptRead";
 import { internalUserId, isInternalAuthorized } from "@rabbitty/core/internalChannel";
 
 export const runtime = "nodejs";
@@ -32,6 +34,10 @@ export const dynamic = "force-dynamic";
  *   GET /api/internal/reads?kind=orders-active
  *          (x-rabbitty-user obligatorio: solo sus pedidos)
  *   GET /api/internal/reads?kind=track&orderId= → seguimiento público
+ *   GET /api/internal/reads?kind=pay-context&orderId=
+ *          (x-rabbitty-user obligatorio: contexto de pago de ese Rabbitter)
+ *   GET /api/internal/reads?kind=pay-receipt&orderId=
+ *          (x-rabbitty-user obligatorio: comprobante de su cuenta)
  */
 export async function GET(req: Request) {
   if (!isInternalAuthorized(req.headers)) {
@@ -91,6 +97,43 @@ export async function GET(req: Request) {
         return NextResponse.json({ error: "Pedido no encontrado" }, { status: 404 });
       }
       return NextResponse.json(payload, { headers: noStore });
+    }
+
+    if (kind === "pay-context" || kind === "pay-receipt") {
+      const userId = internalUserId(req.headers);
+      if (!userId) {
+        return NextResponse.json({ error: "No autenticado" }, { status: 401 });
+      }
+      const orderId = url.searchParams.get("orderId")?.trim() || "";
+      if (!orderId) {
+        return NextResponse.json(
+          { error: "orderId requerido" },
+          { status: 400 },
+        );
+      }
+
+      if (kind === "pay-context") {
+        const result = await getPayContextPayload(orderId, userId);
+        if (result.status === 404) {
+          return NextResponse.json({ error: "Orden no encontrada" }, { status: 404 });
+        }
+        return NextResponse.json(result.payload, { headers: noStore });
+      }
+
+      const result = await getPayReceiptPayload(orderId, userId);
+      if (result.status === 404) {
+        return NextResponse.json(
+          { ok: false, error: "Orden no encontrada" },
+          { status: 404 },
+        );
+      }
+      if (result.status === 403) {
+        return NextResponse.json(
+          { ok: false, error: "Esta cuenta no es tuya" },
+          { status: 403 },
+        );
+      }
+      return NextResponse.json(result.payload, { headers: noStore });
     }
 
     if (kind === "pay-capabilities") {
