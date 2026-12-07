@@ -49,14 +49,14 @@
 | telegram-miniapp | packages/capacitor-rabbitty-scanner | 9 |
 
 **Lectura:** el `admin` es hoy el “servidor” (API + dominio + datos); la app móvil es
-su propio backend (46 imports de base en 39 archivos). No hay aristas app→app ni
+su propio backend (45 imports de base en 38 archivos). No hay aristas app→app ni
 paquete→app, y `@rabbitty/ui` está limpio (solo se importa a sí mismo).
 
 ## 3. Reglas que ahora se verifican
 
 | Regla | Qué prohíbe | Estado |
 |---|---|---|
-| `client-imports-db` | `telegram-miniapp`, `landing-page`, `apps/pos`, `apps/kds` importando `@rabbitty/database-core`/`-restaurant` | **46 imports en 39 archivos** (baseline; feed, detalle, Bunz, carta, capacidades, pase, pedidos activos, seguimiento, contexto de pago y comprobante ya salieron) |
+| `client-imports-db` | `telegram-miniapp`, `landing-page`, `apps/pos`, `apps/kds` importando `@rabbitty/database-core`/`-restaurant` | **45 imports en 38 archivos** (baseline; feed, detalle, Bunz, carta, capacidades, pase, pedidos activos, seguimiento, pagos e historial ya salieron) |
 | `package-imports-app` | que un paquete importe una app | 0 violaciones |
 | `app-imports-app` | que una app importe otra app | 0 violaciones |
 | `ui-imports-business` | que `@rabbitty/ui` importe api/auth/database | 0 violaciones |
@@ -120,7 +120,11 @@ más y no cambiaría nada.
    El rate limit y la firma del token de flujo se quedan en la app (su secreto
    vive ahí); el admin solo devuelve el contexto ya recortado y respeta 403/404.
    Baseline recortado: 46 imports en 39 archivos.
-9. Siguiente: historial (ledger Bunz), con verificación de paridad antes de
-   moverlo; después, escrituras y KDS.
-10. Después: KDS por eventos.
-11. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
+9. **Corte 9 (hecho):** el **historial** (ledger Bunz + pagos fiat) se lee por
+   el gateway. Paridad verificada con una sesión real antes y después del
+   despliegue (mismas 10 entradas, mismo hash); copia stale separada por
+   Rabbitter. Solo lectura: no escribe ni recalcula saldos.
+   Baseline recortado: 45 imports en 38 archivos.
+10. Siguiente: escrituras (checkout/pedidos) y KDS por eventos.
+11. Después: KDS por eventos.
+12. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.

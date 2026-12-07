@@ -18,7 +18,6 @@
     "client-imports-db:telegram-miniapp/src/app/api/business/scan/mint/route.ts": 1,
     "client-imports-db:telegram-miniapp/src/app/api/chat/order/route.ts": 1,
     "client-imports-db:telegram-miniapp/src/app/api/delivery/quote/route.ts": 1,
-    "client-imports-db:telegram-miniapp/src/app/api/history/route.ts": 1,
     "client-imports-db:telegram-miniapp/src/app/api/location/confirm-presence/route.ts": 1,
     "client-imports-db:telegram-miniapp/src/app/api/location/ping/route.ts": 1,
     "client-imports-db:telegram-miniapp/src/app/api/memberships/checkout/route.ts": 1,
