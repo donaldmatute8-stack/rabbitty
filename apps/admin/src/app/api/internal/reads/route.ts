@@ -9,6 +9,7 @@ import { getOrdersActivePayload } from "@rabbitty/api/services/ordersActiveRead"
 import { getTrackPayload } from "@rabbitty/api/services/trackRead";
 import { getPayContextPayload } from "@rabbitty/api/services/payContextRead";
 import { getPayReceiptPayload } from "@rabbitty/api/services/payReceiptRead";
+import { getHistoryPayload } from "@rabbitty/api/services/historyRead";
 import { internalUserId, isInternalAuthorized } from "@rabbitty/core/internalChannel";
 
 export const runtime = "nodejs";
@@ -38,6 +39,8 @@ export const dynamic = "force-dynamic";
  *          (x-rabbitty-user obligatorio: contexto de pago de ese Rabbitter)
  *   GET /api/internal/reads?kind=pay-receipt&orderId=
  *          (x-rabbitty-user obligatorio: comprobante de su cuenta)
+ *   GET /api/internal/reads?kind=history
+ *          (x-rabbitty-user obligatorio: ledger Bunz + pagos fiat propios)
  */
 export async function GET(req: Request) {
   if (!isInternalAuthorized(req.headers)) {
@@ -72,6 +75,15 @@ export async function GET(req: Request) {
         q: url.searchParams.get("q") || "",
         userId: internalUserId(req.headers),
       });
+      return NextResponse.json(payload, { headers: noStore });
+    }
+
+    if (kind === "history") {
+      const userId = internalUserId(req.headers);
+      if (!userId) {
+        return NextResponse.json({ error: "No autenticado" }, { status: 401 });
+      }
+      const payload = await getHistoryPayload(userId);
       return NextResponse.json(payload, { headers: noStore });
     }
 
