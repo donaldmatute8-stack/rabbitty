@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requestCashPayment } from "@rabbitty/api/services/orderCommands";
+import { createChatOrder } from "@rabbitty/api/services/chatOrderCommand";
 import { internalUserId, isInternalAuthorized } from "@rabbitty/core/internalChannel";
 
 export const runtime = "nodejs";
@@ -15,6 +16,8 @@ export const dynamic = "force-dynamic";
  *  · Toda autorización se resuelve aquí contra la orden.
  *
  *   POST /api/internal/commands  { "kind": "request-cash", "orderId": "…" }
+ *   POST /api/internal/commands  { "kind": "create-chat-order", "businessId": "…",
+ *                                   "orderType": "TAKEAWAY", "notes": "…" }
  */
 export async function POST(req: Request) {
   if (!isInternalAuthorized(req.headers)) {
@@ -24,9 +27,14 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as {
     kind?: string;
     orderId?: string;
+    businessId?: string;
+    orderType?: "DINE_IN" | "TAKEAWAY" | "DELIVERY";
+    deliveryAddress?: string;
+    notes?: string;
   };
 
-  if (body.kind !== "request-cash") {
+  const ALLOWED = ["request-cash", "create-chat-order"] as const;
+  if (!body.kind || !(ALLOWED as readonly string[]).includes(body.kind)) {
     return NextResponse.json({ ok: false, error: "Comando desconocido." }, { status: 400 });
   }
 
@@ -36,6 +44,28 @@ export async function POST(req: Request) {
   }
 
   try {
+    if (body.kind === "create-chat-order") {
+      const businessId = String(body.businessId || "").trim();
+      const notes = String(body.notes || "").trim();
+      if (!businessId || !notes) {
+        return NextResponse.json(
+          { success: false, error: "Faltan parámetros" },
+          { status: 400, headers: { "cache-control": "private, no-store" } },
+        );
+      }
+      const result = await createChatOrder({
+        businessId,
+        userId,
+        orderType: body.orderType ?? "TAKEAWAY",
+        deliveryAddress: body.deliveryAddress ?? null,
+        notes,
+      });
+      return NextResponse.json(result.body, {
+        status: result.status,
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
+
     const result = await requestCashPayment({
       orderId: String(body.orderId || ""),
       userId,

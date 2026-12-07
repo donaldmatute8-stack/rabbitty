@@ -77,6 +77,11 @@
       "category": "PROTECTED",
       "importsHelper": true
     },
+    "packages/api/src/services/chatOrderCommand.ts": {
+      "count": 1,
+      "category": "PROTECTED",
+      "importsHelper": true
+    },
     "packages/api/src/services/orderCommands.ts": {
       "count": 1,
       "category": "PROTECTED",
@@ -131,11 +136,6 @@
       "count": 1,
       "category": "ALLOWED_EXCEPTION",
       "importsHelper": false
-    },
-    "telegram-miniapp/src/app/api/chat/order/route.ts": {
-      "count": 1,
-      "category": "PROTECTED",
-      "importsHelper": true
     },
     "telegram-miniapp/src/app/api/pos/checkout/route.ts": {
       "count": 7,
