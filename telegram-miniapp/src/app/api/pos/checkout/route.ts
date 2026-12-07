@@ -12,6 +12,7 @@ import { resolveOrderingStatus } from '@/lib/orderingStatus';
 import { resolveLedgerSandbox } from '@/lib/ledgerSandbox';
 import { recordLedgerTransaction, findLedgerEntry } from '@/lib/ledgerHelper';
 import { describeError } from '@/lib/errors';
+import { shadowCompareCheckout, type ShadowStatus } from '@/lib/checkoutShadow';
 import {
   r2,
   normalizeDeliveryAddress,
@@ -285,6 +286,7 @@ export async function POST(req: Request) {
 
     let targetOrderId = existingOrderId;
     let totalToPay = splitPaymentAmount;
+    let shadowResult: ShadowStatus = 'skipped';
     // Envío del pedido (0 fuera de domicilio). Vive aquí para poder devolverlo
     // al cliente y para el ticket.
     let deliveryFee = 0;
@@ -551,6 +553,15 @@ export async function POST(req: Request) {
         tip: totalTip,
         deliveryFee,
       });
+      // Comisión congelada: se calcula una vez para insertarla y para la sombra.
+      const orderCommission = computePlatformCommission({
+        grossCents: Math.round(orderTotals.total * 100),
+        // Un pago con Bunz cubre el pedido completo al crearse; el resto de
+        // métodos deja la base completa (se ajusta al cobrar en el POS).
+        bunzCents: paymentMethod === 'BUNZ' ? Math.round(orderTotals.total * 100) : 0,
+        fromApp: true,
+        config: restCfg?.platformCommission as Parameters<typeof computePlatformCommission>[0]['config'],
+      });
       let newOrder: typeof orders.$inferSelect | undefined;
       try {
       [newOrder] = await restaurantDb.insert(orders).values({
@@ -563,27 +574,10 @@ export async function POST(req: Request) {
         total: orderTotals.total,
         // Canal del pedido: el POS filtra reportes por canal (POS/APP/…).
         channel: "APP",
-        // Comisión de plataforma congelada al vender. `fromApp` es true aquí por
-        // definición (este endpoint es la app del cliente); el POS solo cobra
-        // comisión en pedidos que también nacieron en la app.
-        ...(() => {
-          const commission = computePlatformCommission({
-            grossCents: Math.round(orderTotals.total * 100),
-            // Un pago con Bunz cubre el pedido completo al crearse; el resto de
-            // métodos deja la base completa (se ajusta al cobrar en el POS).
-            bunzCents:
-              paymentMethod === 'BUNZ'
-                ? Math.round(orderTotals.total * 100)
-                : 0,
-            fromApp: true,
-            config: restCfg?.platformCommission as Parameters<typeof computePlatformCommission>[0]['config'],
-          });
-          return {
-            commissionBaseCents: commission.baseCents,
-            commissionPct: commission.pct,
-            commissionCents: commission.cents,
-          };
-        })(),
+        // Comisión de plataforma congelada al vender (calculada arriba).
+        commissionBaseCents: orderCommission.baseCents,
+        commissionPct: orderCommission.pct,
+        commissionCents: orderCommission.cents,
         // P0-5: BUNZ se marca PAID solo después del débito verificado
         status: 'PENDING_PAYMENT',
         orderType: resolvedOrderType,
@@ -617,6 +611,25 @@ export async function POST(req: Request) {
       // Fase C: identificar al comensal en la orden (para POS/cuenta/cashback)
       if (caller) {
         await restaurantDb.update(orders).set({ customerId: caller.id }).where(eq(orders.id, newOrder.id));
+      }
+
+      // Sombra: el API recalcula totales y comisión (sin escribir) y se comparan.
+      // No altera el pedido; el resultado solo viaja como diagnóstico.
+      if (caller) {
+        shadowResult = await shadowCompareCheckout({
+          userId: caller.id,
+          branchId: orderBranchId,
+          itemsTotal: grandTotal,
+          tip: totalTip,
+          deliveryFee,
+          paymentMethod: String(paymentMethod || 'CASH'),
+          local: {
+            subtotal: orderTotals.subtotal,
+            tax: orderTotals.tax,
+            total: orderTotals.total,
+            commissionCents: orderCommission.cents,
+          },
+        });
       }
 
       // 2. Guardar los items
@@ -941,12 +954,15 @@ export async function POST(req: Request) {
       }
     }
 
-    return NextResponse.json({
-      success: true,
-      orderId: targetOrderId,
-      deliveryFee,
-      deliveryFeeSource: deliveryQuoteSource,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        orderId: targetOrderId,
+        deliveryFee,
+        deliveryFeeSource: deliveryQuoteSource,
+      },
+      { headers: { 'x-checkout-shadow': shadowResult } },
+    );
   } catch (err: unknown) {
     // H-ORDEN-UX: los errores de SQL/Drizzle (p. ej. el famoso
     // `Failed query: insert into "orders"…` con la query completa) JAMÁS
