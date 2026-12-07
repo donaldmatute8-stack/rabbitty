@@ -172,3 +172,44 @@ más y no cambiaría nada.
 18. Siguiente: Bunz en Ka13 (sin débito real) y KDS por eventos.
 19. Después: KDS por eventos.
 20. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
+
+## 7. Estado de validación (2026-12-07)
+
+### Validado en producción / sandbox
+
+- **Pre-cuenta del POS**: botón "Pre-cuenta" imprimió correctamente en la
+  térmica, sin cobrar ni crear orden. Validado por operación en 626.
+- **Inversión del checkout en sandbox (Ka13)**: `create-checkout-order` crea
+  orden e ítems en una transacción; totales y propina correctos, reintento
+  idempotente, cancelación limpia.
+- **Pedido por chat**: `create-chat-order` confirmado (`posSource=command`);
+  se retiró el alta local.
+- **Bunz, camino de error**: un cobro por encima del saldo responde
+  `INSUFFICIENT_BUNZ`, **sin débito, sin asiento nuevo y sin cambio de saldo**.
+  La orden pendiente que crea el checkout se canceló.
+- **KDS**: valida la estación con `stationBelongsToBranch` y ya no importa el
+  esquema de restaurante. Fronteras: 41 imports / 35 archivos.
+
+### Pendiente de terceros
+
+- **Inversión del checkout en 626**: falta un pedido real pequeño desde la app
+  (1 producto, para llevar, **efectivo**, no Bunz) y anotar total del cliente vs.
+  total del POS. Es lo único que falta para retirar el alta local (respaldo).
+- **Bunz, débito real**: pendiente de autorización explícita; el asiento se marca
+  sandbox pero el saldo sí se descuenta.
+- **2FA Admin/Afiliado**: falta prueba con cuenta de afiliado antes de
+  `ADMIN_2FA_ENFORCE=1`.
+- **TLS de la app**: requiere el host real de `CORE_DATABASE_URL` en Vercel.
+- **Impresos y Wallet**: pruebas físicas (dispositivo).
+
+### KDS: en pausa (decisión)
+
+626 no tiene cocina en operación, así que no hay usuario real para validar
+eventos. El KDS actual usa SSE sobre el bus y conserva `refetchInterval` como
+respaldo: **no se cambia nada** por ahora.
+
+- Se retoma cuando exista un negocio con cocina real.
+- Opcional: validar reconexión en Ka13 con una estación sandbox, sin valor
+  operativo inmediato.
+- Trabajo futuro: retirar el sondeo y dejar el bus como única fuente, con
+  reconexión y deduplicación probadas.
