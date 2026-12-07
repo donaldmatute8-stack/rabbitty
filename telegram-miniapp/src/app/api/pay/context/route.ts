@@ -1,26 +1,29 @@
 import { NextRequest, NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
-import { db } from "@/db";
-import { users } from "@/db/schema";
-import { restaurantDb } from "@/db/restaurant";
-import { branches, orders, restaurants } from "@rabbitty/database-restaurant/schema";
+import { callInternalReadDetailed } from "@/lib/internalPay";
 import { getAuthenticatedUser } from "@/lib/serverAuth";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { signPayFlow } from "@/lib/payFlowToken";
 
-export const runtime = "nodejs";
-
 /**
  * ── /api/pay/context ── Contexto mínimo para abrir un pago desde la app.
  *
- * Devuelve solo lo necesario para la pantalla de confirmación:
- *  · si la cuenta es del usuario que está pagando,
- *  · el nombre visible del dueño (para que nunca se pague "a ciegas" la
- *    cuenta de otra persona),
- *  · negocio, total y si ya está liquidada.
+ * Fase 1: la lectura vive en el API (`kind=pay-context`). Aquí se conservan
+ * las dos cosas que son del borde de la app y no deben salir de ella:
+ *   · el rate limit por Rabbitter,
+ *   · la firma del token de flujo (`signPayFlow`), que exige /accept.
  *
- * Nunca expone teléfono, correo ni historial. No crea pagos ni modifica la orden.
+ * Si el gateway falla se reutiliza la última copia buena 2 min (siempre con un
+ * `flow` recién firmado); sin copia, 503. No crea pagos ni modifica la orden.
  */
+export const runtime = "nodejs";
+
+const STALE_TTL_MS = 2 * 60 * 1000;
+const GATEWAY_TIMEOUT_MS = 6000;
+
+type ContextPayload = Record<string, unknown> & { ok?: boolean };
+
+const lastGood = new Map<string, { payload: ContextPayload; at: number }>();
+
 export async function GET(req: NextRequest) {
   try {
     const caller = await getAuthenticatedUser(req);
@@ -28,75 +31,54 @@ export async function GET(req: NextRequest) {
 
     const rate = await checkRateLimit(`pay_ctx:${caller.id}`, 60, 60);
     if (!rate.allowed) {
-      return NextResponse.json({ error: "Demasiadas solicitudes. Espera un momento." }, { status: 429 });
+      return NextResponse.json(
+        { error: "Demasiadas solicitudes. Espera un momento." },
+        { status: 429 },
+      );
     }
 
     const orderId = new URL(req.url).searchParams.get("orderId");
     if (!orderId) return NextResponse.json({ error: "orderId requerido" }, { status: 400 });
 
-    const [order] = await restaurantDb
-      .select({
-        id: orders.id,
-        status: orders.status,
-        total: orders.total,
-        customerId: orders.customerId,
-        customerName: orders.customerName,
-        branchId: orders.branchId,
-      })
-      .from(orders)
-      .where(eq(orders.id, orderId))
-      .limit(1);
-
-    if (!order) return NextResponse.json({ error: "Orden no encontrada" }, { status: 404 });
-
-    const isOwner = !order.customerId || order.customerId === caller.id;
-    const settled = ["COMPLETED", "PAID", "CANCELLED", "VOID", "VOIDED", "EXPIRED"].includes(
-      String(order.status),
+    const query = new URLSearchParams({ kind: "pay-context", orderId });
+    const result = await callInternalReadDetailed(
+      `reads?${query.toString()}`,
+      GATEWAY_TIMEOUT_MS,
+      caller.id,
     );
 
-    let ownerName: string | null = null;
-    if (!isOwner && order.customerId) {
-      const [owner] = await db
-        .select({
-          firstName: users.firstName,
-          lastName: users.lastName,
-          username: users.username,
-        })
-        .from(users)
-        .where(eq(users.id, order.customerId))
-        .limit(1);
-      const full = [owner?.firstName, owner?.lastName].filter(Boolean).join(" ").trim();
-      ownerName = full || owner?.username || order.customerName || "otro Rabbitter";
+    if (result?.status === 404) {
+      lastGood.delete(`${caller.id}|${orderId}`);
+      return NextResponse.json({ error: "Orden no encontrada" }, { status: 404 });
     }
 
-    let businessName: string | null = null;
-    if (order.branchId) {
-      const [branch] = await restaurantDb
-        .select({ restaurantId: branches.restaurantId })
-        .from(branches)
-        .where(eq(branches.id, order.branchId))
-        .limit(1);
-      if (branch?.restaurantId) {
-        const [rest] = await restaurantDb
-          .select({ name: restaurants.name })
-          .from(restaurants)
-          .where(eq(restaurants.id, branch.restaurantId))
-          .limit(1);
-        businessName = rest?.name ?? null;
-      }
+    let payload: ContextPayload | null = null;
+    if (
+      result &&
+      result.status >= 200 &&
+      result.status < 300 &&
+      result.body?.ok === true
+    ) {
+      payload = result.body as ContextPayload;
+      lastGood.set(`${caller.id}|${orderId}`, { payload, at: Date.now() });
+    } else {
+      const stale = lastGood.get(`${caller.id}|${orderId}`);
+      if (stale && Date.now() - stale.at < STALE_TTL_MS) payload = stale.payload;
+    }
+
+    if (!payload) {
+      return NextResponse.json(
+        { error: "No pudimos abrir el pago. Intenta de nuevo." },
+        { status: 503, headers: { "Cache-Control": "no-store" } },
+      );
     }
 
     return NextResponse.json(
       {
-        ok: true,
-        isOwner,
-        ownerName,
-        businessName,
-        total: Number(order.total ?? 0),
-        settled,
+        ...payload,
         // Token de flujo (5 min): lo exige /accept para registrar la
-        // aceptación atada a esta orden y a este usuario.
-        flow: signPayFlow(order.id, caller.id),
+        // aceptación atada a esta orden y a este usuario. Se firma aquí.
+        flow: signPayFlow(orderId, caller.id),
       },
       { headers: { "Cache-Control": "no-store" } },
     );

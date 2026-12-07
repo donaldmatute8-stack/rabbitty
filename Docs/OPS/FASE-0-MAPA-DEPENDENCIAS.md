@@ -49,14 +49,14 @@
 | telegram-miniapp | packages/capacitor-rabbitty-scanner | 9 |
 
 **Lectura:** el `admin` es hoy el “servidor” (API + dominio + datos); la app móvil es
-su propio backend (48 imports de base en 41 archivos). No hay aristas app→app ni
+su propio backend (46 imports de base en 39 archivos). No hay aristas app→app ni
 paquete→app, y `@rabbitty/ui` está limpio (solo se importa a sí mismo).
 
 ## 3. Reglas que ahora se verifican
 
 | Regla | Qué prohíbe | Estado |
 |---|---|---|
-| `client-imports-db` | `telegram-miniapp`, `landing-page`, `apps/pos`, `apps/kds` importando `@rabbitty/database-core`/`-restaurant` | **48 imports en 41 archivos** (baseline; feed, detalle, Bunz, carta, capacidades, pase, pedidos activos y seguimiento ya salieron) |
+| `client-imports-db` | `telegram-miniapp`, `landing-page`, `apps/pos`, `apps/kds` importando `@rabbitty/database-core`/`-restaurant` | **46 imports en 39 archivos** (baseline; feed, detalle, Bunz, carta, capacidades, pase, pedidos activos, seguimiento, contexto de pago y comprobante ya salieron) |
 | `package-imports-app` | que un paquete importe una app | 0 violaciones |
 | `app-imports-app` | que una app importe otra app | 0 violaciones |
 | `ui-imports-business` | que `@rabbitty/ui` importe api/auth/database | 0 violaciones |
@@ -116,6 +116,11 @@ más y no cambiaría nada.
    Rabbitter; seguimiento es público por UUID y respeta el 404. Solo lectura:
    no tocan pagos, Bunz ni estados.
    Baseline recortado: 48 imports en 41 archivos.
-8. Siguiente: historial y contexto de pago (misma identidad).
-9. Después: KDS por eventos.
-10. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.
+8. **Corte 8 (hecho):** `pay/context` y `pay/receipt` se leen por el gateway.
+   El rate limit y la firma del token de flujo se quedan en la app (su secreto
+   vive ahí); el admin solo devuelve el contexto ya recortado y respeta 403/404.
+   Baseline recortado: 46 imports en 39 archivos.
+9. Siguiente: historial (ledger Bunz), con verificación de paridad antes de
+   moverlo; después, escrituras y KDS.
+10. Después: KDS por eventos.
+11. Al terminar cada corte: recortar el baseline; la meta es que quede vacío.

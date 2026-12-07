@@ -28,6 +28,7 @@ echo "── App (app.rabbitty.me) ──"
 check "home" 200 "https://app.rabbitty.me/"
 check "pay sin sesión" 200 "https://app.rabbitty.me/pay/11111111-2222-3333-4444-555555555555"
 check "api context 401" 401 "https://app.rabbitty.me/api/pay/context?orderId=11111111-2222-3333-4444-555555555555"
+check "api receipt 401" 401 "https://app.rabbitty.me/api/pay/receipt?orderId=11111111-2222-3333-4444-555555555555"
 check "feed" 200 "https://app.rabbitty.me/api/feed"
 FEED_SRC=$(curl -s -D - -o /dev/null -m 25 "https://app.rabbitty.me/api/feed" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-feed-source"{print $2}' | tail -1)
 printf "  info  %-34s %s\n" "feed source" "${FEED_SRC:-?}"
