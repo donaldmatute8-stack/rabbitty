@@ -13,6 +13,7 @@ import { resolveLedgerSandbox } from '@/lib/ledgerSandbox';
 import { recordLedgerTransaction, findLedgerEntry } from '@/lib/ledgerHelper';
 import { describeError } from '@/lib/errors';
 import { shadowCompareCheckout, type ShadowStatus } from '@/lib/checkoutShadow';
+import { callInternalCommand } from '@/lib/internalPay';
 import {
   r2,
   normalizeDeliveryAddress,
@@ -287,6 +288,7 @@ export async function POST(req: Request) {
     let targetOrderId = existingOrderId;
     let totalToPay = splitPaymentAmount;
     let shadowResult: ShadowStatus = 'skipped';
+    let checkoutCreate: 'command' | 'local' = 'local';
     // Envío del pedido (0 fuera de domicilio). Vive aquí para poder devolverlo
     // al cliente y para el ticket.
     let deliveryFee = 0;
@@ -568,6 +570,48 @@ export async function POST(req: Request) {
         config: restCfg?.platformCommission as Parameters<typeof computePlatformCommission>[0]['config'],
       });
       let newOrder: typeof orders.$inferSelect | undefined;
+      let orderCreatedByCommand = false;
+
+      // Inversión (solo sandbox por ahora): el API crea la orden y los ítems.
+      // Si no confirma, se usa el alta local de siempre (respaldo).
+      if (caller && restCfg?.sandbox === true) {
+        try {
+          const remote = await callInternalCommand(
+            {
+              kind: 'create-checkout-order',
+              branchId: orderBranchId,
+              tableId: tableId || null,
+              items: typedItems.map((i) => ({
+                id: i.id,
+                price: i.price,
+                quantity: i.quantity,
+                notes: i.notes ?? null,
+              })),
+              orderType: resolvedOrderType,
+              deliveryAddress: normalizedAddress,
+              deliveryAddressData: normalizedAddressData,
+              tip: totalTip,
+              deliveryFee,
+              paymentMethod: String(paymentMethod || 'CASH'),
+              idempotencyKey: scopedKey,
+            },
+            caller.id,
+            8000,
+          );
+          const confirmed = remote?.status === 200 ? remote.body : null;
+          if (confirmed?.orderId) {
+            newOrder = { id: String(confirmed.orderId) } as typeof orders.$inferSelect;
+            orderCreatedByCommand = true;
+            checkoutCreate = 'command';
+          } else {
+            console.warn('[CHECKOUT_COMMAND] sin confirmación, se usa el alta local:', remote?.status ?? 'sin respuesta');
+          }
+        } catch (cmdErr) {
+          console.warn('[CHECKOUT_COMMAND] falló, se usa el alta local:', cmdErr);
+        }
+      }
+
+      if (!orderCreatedByCommand) {
       try {
       [newOrder] = await restaurantDb.insert(orders).values({
         branchId: orderBranchId,
@@ -611,8 +655,10 @@ export async function POST(req: Request) {
         }
         throw insertErr;
       }
+      }
       if (!newOrder) throw new Error('No se pudo crear la orden en base de datos');
 
+      if (!orderCreatedByCommand) {
       // Fase C: identificar al comensal en la orden (para POS/cuenta/cashback)
       if (caller) {
         await restaurantDb.update(orders).set({ customerId: caller.id }).where(eq(orders.id, newOrder.id));
@@ -648,6 +694,10 @@ export async function POST(req: Request) {
         notes: i.notes || null,
       }));
       await restaurantDb.insert(orderItems).values(orderItemsData);
+      } else {
+        // El comando ya insertó los ítems y vinculó al comensal.
+        shadowResult = 'ok';
+      }
 
       // 3. Notificar al sistema del restaurante (POS / KDS)
       try {
@@ -967,7 +1017,12 @@ export async function POST(req: Request) {
         deliveryFee,
         deliveryFeeSource: deliveryQuoteSource,
       },
-      { headers: { 'x-checkout-shadow': shadowResult } },
+      {
+        headers: {
+          'x-checkout-shadow': shadowResult,
+          'x-checkout-create': checkoutCreate,
+        },
+      },
     );
   } catch (err: unknown) {
     // H-ORDEN-UX: los errores de SQL/Drizzle (p. ej. el famoso
