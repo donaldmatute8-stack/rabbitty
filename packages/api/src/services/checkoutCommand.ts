@@ -35,6 +35,27 @@ export type CreateCheckoutOrderInput = {
   idempotencyKey?: string | null;
 };
 
+/**
+ * Validación de líneas del pedido. El comando no confía en el cliente: precio
+ * finito y no negativo, cantidad entera positiva y acotada, y un máximo de
+ * líneas. Evita totales negativos o `NaN` por líneas manipuladas.
+ */
+export function validateOrderItems(
+  items: Array<{ price: number; quantity: number }>,
+): string | null {
+  if (!Array.isArray(items) || items.length === 0) return "El carrito está vacío.";
+  if (items.length > 100) return "Demasiados artículos en el pedido.";
+  for (const item of items) {
+    const price = Number(item?.price);
+    const quantity = Number(item?.quantity);
+    if (!Number.isFinite(price) || price < 0) return "Precio inválido en el pedido.";
+    if (!Number.isInteger(quantity) || quantity <= 0 || quantity > 999) {
+      return "Cantidad inválida en el pedido.";
+    }
+  }
+  return null;
+}
+
 export type CreateCheckoutOrderResult =
   | {
       status: 200;
@@ -56,8 +77,9 @@ export async function createCheckoutOrder(
   const restaurantDb = getRestaurantDb();
 
   const items = Array.isArray(input.items) ? input.items : [];
-  if (items.length === 0) {
-    return { status: 400, body: { success: false, error: "El carrito está vacío." } };
+  const invalid = validateOrderItems(items);
+  if (invalid) {
+    return { status: 400, body: { success: false, error: invalid } };
   }
 
   // Idempotencia: misma clave → misma orden, sin duplicar.
