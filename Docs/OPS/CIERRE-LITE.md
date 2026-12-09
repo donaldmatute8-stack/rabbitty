@@ -76,3 +76,19 @@ Si el push despliega ambos a la vez, el fallback cubre la ventana.
 - Integraciones productivas de Rappi/Didi.
 - Facturación: se queda como está en el admin.
 - Sellos: descartados.
+
+## 8. Despliegue ejecutado (2026-12-09)
+
+- Commit desplegado: `f1aa2819`. Admin y app arrancaron con ese commit; el
+  predeploy de Railway aplicó `0052` y `0053`.
+- Smoke: **OK** (17 checks). `pay/capabilities` de 626 sigue con **Bunz sí,
+  tarjeta no** (misma razón de Connect) — sin regresión en POS.
+- Rutas nuevas sin sesión: **401** (`orders`, `accounting`, `pin`, `redemptions`).
+- Con sesión: `orders`, `accounting`, `pin`, `redemptions` y el `ledger` viejo
+  devuelven **200**.
+- PIN inválido: **400** de formato, sin escribir.
+- Bot: botones apagados por defecto en el código desplegado (no probado en
+  Telegram).
+
+Queda `NOT VERIFIED`: cobro real con Connect, alta LITE real, pedidos de
+agregador y pruebas en dispositivo.
