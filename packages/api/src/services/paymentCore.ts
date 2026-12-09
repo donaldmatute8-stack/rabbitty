@@ -888,6 +888,17 @@ export async function reconcileOrderCashback(
   }
   if (!payerId) return { minted: false, skipped: "NO_PAYER" };
 
+  // F9.4: un cobro LITE nace sin comensal. Al liquidarse, el pagador pasa a ser
+  // el dueño de la orden: así el pago aparece en su historial y la atribución
+  // queda coherente. Solo se rellena si está vacío (POS ya lo trae).
+  if (!order.customerId) {
+    const payerUserId = payerId.startsWith("usr_") ? payerId.slice(4) : payerId;
+    await db
+      .update(orders)
+      .set({ customerId: payerUserId })
+      .where(eq(orders.id, order.id));
+  }
+
   // 4) Cashback SOLO sobre la parte FIAT (D-10): si la venta se pagó toda en
   //    Bunz, no hay cashback. fiatMxn = amountMxn − bunzAmount del intent.
   let fiatMxn = Number(order.total || 0);

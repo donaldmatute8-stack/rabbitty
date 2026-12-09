@@ -145,6 +145,8 @@ const BUSINESS_LOGIN_URL =
   process.env.NEXT_PUBLIC_BUSINESS_LOGIN_URL || 'https://admin.rabbitty.me/login';
 
 interface FormData {
+  /** POS = caja/mesas/KDS · LITE = solo puntos y Bunz. */
+  participationModel: 'POS' | 'LITE';
   niche: string;
   businessName: string;
   contactName: string;
@@ -163,6 +165,7 @@ interface FormData {
 }
 
 const EMPTY: FormData = {
+  participationModel: 'POS',
   niche: '',
   businessName: '',
   contactName: '',
@@ -414,6 +417,7 @@ export default function NegociosPage() {
           ubicacion: data.address.trim(),
           lat: data.lat,
           lng: data.lng,
+          participationModel: data.participationModel,
           niche: data.niche,
           nicheId: data.niche,
           nicheName: selectedNiche?.name ?? data.niche,
@@ -835,16 +839,53 @@ export default function NegociosPage() {
                     )}
 
                     {dataStep === 5 && (
-                      <Field label="¿Cómo nos conociste?" hint="Opcional">
-                        <InputWithEnter
-                          autoFocus
-                          value={data.referral}
-                          onChange={(v) => update('referral', v.slice(0, 120))}
-                          onAction={handleContinue}
-                          disabled={false}
-                          placeholder="Instagram, un amigo, Google…"
-                        />
-                      </Field>
+                      <div className="space-y-4">
+                        <div>
+                          <p className="m-0 mb-2 text-xs font-black text-gray-900 dark:text-white">
+                            ¿Cómo vas a usar Rabbitty?
+                          </p>
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            {([
+                              ['LITE', 'Solo puntos', 'Sin caja ni sistema: acreditas y canjeas Bunz.'],
+                              ['POS', 'Tengo caja / POS', 'Además de puntos, cobras y llevas mesas.'],
+                            ] as const).map(([model, title, hint]) => {
+                              const active = data.participationModel === model;
+                              return (
+                                <button
+                                  key={model}
+                                  type="button"
+                                  onClick={() => update('participationModel', model)}
+                                  className={`rounded-2xl border p-3 text-left transition-colors ${
+                                    active
+                                      ? 'border-pink-500 bg-pink-500/10'
+                                      : 'border-gray-200 bg-gray-50 hover:bg-gray-100 dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]'
+                                  }`}
+                                >
+                                  <span className="block text-[13px] font-black text-gray-900 dark:text-white">
+                                    {title}
+                                  </span>
+                                  <span className="mt-0.5 block text-[11px] leading-snug text-gray-500 dark:text-white/45">
+                                    {hint}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <p className="m-0 mt-2 text-[10px] leading-snug text-gray-400 dark:text-white/30">
+                            Puedes cambiarlo después; en esta fase cada alta se revisa a mano.
+                          </p>
+                        </div>
+                        <Field label="¿Cómo nos conociste?" hint="Opcional">
+                          <InputWithEnter
+                            autoFocus
+                            value={data.referral}
+                            onChange={(v) => update('referral', v.slice(0, 120))}
+                            onAction={handleContinue}
+                            disabled={false}
+                            placeholder="Instagram, un amigo, Google…"
+                          />
+                        </Field>
+                      </div>
                     )}
 
                     {dataStep === 6 && (

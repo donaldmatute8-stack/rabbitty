@@ -87,6 +87,11 @@
       "category": "ALLOWED_EXCEPTION",
       "importsHelper": false
     },
+    "packages/api/src/services/liteCharge.ts": {
+      "count": 1,
+      "category": "PROTECTED",
+      "importsHelper": true
+    },
     "packages/api/src/services/orderCommands.ts": {
       "count": 1,
       "category": "PROTECTED",
@@ -98,7 +103,7 @@
       "importsHelper": true
     },
     "packages/api/src/services/paymentCore.ts": {
-      "count": 6,
+      "count": 7,
       "category": "ALLOWED_EXCEPTION",
       "importsHelper": false
     },
@@ -168,8 +173,8 @@
   ],
   "pendingPosProcedures": [],
   "totals": {
-    "files": 30,
-    "writes": 120,
+    "files": 31,
+    "writes": 122,
     "pendingFiles": 1,
     "pendingPosProcedures": 0
   },

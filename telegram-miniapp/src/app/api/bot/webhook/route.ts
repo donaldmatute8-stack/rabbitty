@@ -17,6 +17,9 @@ export async function POST(req: NextRequest) {
 
       if (text.startsWith("/start")) {
         const botToken = process.env.TELEGRAM_BOT_TOKEN;
+        // El botón "Abrir Rabbitty" (menú y welcome) está apagado por defecto:
+        // la entrada es la app nativa. Para volver a mostrarlo: TELEGRAM_APP_BUTTONS=1.
+        const appButtonsEnabled = process.env.TELEGRAM_APP_BUTTONS === "1";
         if (!botToken) {
           console.error("TELEGRAM_BOT_TOKEN is not defined in environment variables.");
           return NextResponse.json({ error: "Bot token not configured" }, { status: 500 });
@@ -66,7 +69,8 @@ export async function POST(req: NextRequest) {
           console.error("Error clearing reply keyboard:", clearErr);
         }
 
-        // Update the menu button for this chat to point to the correct URL
+        // Menú del bot: si está apagado, se restaura el default para quitar el
+        // botón web_app que versiones anteriores dejaron puesto en el chat.
         try {
           const menuRes = await fetch(`https://api.telegram.org/bot${botToken}/setChatMenuButton`, {
             method: "POST",
@@ -75,13 +79,15 @@ export async function POST(req: NextRequest) {
             },
             body: JSON.stringify({
               chat_id: chatId,
-              menu_button: {
-                type: "web_app",
-                text: "🐰 Abrir Rabbitty",
-                web_app: {
-                  url: appUrl
-                }
-              }
+              menu_button: appButtonsEnabled
+                ? {
+                    type: "web_app",
+                    text: "🐰 Abrir Rabbitty",
+                    web_app: {
+                      url: appUrl
+                    }
+                  }
+                : { type: "default" }
             })
           });
           const menuData = await menuRes.json();
@@ -91,20 +97,24 @@ export async function POST(req: NextRequest) {
         }
 
         // Send the welcome message
-        const welcomeText = `🐰 *¡Bienvenido a Rabbitty!* \n\nCon Rabbitty puedes visitar negocios locales afiliados, escanear códigos QR y ganar recompensas en tokens *Bunz*.\n\nHaz clic en el botón de abajo para abrir la aplicación y comenzar a explorar.`;
+        const welcomeText = appButtonsEnabled
+          ? `🐰 *¡Bienvenido a Rabbitty!* \n\nCon Rabbitty puedes visitar negocios locales afiliados, escanear códigos QR y ganar recompensas en tokens *Bunz*.\n\nHaz clic en el botón de abajo para abrir la aplicación y comenzar a explorar.`
+          : `🐰 *¡Bienvenido a Rabbitty!* \n\nCon Rabbitty puedes visitar negocios locales afiliados, escanear códigos QR y ganar recompensas en tokens *Bunz*.\n\nAbre la app de Rabbitty en tu teléfono para comenzar a explorar.`;
 
-        const keyboard = {
-          inline_keyboard: [
-            [
-              {
-                text: "🐰 Abrir Rabbitty",
-                web_app: {
-                  url: appUrl
-                }
-              }
-            ]
-          ]
-        };
+        const keyboard = appButtonsEnabled
+          ? {
+              inline_keyboard: [
+                [
+                  {
+                    text: "🐰 Abrir Rabbitty",
+                    web_app: {
+                      url: appUrl
+                    }
+                  }
+                ]
+              ]
+            }
+          : null;
 
         const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
           method: "POST",
@@ -115,7 +125,7 @@ export async function POST(req: NextRequest) {
             chat_id: chatId,
             text: welcomeText,
             parse_mode: "Markdown",
-            reply_markup: keyboard
+            ...(keyboard ? { reply_markup: keyboard } : {})
           })
         });
 

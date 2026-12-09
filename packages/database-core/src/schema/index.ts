@@ -163,7 +163,21 @@ export const ownedBusinesses = pgTable("ownedBusinesses", {
    * Lo decide God al aprobar el alta; el tenant no lo edita.
    */
   participationModel: text("participationModel").default("POS").notNull(),
+  /**
+   * Capacidades activas por negocio (ADR-CORE-012). Defaults por modelo/nicho;
+   * God puede ajustarlas. Ej.: un LITE sin Rabbitty Pay, o con él.
+   * `{}` = usar los defaults del modelo.
+   */
+  capabilities: jsonb("capabilities").default({}).notNull(),
   ...timestamps,
+});
+
+/** PIN de canjes del negocio (hash con salt; nunca en claro). */
+export const businessPins = pgTable("business_pins", {
+  businessId: text("businessId").primaryKey(),
+  pinHash: text("pinHash").notNull(),
+  updatedBy: text("updatedBy"),
+  updatedAt: timestamp("updatedAt").defaultNow(),
 });
 
 /** MCCE · Cuenta de capacidad comercial del afiliado. */

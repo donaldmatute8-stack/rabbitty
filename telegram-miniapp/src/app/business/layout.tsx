@@ -1,24 +1,90 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Store, Users, Settings, ScanLine, Ticket } from 'lucide-react';
+import { Store, Users, Settings, ScanLine, Ticket, ClipboardCheck, CreditCard, BarChart3, ClipboardList } from 'lucide-react';
 import BottomNav from '@/components/BottomNav';
 import { PlatformBridge } from '@/lib/platform';
 
 export default function BusinessLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+  // Modelo del negocio y acceso desde app nativa.
+  // · Web/Telegram: el portal siempre está disponible.
+  // · App nativa: solo para quien tiene negocio (afiliado). Un consumidor vuelve
+  //   a la app. Así el afiliado LITE puede operar desde el teléfono.
+  const [model, setModel] = useState<'POS' | 'LITE' | null>(null);
+  // Solo se ofrece "Cobrar con tarjeta" si el negocio puede cobrarla:
+  // capacidad rabbityPay + Stripe Connect. Si no, la opción no existe.
+  const [cardAvailable, setCardAvailable] = useState(false);
 
-  // App nativa = app de consumo. El portal de negocio solo vive en web/Telegram.
   useEffect(() => {
-    if (PlatformBridge.isNative()) router.replace('/');
+    let alive = true;
+    PlatformBridge.getAuthHeaders()
+      .then((headers) => fetch('/api/business', { headers }))
+      .then(async (res) => {
+        if (!alive) return;
+        if (!res.ok) {
+          if (PlatformBridge.isNative()) router.replace('/');
+          return;
+        }
+        const data = await res.json().catch(() => null);
+        if (!alive) return;
+        if (data?.success && data.business) {
+          const isLiteBiz = data.business.participationModel === 'LITE';
+          setModel(isLiteBiz ? 'LITE' : 'POS');
+          if (isLiteBiz) {
+            fetch(`/api/pay/capabilities?businessId=${encodeURIComponent(data.business.id)}`, {
+              cache: 'no-store',
+            })
+              .then((r) => r.json())
+              .then((caps) => {
+                if (!alive) return;
+                setCardAvailable(caps?.methods?.card?.available === true);
+              })
+              .catch(() => {});
+          }
+          return;
+        }
+        if (PlatformBridge.isNative()) router.replace('/');
+      })
+      .catch(() => {
+        // Sin red no se bloquea la entrada: el portal mostrará el error.
+      });
+    return () => {
+      alive = false;
+    };
   }, [router]);
+
+  const isLite = model === 'LITE';
 
   const NAV_ITEMS = [
     { id: 'dashboard', label: 'Panel Principal', icon: Store, href: '/business' },
-    { id: 'scan', label: 'Escáner (Caja)', icon: ScanLine, href: '/business/scan' },
-    { id: 'offers', label: 'Ofertas · Stock', icon: Ticket, href: '/business/offers' },
+    // Cobro de monto libre con tarjeta: propio de LITE (POS ya tiene su caja).
+    ...(isLite && cardAvailable
+      ? [{ id: 'charge', label: 'Cobrar', icon: CreditCard, href: '/business/charge' }]
+      : []),
+    // Módulos de LITE: pedidos (app + agregadores) y contabilidad.
+    ...(isLite
+      ? [
+          { id: 'orders', label: 'Pedidos', icon: ClipboardList, href: '/business/orders' },
+          { id: 'ledger', label: 'Contabilidad', icon: BarChart3, href: '/business/accounting' },
+        ]
+      : []),
+    // LITE no tiene caja: el escáner es para dar/canjear puntos, no para cobrar.
+    {
+      id: 'scan',
+      label: isLite ? 'Puntos y canjes' : 'Escáner (Caja)',
+      icon: ScanLine,
+      href: '/business/scan',
+    },
+    {
+      id: 'offers',
+      label: isLite ? 'Ofertas' : 'Ofertas · Stock',
+      icon: Ticket,
+      href: '/business/offers',
+    },
+    { id: 'redemptions', label: 'Canjes', icon: ClipboardCheck, href: '/business/redemptions' },
     { id: 'clients', label: 'Mis Clientes', icon: Users, href: '/business/clients' },
     { id: 'settings', label: 'Configuración', icon: Settings, href: '/business/settings' },
   ];

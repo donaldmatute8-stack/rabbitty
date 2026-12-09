@@ -5,7 +5,8 @@ import {
   restaurants,
   merchantPaymentAccounts,
 } from "@rabbitty/database-restaurant/schema";
-import { ownedBusinesses } from "@rabbitty/database-core/schema";
+import { ownedBusinesses, niches } from "@rabbitty/database-core/schema";
+import { resolveBusinessCapabilities } from "./businessCapabilities";
 
 /**
  * ── Capacidades de pago por negocio (gateway) ───────────────────────────────
@@ -59,16 +60,65 @@ export async function getPayCapabilitiesPayload(businessId: string | null) {
         : "El negocio todavía no termina su alta de cobros con tarjeta.";
     }
 
-    const [biz] = await db
-      .select({ acceptsBunz: ownedBusinesses.acceptsBunz })
-      .from(ownedBusinesses)
-      .where(eq(ownedBusinesses.id, businessId))
-      .limit(1);
+    // Tolerante al orden de despliegue: si la migración de `capabilities`
+    // todavía no corrió, se usan los defaults del modelo y nadie se cae.
+    type BizRow = {
+      acceptsBunz: boolean | null;
+      participationModel: string | null;
+      capabilities: unknown;
+      niche: string | null;
+    };
+    let biz: BizRow | undefined;
+    try {
+      [biz] = await db
+        .select({
+          acceptsBunz: ownedBusinesses.acceptsBunz,
+          participationModel: ownedBusinesses.participationModel,
+          capabilities: ownedBusinesses.capabilities,
+          niche: ownedBusinesses.niche,
+        })
+        .from(ownedBusinesses)
+        .where(eq(ownedBusinesses.id, businessId))
+        .limit(1);
+    } catch {
+      const [fallback] = await db
+        .select({
+          acceptsBunz: ownedBusinesses.acceptsBunz,
+          participationModel: ownedBusinesses.participationModel,
+          niche: ownedBusinesses.niche,
+        })
+        .from(ownedBusinesses)
+        .where(eq(ownedBusinesses.id, businessId))
+        .limit(1);
+      biz = fallback ? { ...fallback, capabilities: null } : undefined;
+    }
+
+    // Capacidades por negocio: un LITE sin `rabbityPay` no ofrece tarjeta,
+    // aunque su Connect estuviera listo. Bunz siempre está disponible.
+    let nicheCapabilities: Record<string, unknown> | null = null;
+    if (biz?.niche) {
+      const [niche] = await db
+        .select({ capabilities: niches.capabilities })
+        .from(niches)
+        .where(eq(niches.id, biz.niche))
+        .limit(1);
+      nicheCapabilities = (niche?.capabilities as Record<string, unknown> | null) ?? null;
+    }
+    const caps = resolveBusinessCapabilities({
+      participationModel: biz?.participationModel,
+      capabilities: (biz?.capabilities as Record<string, unknown> | null) ?? null,
+      nicheCapabilities,
+    });
 
     // Sin registro (p. ej. sucursal suelta) se conserva el comportamiento
     // anterior: Bunz disponible. Con registro manda el flag del negocio.
     bunzAvailable = biz ? biz.acceptsBunz !== false : true;
     bunzReason = bunzAvailable ? null : "Este negocio aún no acepta Bunz.";
+
+    if (!caps.rabbityPay) {
+      cardAvailable = false;
+      cardReason = "Este negocio no tiene cobro con tarjeta habilitado.";
+    }
   }
 
   return {

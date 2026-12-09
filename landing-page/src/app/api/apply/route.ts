@@ -167,6 +167,10 @@ export async function POST(req: Request) {
     const nombre = str(data.nombre);
     const ubicacion = str(data.ubicacion);
 
+    // Modelo de participación: POS (caja/mesas/KDS) o LITE (solo puntos/Bunz).
+    // Si no viene, se conserva el comportamiento actual (POS).
+    const participationModel =
+      str(data.participationModel).toUpperCase() === 'LITE' ? 'LITE' : 'POS';
     const nicheId = str(data.niche) || str(data.nicheId) || slug(str(data.tipo)) || 'other';
     const nicheName = str(data.nicheName) || CATEGORY_BY_NICHE[nicheId] || 'Otro';
     const category = CATEGORY_BY_NICHE[nicheId] || 'Restaurante';
@@ -210,6 +214,7 @@ export async function POST(req: Request) {
       `📦 *Capacidad:* ${creditLimit.toLocaleString('es-MX')} Bunz (${capacityInfo.coverageMonths} meses)\n` +
       `💵 *Ventas mensuales:* ${capacityInfo.monthlySales ? '$' + capacityInfo.monthlySales.toLocaleString('es-MX') : 'N/A'}\n` +
       `🔄 *Periodicidad:* ${billingPeriod === 'yearly' ? 'Anual (-20% Ahorro)' : 'Mensual'}\n` +
+      `🧩 *Modelo:* ${participationModel === 'LITE' ? 'LITE · solo puntos' : 'POS'}\n` +
       `📂 *Nicho:* ${nicheName} (${nicheId})\n` +
       `💰 *Recompensa:* ${rewardPercentage}% en Bunz\n` +
       `✍️ *Firma:* ${signature || 'N/A'}\n` +
@@ -262,6 +267,7 @@ export async function POST(req: Request) {
       submittedAt: new Date().toISOString(),
       nicheId,
       nicheName,
+      participationModel,
       rewardPercentage,
       packageCode,
       packageName,
@@ -342,7 +348,7 @@ export async function POST(req: Request) {
           const businessSlug = makeSlug(negocio);
           const inserted = await sql`
             INSERT INTO "ownedBusinesses" (
-              id, "ownerId", name, slug, category, niche, package, "creditLimit", "creditUsed",
+              id, "ownerId", name, slug, category, niche, "participationModel", package, "creditLimit", "creditUsed",
               description, address, lat, lng, "rewardPercentage", status,
               "onboardingCompletedAt", "verificationMethod", "verificationData", "createdAt", "updatedAt"
             ) VALUES (
@@ -352,6 +358,7 @@ export async function POST(req: Request) {
               ${businessSlug},
               ${category},
               ${nicheId},
+              ${participationModel},
               ${packageCode},
               ${creditLimit},
               0,

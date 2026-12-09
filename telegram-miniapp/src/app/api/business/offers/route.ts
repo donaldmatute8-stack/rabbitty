@@ -5,6 +5,7 @@ import { db } from '@/db';
 import { auditEntries, businessOffers, offerRedemptions, ownedBusinesses } from '@/db/schema';
 import { getAuthenticatedUser } from '@/lib/serverAuth';
 import { getClientIp } from '@/lib/otp';
+import { resolveBusinessForCaller } from '@/lib/businessAccess';
 
 /**
  * ── Ofertas del comercio (Stock) ───────────────────────────────────────────
@@ -38,26 +39,13 @@ async function logOfferAudit(params: {
   }
 }
 
-async function resolveBusiness(callerId: string, role: string | null | undefined, businessIdFromQuery?: string | null) {
-  if (businessIdFromQuery && role === 'ADMIN') {
-    const [biz] = await db.select().from(ownedBusinesses).where(eq(ownedBusinesses.id, businessIdFromQuery)).limit(1);
-    return biz ?? null;
-  }
-  const [biz] = await db
-    .select()
-    .from(ownedBusinesses)
-    .where(eq(ownedBusinesses.ownerId, callerId))
-    .limit(1);
-  return biz ?? null;
-}
-
 export async function GET(req: Request) {
   try {
     const caller = await getAuthenticatedUser(req);
     if (!caller) return NextResponse.json({ success: false, error: 'Inicia sesión.' }, { status: 401 });
 
     const url = new URL(req.url);
-    const biz = await resolveBusiness(caller.id, caller.role, url.searchParams.get('businessId'));
+    const biz = await resolveBusinessForCaller(caller.id, caller.role, url.searchParams.get('businessId'));
     if (!biz) return NextResponse.json({ success: false, error: 'No encontramos tu negocio.' }, { status: 404 });
 
     const offers = await db
@@ -113,7 +101,7 @@ export async function POST(req: Request) {
     if (!caller) return NextResponse.json({ success: false, error: 'Inicia sesión.' }, { status: 401 });
 
     const body = await req.json().catch(() => ({}));
-    const biz = await resolveBusiness(caller.id, caller.role, body?.businessId ?? null);
+    const biz = await resolveBusinessForCaller(caller.id, caller.role, body?.businessId ?? null);
     if (!biz) return NextResponse.json({ success: false, error: 'No encontramos tu negocio.' }, { status: 404 });
 
     const title = String(body?.title ?? '').trim().slice(0, 80);
@@ -218,7 +206,7 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ success: false, error: 'Datos inválidos.' }, { status: 400 });
     }
 
-    const biz = await resolveBusiness(caller.id, caller.role, body?.businessId ?? null);
+    const biz = await resolveBusinessForCaller(caller.id, caller.role, body?.businessId ?? null);
     if (!biz) return NextResponse.json({ success: false, error: 'No encontramos tu negocio.' }, { status: 404 });
 
     const [updated] = await db

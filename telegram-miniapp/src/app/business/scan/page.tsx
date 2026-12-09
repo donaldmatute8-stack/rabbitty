@@ -10,6 +10,7 @@ import { resolveScannedPayload } from '@/lib/scannerResolver';
 interface MerchantBusiness {
   id: string;
   name?: string;
+  participationModel?: 'POS' | 'LITE' | null;
 }
 
 export default function BusinessScanPage() {
@@ -25,6 +26,8 @@ export default function BusinessScanPage() {
   const [mode, setMode] = useState<"mint" | "charge" | "redeem">("mint");
   // Validar canje (código que muestra el Rabbitter)
   const [redeemCode, setRedeemCode] = useState("");
+  // PIN del negocio (si lo configuró) para validar el canje.
+  const [redeemPin, setRedeemPin] = useState("");
   const [redeemBusy, setRedeemBusy] = useState(false);
   const [redeemOk, setRedeemOk] = useState<{ title: string; bunzCost: number; businessName: string } | null>(null);
   const [chargeCustomer, setChargeCustomer] = useState<{ id: string; name: string } | null>(null);
@@ -212,28 +215,39 @@ export default function BusinessScanPage() {
     }
   };
 
+  // Dar, cobrar y canjear son parte del ecosistema en TODOS los modelos.
+  // LITE solo cambia el copy y el título; nunca se le quita un flujo.
+  const isLite = business?.participationModel === 'LITE';
+  const modes = [
+    { key: "mint" as const, label: isLite ? "Dar puntos" : "Dar Bunz" },
+    { key: "charge" as const, label: "Cobrar Bunz" },
+    { key: "redeem" as const, label: "Canje" },
+  ] as const;
+
   return (
     <div className="px-6 pb-6 max-w-2xl mx-auto w-full" style={{ paddingTop: 'calc(max(env(safe-area-inset-top), 16px) + 24px)' }}>
       <div className="flex items-center justify-between mb-8">
         <div className="flex-1">
-          <h1 className="text-2xl font-black text-black tracking-tight">Escáner de Caja</h1>
+          <h1 className="text-2xl font-black text-black tracking-tight">
+            {isLite ? 'Puntos y canjes' : 'Escáner de Caja'}
+          </h1>
           <p className="text-gray-500 text-sm mt-1">
             {mode === "charge"
-              ? "Cobra con Bunz al Rabbitter. Se crea una orden real: la ves en el POS, en los turnos y en los reportes."
+              ? (isLite
+                  ? "Cobra con Bunz al Rabbitter. Queda registrado como venta con Bunz, aunque no tengas caja."
+                  : "Cobra con Bunz al Rabbitter. Se crea una orden real: la ves en el POS, en los turnos y en los reportes.")
               : mode === "redeem"
                 ? "Valida el código de un canje de Stock. El cliente ya pagó con Bunz; aquí solo confirmas que lo entregaste."
-                : "Escanea el código QR de los Rabbitters para validar sus certificados o asignarles recompensas por sus consumos."}
+                : isLite
+                  ? "Escanea el QR del Rabbitter para darle puntos por su visita o consumo."
+                  : "Escanea el código QR de los Rabbitters para validar sus certificados o asignarles recompensas por sus consumos."}
           </p>
         </div>
       </div>
 
-      {/* Dar Bunz (recompensa) vs Cobrar Bunz (consumo) */}
+      {/* LITE: dar puntos y canjear. POS: además cobrar Bunz. */}
       <div className="mb-6 grid grid-cols-3 gap-2 rounded-2xl bg-gray-100 p-1">
-        {([
-          { key: "mint" as const, label: "Dar Bunz" },
-          { key: "charge" as const, label: "Cobrar Bunz" },
-          { key: "redeem" as const, label: "Canje" },
-        ]).map((opt) => (
+        {modes.map((opt) => (
           <button
             key={opt.key}
             onClick={() => setMode(opt.key)}
@@ -262,6 +276,15 @@ export default function BusinessScanPage() {
               placeholder="ABC123"
               className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-center text-xl font-black tracking-[0.2em] text-gray-900 outline-none"
             />
+          </div>
+          <div className="mt-2 flex gap-2">
+            <input
+              value={redeemPin}
+              onChange={(e) => setRedeemPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              inputMode="numeric"
+              placeholder="PIN (si aplica)"
+              className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-center text-base font-black tracking-[0.3em] text-gray-900 outline-none"
+            />
             <button
               type="button"
               disabled={redeemBusy || redeemCode.length < 4}
@@ -273,7 +296,7 @@ export default function BusinessScanPage() {
                   const res = await fetch("/api/offers/validate", {
                     method: "POST",
                     headers: { ...(headers || {}), "Content-Type": "application/json" },
-                    body: JSON.stringify({ code: redeemCode }),
+                    body: JSON.stringify({ code: redeemCode, pin: redeemPin }),
                   });
                   const data = await res.json().catch(() => null);
                   if (!res.ok || !data?.success) {

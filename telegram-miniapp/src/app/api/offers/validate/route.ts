@@ -7,6 +7,7 @@ import { recordLedgerTransaction } from '@/lib/ledgerHelper';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { getClientIp } from '@/lib/otp';
 import { normalizeOfferCode } from '@rabbitty/api/services/offers';
+import { verifyBusinessPin } from '@rabbitty/api/services/businessPin';
 
 /**
  * ── Validar un canje (comercio) ────────────────────────────────────────────
@@ -47,6 +48,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, code: 'BAD_CODE', error: 'Código inválido.' }, { status: 400 });
     }
 
+    // PIN de canjes: si el negocio lo configuró, se exige además de la sesión.
+    const pin = String(body?.pin ?? '').trim();
+    let pinCheckedFor: string | null = null;
+
     const result = await db.transaction(async (tx) => {
       const [row] = await tx
         .select()
@@ -67,6 +72,15 @@ export async function POST(req: Request) {
       const isOwner = biz.ownerId && biz.ownerId === caller.id;
       if (!isOwner && caller.role !== 'ADMIN') {
         return { kind: 'error' as const, status: 403, code: 'FORBIDDEN', message: 'Este canje no es de tu negocio.' };
+      }
+
+      // PIN: solo si el negocio lo tiene configurado (si no, flujo actual).
+      if (pinCheckedFor !== biz.id) {
+        const pinOk = await verifyBusinessPin(biz.id, pin);
+        if (!pinOk) {
+          return { kind: 'error' as const, status: 403, code: 'BAD_PIN', message: 'PIN incorrecto.' };
+        }
+        pinCheckedFor = biz.id;
       }
 
       if (row.status === 'VALIDATED') {
