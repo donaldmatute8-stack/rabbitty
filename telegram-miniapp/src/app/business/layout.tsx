@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Store, Users, Settings, ScanLine, Ticket, ClipboardCheck, CreditCard, BarChart3, ClipboardList } from 'lucide-react';
+import { Store, Users, Settings, ScanLine, Ticket, ClipboardCheck, CreditCard, BarChart3, ClipboardList, CalendarCheck } from 'lucide-react';
 import BottomNav from '@/components/BottomNav';
 import { PlatformBridge } from '@/lib/platform';
 
@@ -17,6 +17,8 @@ export default function BusinessLayout({ children }: { children: React.ReactNode
   // Solo se ofrece "Cobrar con tarjeta" si el negocio puede cobrarla:
   // capacidad rabbityPay + Stripe Connect. Si no, la opción no existe.
   const [cardAvailable, setCardAvailable] = useState(false);
+  // Citas/servicios: solo si el nicho los declara en sus capacidades.
+  const [servicesEnabled, setServicesEnabled] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -33,6 +35,8 @@ export default function BusinessLayout({ children }: { children: React.ReactNode
         if (data?.success && data.business) {
           const isLiteBiz = data.business.participationModel === 'LITE';
           setModel(isLiteBiz ? 'LITE' : 'POS');
+          const caps = (data.business.capabilities ?? {}) as Record<string, unknown>;
+          setServicesEnabled(caps.services === true);
           if (isLiteBiz) {
             fetch(`/api/pay/capabilities?businessId=${encodeURIComponent(data.business.id)}`, {
               cache: 'no-store',
@@ -63,6 +67,13 @@ export default function BusinessLayout({ children }: { children: React.ReactNode
     // Cobro de monto libre con tarjeta: propio de LITE (POS ya tiene su caja).
     ...(isLite && cardAvailable
       ? [{ id: 'charge', label: 'Cobrar', icon: CreditCard, href: '/business/charge' }]
+      : []),
+    // Citas/servicios: reutilizable por cualquier nicho que lo declare.
+    ...(servicesEnabled
+      ? [
+          { id: 'services', label: 'Servicios', icon: Ticket, href: '/business/services' },
+          { id: 'agenda', label: 'Agenda', icon: CalendarCheck, href: '/business/agenda' },
+        ]
       : []),
     // Módulos de LITE: pedidos (app + agregadores) y contabilidad.
     ...(isLite

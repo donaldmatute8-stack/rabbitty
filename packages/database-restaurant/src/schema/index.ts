@@ -1525,3 +1525,63 @@ export const rabbitChairWaitlist = pgTable("rabbitChairWaitlist", {
     .where(sql`${t.userId} IS NOT NULL`),
   index("rabbitChairWaitlist_queue_idx").on(t.activationId, t.status, t.position),
 ]);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 🗓️  SERVICIOS Y CITAS — módulo general para nichos de agenda
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Catálogo de servicios (corte, masaje, consulta, etc.). */
+export const services = pgTable("services", {
+  id: id(),
+  businessId: text("businessId").notNull(),
+  branchId: text("branchId"),
+  name: text("name").notNull(),
+  description: text("description"),
+  durationMinutes: integer("durationMinutes").default(30).notNull(),
+  bufferMinutes: integer("bufferMinutes").default(0).notNull(),
+  price: real("price").default(0).notNull(),
+  depositCents: integer("depositCents").default(0).notNull(),
+  isActive: boolean("isActive").default(true).notNull(),
+  sortOrder: integer("sortOrder").default(0).notNull(),
+  ...timestamps,
+}, (t) => [
+  index("services_business_idx").on(t.businessId, t.isActive),
+]);
+
+/** Qué empleado puede dar qué servicio. */
+export const serviceStaff = pgTable("service_staff", {
+  id: id(),
+  serviceId: fkId("serviceId").references(() => services.id, { onDelete: "cascade" }),
+  staffId: fkId("staffId").references(() => staff.id, { onDelete: "cascade" }),
+  ...timestamps,
+}, (t) => [
+  uniqueIndex("service_staff_uidx").on(t.serviceId, t.staffId),
+]);
+
+/** Cita de un servicio con un empleado. */
+export const appointments = pgTable("appointments", {
+  id: id(),
+  businessId: text("businessId").notNull(),
+  branchId: text("branchId"),
+  serviceId: fkId("serviceId").references(() => services.id),
+  staffId: fkIdOpt("staffId").references(() => staff.id),
+  customerId: text("customerId"),
+  customerName: text("customerName").notNull(),
+  customerPhone: text("customerPhone"),
+  customerEmail: text("customerEmail"),
+  startsAt: timestamp("startsAt").notNull(),
+  endsAt: timestamp("endsAt").notNull(),
+  status: text("status").default("PENDING").notNull(),
+  price: real("price").default(0).notNull(),
+  depositCents: integer("depositCents").default(0).notNull(),
+  paymentStatus: text("paymentStatus").default("NONE").notNull(),
+  paymentId: text("paymentId"),
+  reminderSentAt: timestamp("reminderSentAt"),
+  notes: text("notes"),
+  idempotencyKey: text("idempotencyKey").unique(),
+  createdBy: text("createdBy"),
+  ...timestamps,
+}, (t) => [
+  index("appointments_business_start_idx").on(t.businessId, t.startsAt),
+  index("appointments_staff_start_idx").on(t.staffId, t.startsAt),
+]);

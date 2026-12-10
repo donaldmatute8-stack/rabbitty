@@ -1,0 +1,34 @@
+name: Rabbitty Appointments Reminders
+
+on:
+  schedule:
+    # Cada hora; envía recordatorios de citas en las próximas 24 h.
+    - cron: '15 * * * *'
+  workflow_dispatch:
+
+jobs:
+  reminders:
+    name: Appointment reminders
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Trigger appointment reminders
+        run: |
+          APP_URL="${{ secrets.APPOINTMENTS_APP_URL || 'https://app.rabbitty.me' }}"
+          CRON_SECRET="${{ secrets.CRON_SECRET }}"
+
+          RESPONSE=$(curl -s -w "\n%{http_code}" -X GET "$APP_URL/api/cron/appointments" \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            -H "Accept: application/json")
+
+          HTTP_STATUS=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed '$d')
+
+          echo "HTTP Status: $HTTP_STATUS"
+          echo "Response: $BODY"
+
+          if [ "$HTTP_STATUS" -ne 200 ]; then
+            echo "::error::Appointment reminders failed with HTTP $HTTP_STATUS"
+            exit 1
+          fi

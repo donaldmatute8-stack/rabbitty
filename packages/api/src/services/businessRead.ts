@@ -12,6 +12,8 @@ import {
 } from "@rabbitty/database-restaurant/schema";
 import { resolveBusinessCover } from "@rabbitty/core/businessCover";
 import { getProductStockMap } from "./storeStock";
+import { resolveBusinessCapabilities } from "./businessCapabilities";
+import { niches } from "@rabbitty/database-core/schema";
 import { resolveOrderingStatus } from "./orderingStatus";
 
 /**
@@ -302,6 +304,22 @@ export async function getBusinessPayload(businessId: string, query: URLSearchPar
 
     const hasStructuredMenu = categoriesWithItems.length > 0;
 
+    // Capacidades reales del negocio (modelo + nicho + overrides).
+    let nicheCapabilities: Record<string, unknown> | null = null;
+    if (business.niche) {
+      const [niche] = await db
+        .select({ capabilities: niches.capabilities })
+        .from(niches)
+        .where(eq(niches.id, business.niche))
+        .limit(1);
+      nicheCapabilities = (niche?.capabilities as Record<string, unknown> | null) ?? null;
+    }
+    const modelCaps = resolveBusinessCapabilities({
+      participationModel: business.participationModel,
+      capabilities: (business.capabilities as Record<string, unknown> | null) ?? null,
+      nicheCapabilities,
+    });
+
     const capabilities = {
       menuEnabled: hasStructuredMenu || isFoodAndBeverage,
       // LITE no tiene POS que reciba el pedido: no se ofrece ordering.
@@ -310,7 +328,10 @@ export async function getBusinessPayload(businessId: string, query: URLSearchPar
         && (primaryBranch !== null || isFoodAndBeverage),
       tableServiceEnabled: branchTables.length > 0,
       reservationsEnabled: true,
-      appointmentBookingEnabled: isServiceOrWellness,
+      // Agenda de citas: capacidad explícita o categoría de servicios (legacy).
+      appointmentBookingEnabled: modelCaps.services || isServiceOrWellness,
+      servicesEnabled: modelCaps.services,
+      rabbityPayEnabled: modelCaps.rabbityPay,
       loyaltyEnabled: business.givesBunz || business.acceptsBunz,
       moodEnabled: true,
     };

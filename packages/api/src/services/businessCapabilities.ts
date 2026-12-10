@@ -22,6 +22,8 @@ export type BusinessCapabilities = {
   canjes: boolean;
   memberships: boolean;
   reservations: boolean;
+  /** Catálogo de servicios y agenda de citas. */
+  services: boolean;
   /** Bandeja de pedidos (app propia y agregadores). */
   orders: boolean;
 };
@@ -41,6 +43,7 @@ const KNOWN_KEYS = new Set<keyof BusinessCapabilities>([
   "canjes",
   "memberships",
   "reservations",
+  "services",
   "orders",
 ]);
 
@@ -56,6 +59,8 @@ export function defaultCapabilities(
     rabbityPay: !isLite,
     memberships: niche.memberships === true,
     reservations: niche.reservations === true || niche.bookings === true,
+    // Citas/servicios solo si el nicho los declara.
+    services: niche.services === true || niche.appointments === true,
     // La bandeja de pedidos aplica a cualquier modelo: app y agregadores.
     orders: true,
   };

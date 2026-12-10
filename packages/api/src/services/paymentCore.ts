@@ -861,6 +861,7 @@ export async function reconcileOrderCashback(
       total: orders.total,
       bunzReward: orders.bunzReward,
       deliveryFee: orders.deliveryFee,
+      notes: orders.notes,
     })
     .from(orders)
     .where(eq(orders.id, params.orderId))
@@ -877,6 +878,21 @@ export async function reconcileOrderCashback(
     .from(paymentIntents)
     .where(eq(paymentIntents.orderId, params.orderId));
   payerId = intentRows.find((r: { payerSubjectId: string | null }) => !!r.payerSubjectId)?.payerSubjectId ?? null;
+  // Seña de cita: `appointment:<id>` en las notas → se marca pagada al liquidar.
+  const appointmentMarker = String(order.notes || "").match(/^appointment:([0-9a-f-]{36})/i);
+  const appointmentId = appointmentMarker?.[1];
+  if (appointmentId) {
+    try {
+      const { appointments } = await import("@rabbitty/database-restaurant/schema");
+      await db
+        .update(appointments)
+        .set({ paymentStatus: "PAID", updatedAt: new Date() })
+        .where(eq(appointments.id, appointmentId));
+    } catch (apptErr) {
+      console.warn("[APPOINTMENT_DEPOSIT] no se pudo marcar la cita:", apptErr);
+    }
+  }
+
   // 2) fallback: el comensal vinculado en la orden (canal Enviar Cuenta / /pay)
   if (!payerId) payerId = order.customerId ?? null;
   // 3) Coherencia (H8): el destinatario del cashback SIEMPRE es el comensal de

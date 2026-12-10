@@ -17,8 +17,7 @@ import {
   Layers,
   Heart,
   ChevronRight,
-  ShoppingBag,
-} from 'lucide-react';
+  ShoppingBag, CalendarCheck } from 'lucide-react';
 import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import Image from 'next/image';
 import BottomNav from '@/components/BottomNav';
@@ -122,6 +121,8 @@ interface BusinessResponse {
     tableServiceEnabled: boolean;
     reservationsEnabled: boolean;
     appointmentBookingEnabled: boolean;
+    servicesEnabled?: boolean;
+    rabbityPayEnabled?: boolean;
     loyaltyEnabled: boolean;
     moodEnabled: boolean;
   };
@@ -160,6 +161,8 @@ function AffiliateProfileContent() {
     tableServiceEnabled: false,
     reservationsEnabled: true,
     appointmentBookingEnabled: false,
+    servicesEnabled: false,
+    rabbityPayEnabled: false,
     loyaltyEnabled: true,
     moodEnabled: true,
   });
@@ -1115,6 +1118,20 @@ function AffiliateProfileContent() {
             <span className="text-[10px] font-black text-white/90 tracking-tight">Mensaje</span>
           </motion.button>
         </div>
+
+        {(capabilities.servicesEnabled ?? capabilities.appointmentBookingEnabled) && (
+          <button
+            type="button"
+            onClick={() => {
+              PlatformBridge.hapticFeedback('medium');
+              router.push(`/affiliate/${affiliate.id}/book`);
+            }}
+            className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl border border-pink-500/40 bg-pink-500/10 px-4 py-3 text-xs font-black text-pink-300 transition-colors hover:bg-pink-500/20"
+          >
+            <CalendarCheck size={16} />
+            Reservar cita
+          </button>
+        )}
 
         {/* Pestañas: etiquetas cortas y una línea por pestaña.
             Con tres pestañas el texto largo ("Menú y Servicios") se partía y se

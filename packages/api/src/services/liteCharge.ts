@@ -53,6 +53,7 @@ export async function createLiteCharge(input: {
   amount: number;
   description?: string | null;
   idempotencyKey?: string | null;
+  appointmentId?: string | null;
 }): Promise<LiteChargeResult> {
   const amount = Math.round((Number(input.amount) + Number.EPSILON) * 100) / 100;
   if (!Number.isFinite(amount) || amount < MIN_AMOUNT || amount > MAX_AMOUNT) {
@@ -206,7 +207,11 @@ export async function createLiteCharge(input: {
             tip: 0,
             deliveryFee: 0,
             total: totals.total,
-            notes: String(input.description || "Cobro con tarjeta (LITE)").slice(0, 200),
+            // El marcador `appointment:<id>` permite conciliar la seña cuando
+            // el pago se confirma (reconcileOrderCashback).
+            notes: (input.appointmentId
+              ? `appointment:${input.appointmentId}|${String(input.description || "Seña")}`
+              : String(input.description || "Cobro con tarjeta (LITE)")).slice(0, 200),
             idempotencyKey: key,
           })
           .returning({ id: orders.id });
