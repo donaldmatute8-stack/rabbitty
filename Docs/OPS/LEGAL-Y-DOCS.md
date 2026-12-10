@@ -1,5 +1,10 @@
 # Legal y documentos (rutas para revisión)
 
+> **Revisión completa en un solo archivo:**
+> `Docs/OPS/EXPEDIENTE-LEGAL-COMPLETO.md` — texto literal de todos los
+> documentos, matriz de revisión, hallazgos y checklist de cierre.
+
+
 > Versión legal vigente: **2026-12-03.1** (`LEGAL_VERSION` en
 > `packages/legal/src/documents.ts`). Si se edita cualquier texto, se sube la
 > versión y la huella en ese mismo archivo.
