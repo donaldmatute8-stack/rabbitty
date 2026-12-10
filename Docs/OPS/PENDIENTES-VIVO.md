@@ -1,0 +1,85 @@
+# Pendientes de testeo en vivo (una sola lista)
+
+> Todo lo que depende de ti, de una cuenta o de un dispositivo.
+> Última actualización: 2026-12-10. Estado del código: `961656c9`.
+> Detalle por bloque: `QA-LITE.md`. Deuda: `DEUDA-ACTIVA.md`.
+
+## 1. Infraestructura y despliegue
+
+| # | Pendiente | Estado | Qué hacer |
+|---|---|---|---|
+| I1 | Deploy del admin en Railway | **Resuelto** (`961656c9`); antes falló por `service_staff.updatedAt` y se corrigió con `0056` | Confirmar que el admin sigue en el commit nuevo |
+| I2 | Migraciones `0052–0056` | Aplicadas por el predeploy | Verificar `agenda`/`services` en 200 |
+| I3 | Acceso a Neon para medir CU | Pendiente | Ver `EFICIENCIA-Y-DEPLOY.md` §Neon |
+| I4 | Reglas de deploy/prebuild | Documentadas, sin aplicar en Vercel/Railway | Configurar Ignored Build Step y watch paths |
+
+## 2. Admin / God
+
+| # | Prueba | Criterio |
+|---|---|---|
+| A1 | Alta LITE desde `/negocios` | Aparece `PENDING` con modelo LITE |
+| A2 | Aprobación en Tenants | Crea sucursal y topes; queda `APPROVED` |
+| A3 | Activar `services` en el nicho de barbería/salón | La ficha muestra “Reservar cita” y el portal Servicios/Agenda |
+| A4 | Rechazo de un alta | No crea sucursal ni topes |
+| A5 | Conectar Stripe test a una sucursal | `chargesEnabled=true`; aparece “Cobrar” en el LITE |
+
+## 3. Stripe (cuenta test)
+
+| # | Prueba | Criterio |
+|---|---|---|
+| B1 | Cobro LITE de $10 | QR/link y pago con tarjeta test |
+| B2 | Webhook | Orden `PAID`; aparece en el historial |
+| B3 | Cashback | Bunz acreditados sobre la parte fiat |
+| B4 | Seña de cita | La cita pasa a `paymentStatus=PAID` al pagar |
+| B5 | Reembolso | `payments.refund` revierte cobro y asiento |
+| B6 | Sin Connect | No se muestra “Cobrar”; Bunz sigue |
+
+## 4. Afiliado LITE (en vivo)
+
+| # | Prueba | Criterio |
+|---|---|---|
+| C1 | Dar puntos (escáner) | Acredita Bunz |
+| C2 | Cobrar Bunz | Cobro aprobado por el cliente |
+| C3 | Canje + PIN | Sin PIN correcto no valida |
+| C4 | Pedidos | Aparece un pedido de la app y uno de agregador |
+| C5 | Contabilidad + CSV | Totales y archivo correctos |
+| C6 | Servicios y agenda | Crear servicio, cita, confirmar, cancelar |
+| C7 | Reserva pública | Desde `/affiliate/[id]/book` con slots reales |
+| C8 | Recordatorio | Push/email en la ventana de 24 h |
+
+## 5. Rabbitter
+
+| # | Prueba | Criterio |
+|---|---|---|
+| D1 | Pedido en 626 | Total correcto en POS; cobrar o cancelar |
+| D2 | Canje de oferta | Código validado por el negocio |
+| D3 | Reserva de cita | Confirmación y recordatorio |
+
+## 6. Dispositivo / Telegram
+
+| # | Prueba | Criterio |
+|---|---|---|
+| E1 | Portal LITE en app nativa | Afiliado entra; consumidor vuelve a la app |
+| E2 | Bot `/start` | Sin botón “Abrir Rabbitty” |
+| E3 | Soporte | Llega a soporte desde portal y bot |
+
+## 7. Agregadores
+
+| # | Prueba | Criterio |
+|---|---|---|
+| F1 | Uber Eats sandbox | Pedido visible en `/business/orders` con su canal |
+| F2 | Rappi / Didi | **No integrados**: requieren webhook firmado |
+
+## 8. Seguridad pendiente
+
+| # | Prueba | Criterio |
+|---|---|---|
+| S1 | 2FA con afiliado | TOTP/passkey y luego `ADMIN_2FA_ENFORCE=1` |
+| S2 | TLS con verificación | `DATABASE_SSL_VERIFY=1` con el host real de Vercel |
+| S3 | Token temporal | Borrar `TEMPORARY_TOKEN` al cerrar pruebas |
+
+## 9. Notas de las pruebas ya hechas
+
+- Citas en Ka13: 94 slots, cita creada, agenda y cancelación (2026-12-10).
+- Quedó un servicio “Prueba diagnóstico” **pausado** en Ka13 (sandbox).
+- Smoke 17 checks OK; el 626 sigue con Bunz sí, tarjeta no.

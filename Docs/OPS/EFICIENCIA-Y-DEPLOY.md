@@ -1,0 +1,114 @@
+# Eficiencia, base de datos y reglas de deploy
+
+> Objetivo: no exceder cuotas (Neon CU, Vercel, Railway, GitHub) y mantener la
+> operación estable. Las mediciones reales requieren acceso a Neon/Vercel/Railway;
+> aquí van hallazgos de código y el procedimiento exacto.
+
+## 1. Hallazgos en el código (verificados)
+
+| # | Hallazgo | Impacto | Acción propuesta |
+|---|---|---|---|
+| E1 | `postgres()` en `packages/core/src/db.ts` sin `max`, `idle_timeout` ni `connect_timeout` | Hasta 10 conexiones por instancia/cliente | Fijar `max` (3–5 en serverless; 10 en Railway) y `idle_timeout: 20` |
+| E2 | `pg.Pool` del miniapp sin `max` | Hasta 10 conexiones por instancia | Fijar `max` y `idleTimeoutMillis` |
+| E3 | 24 workflows cron; 5 corren cada 5 min | Minutos de Actions + invocaciones serverless | Agrupar en un “tick” o bajar frecuencia |
+| E4 | Polling en chat, escáner y pagos (`setInterval`, `refetchInterval`) | Funciones egress/DB si hay muchos usuarios | Realtime donde exista; intervalos más largos en segundo plano |
+| E5 | `turbo` construye por proyecto afectado, pero no hay Ignored Build Step configurado en Vercel | Builds innecesarios (docs, otro proyecto) | Configurar `turbo-ignore` por proyecto |
+| E6 | Migraciones y predeploy en cada push que toca `packages/*` | Redeploy del admin por cambios de docs/packages no usados | Watch paths / paths-ignore en Railway |
+
+No hay mediciones de producción en este documento: no tengo acceso a Neon ni a
+Vercel. No se inventan cifras.
+
+## 2. Neon: cómo bajar CU (compute)
+
+Neon cobra **CU-hours** = tiempo de compute × tamaño. Para reducirlo:
+
+1. **Autoscaling**: mínimo 0.25 CU, máximo ajustado a la carga real.
+2. **Suspend**: activar suspensión por inactividad (5 min). En producción con
+   tráfico bajo, el ahorro es directo.
+3. **Pooler**: usar el endpoint pooled (`-pooler`) y conexiones cortas. En modo
+   transaction, `postgres-js` debe ir con `prepare: false`.
+4. **Menos conexiones**: `max` bajo por instancia; no abrir un cliente por
+   request.
+5. **Consultas**: índices en filtros frecuentes; evitar `select *` en tablas
+   grandes; paginar.
+6. **Crons**: cada ejecución despierta el compute; agrupar y bajar frecuencia.
+7. **Ramas**: no dejar branches de preview activas con compute.
+
+### Checklist SQL (ejecutar en Neon)
+
+```sql
+-- Tamaño
+select pg_size_pretty(pg_database_size(current_database()));
+
+-- Tablas más grandes
+select relname, pg_size_pretty(pg_total_relation_size(relid)) as size
+from pg_catalog.pg_statio_user_tables
+order by pg_total_relation_size(relid) desc limit 15;
+
+-- Índices sin uso (candidatos a revisar, no borrar a ciegas)
+select relname as table, indexrelname as index, idx_scan
+from pg_stat_user_indexes
+where idx_scan = 0
+order by pg_relation_size(indexrelid) desc limit 20;
+
+-- Conexiones por estado
+select state, count(*) from pg_stat_activity group by 1 order by 2 desc;
+
+-- Consultas activas largas
+select pid, now() - query_start as duration, left(query, 120)
+from pg_stat_activity
+where state = 'active' and now() - query_start > interval '5 seconds';
+
+-- Cache hit
+select sum(blks_hit) * 100.0 / nullif(sum(blks_hit + blks_read), 0) as cache_hit_pct
+from pg_stat_database where datname = current_database();
+```
+
+Si `cache_hit_pct` < 95 % o hay tablas gigantes sin índice, ahí está el consumo.
+
+## 3. Vercel: builds y funciones
+
+- **Ignored Build Step** por proyecto: `npx turbo-ignore <workspace>`. Evita
+  reconstruir la app cuando solo cambian docs u otro proyecto.
+- **Build local + prebuilt** para despliegues controlados:
+  `vercel build --prod` y `vercel deploy --prebuilt --prod`.
+- **Cache**: dependencias y `.next/cache`; no limpiar en cada build.
+- **Funciones**: preferir `no-store` solo donde haga falta; el feed y el menú
+  pueden cachear 30–60 s.
+- **Imágenes**: ya hay `unoptimized` en la app; no encender optimización sin
+  medir.
+
+## 4. Railway: deploys y crons
+
+- **Watch paths**: desplegar el admin solo con cambios en `apps/admin`,
+  `packages/api`, `packages/core`, `packages/database-*` y `pnpm-lock.yaml`.
+  Ignorar `Docs/`, `landing-page/`, `telegram-miniapp/`.
+- **Predeploy**: migraciones y schema-guard; si falla, el contenedor anterior
+  sigue vivo (fue lo que pasó con `0054`). Revisar siempre el deploy, no solo el
+  health.
+- **Healthcheck**: `/api/health` con commit; el deploy no está “listo” hasta que
+  el commit coincide.
+- **Crons**: los de negocio en Railway; los de GitHub que solo hacen `curl` se
+  pueden consolidar.
+
+## 5. Reglas duras de push y deploy (propuestas)
+
+1. **Un push, un motivo**: no mezclar docs con código de producción.
+2. **Docs no despliegan**: `paths-ignore` o Ignored Build Step.
+3. **Lote probado**: typecheck + tests + build antes del push.
+4. **Deploy con autorización explícita**: “dale al deploy”. Nunca automático por
+   commit.
+5. **Orden con migraciones**: predeploy primero; si falla, no hay deploy.
+6. **Un deploy por día** salvo incidente; los cambios se acumulan en local/rama.
+7. **Health con commit**: verificar que el commit desplegado es el esperado.
+8. **Rollback escrito** antes de desplegar.
+
+## 6. Qué necesito para medir de verdad
+
+- Acceso de lectura a **Neon** (API/CLI o que ejecutes el checklist y me pases
+  los resultados).
+- Acceso a **Vercel** (proyecto del miniapp) para ver builds y funciones.
+- Acceso a **Railway** (ya lo tienes tú) para watch paths y logs.
+
+Con esos datos se ajustan `max` de conexiones, índices y frecuencia de crons con
+números, no con suposiciones.
