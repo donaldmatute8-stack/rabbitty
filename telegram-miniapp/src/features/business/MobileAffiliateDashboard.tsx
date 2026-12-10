@@ -728,6 +728,35 @@ export default function MobileAffiliateDashboard({ business }: MobileAffiliateDa
               <span className="mt-0.5 block text-[10.5px] leading-snug" style={{ color: 'var(--text-muted)' }}>Ventas, IVA y PDF oficial</span>
             </span>
           </motion.button>
+
+          <motion.button
+            type="button"
+            initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.13 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={() => {
+              PlatformBridge.hapticFeedback('medium');
+              router.push('/business/marketplace');
+            }}
+            className="flex flex-col items-start gap-2.5 rounded-3xl p-3.5 text-left"
+            style={{
+              background: 'color-mix(in srgb, var(--bg-elevated) 74%, transparent)',
+              backdropFilter: 'blur(20px) saturate(170%)',
+              WebkitBackdropFilter: 'blur(20px) saturate(170%)',
+              border: '1px solid var(--border-subtle)',
+              boxShadow: 'var(--shadow-sm)',
+            }}
+          >
+            <span
+              className="flex h-9 w-9 items-center justify-center rounded-xl text-[16px]"
+              style={{ background: 'rgba(14,165,233,0.12)', border: '1px solid rgba(14,165,233,0.24)' }}
+            >
+              🛵
+            </span>
+            <span>
+              <span className="block text-[12.5px] font-black leading-tight" style={{ color: 'var(--text-primary)' }}>Marketplace</span>
+              <span className="mt-0.5 block text-[10.5px] leading-snug" style={{ color: 'var(--text-muted)' }}>Uber Eats y agregadores</span>
+            </span>
+          </motion.button>
         </div>
 
         {/* Operación: capacidad y tasa en una sola pieza, separadas por un filete */}
