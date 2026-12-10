@@ -95,3 +95,37 @@ liquida nada.** Es solo la forma del cálculo.
 El script vive en `Docs/OPS/herramientas/export-bunz.ts` y no modifica datos. Para
 Ka13, usar su id y recordar que está en sandbox: sirve como simulacro, no como
 caso real.
+
+---
+
+## 9. Reconciliación aplicada (10 de diciembre de 2026)
+
+**Criterio del fundador:** los Bunz reales son **153**; el resto eran pruebas
+anteriores. El backfill no adivina: solo asienta órdenes que tengan una
+`transactions` que cuadre (mismo monto, mismo fiat y fecha dentro de 2 días).
+
+| Órdenes con Bunz | Resultado |
+|---|---|
+| Cuadran con `transactions` | **3** → 11 + 8 + 134 = **153 Bunz** |
+| Sin transacción que cuadre (pruebas/legado) | 6 → 68 Bunz, excluidos |
+| Anulada | 1 (`VOID`, 8 Bunz), excluida |
+
+**Aplicado:**
+
+- 4 asientos nuevos (2 órdenes; la de 11 ya tenía asiento).
+- 2 asientos históricos **atribuidos** al negocio (los de 11, que estaban con
+  `businessId` nulo).
+- Auditoría: 3 de 9 cuadran; las 6 restantes son legado y quedan documentadas.
+
+**Ciclos guardados** (`bunz_cycle_snapshots`):
+
+| Ciclo | Apertura | Emitido | Redimido | Cierre | Hash |
+|---|---:|---:|---:|---:|---|
+| 2026-11 | 0 | 19 | 0 | 19 | `4d35eac68a7951d2` |
+| 2026-12 | 19 | 134 | 0 | **153** | `20bf563cf0dce07e` |
+
+La suma cierra en **153**, que es la cifra correcta. No se inventó ningún
+movimiento: los 68 de prueba quedaron fuera del libro a propósito.
+
+**Lo que sigue sin existir:** una redención real (0 en toda la base), así que el
+neteo de D2 sigue sin poder demostrarse con datos.

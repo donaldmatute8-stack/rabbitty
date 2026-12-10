@@ -1201,6 +1201,11 @@ export const bunzLedgerEntries = pgTable(
     amount: real("amount").notNull(),
     /** Demo/App Review: se excluye del check por cuenta del gate. */
     sandbox: boolean("sandbox").default(false).notNull(),
+    /** D2.1: negocio dueño del movimiento. Nulo en asientos históricos. */
+    businessId: text("businessId"),
+    branchId: text("branchId"),
+    /** Ciclo de conciliación al que pertenece el asiento. */
+    cycleId: text("cycleId"),
     refType: text("refType").notNull(), // reward | redemption | obligation | reversal | funding
     refId: text("refId"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
@@ -1209,6 +1214,28 @@ export const bunzLedgerEntries = pgTable(
     index("bunz_ledger_group_idx").on(t.groupId),
     index("bunz_ledger_ref_idx").on(t.refType, t.refId),
     index("bunz_ledger_ts_idx").on(t.ts),
+  ]
+);
+
+/** D2.1 · Foto inmutable por ciclo de conciliación (append-only). */
+export const bunzCycleSnapshots = pgTable(
+  "bunz_cycle_snapshots",
+  {
+    id: id(),
+    businessId: text("businessId").notNull(),
+    periodStart: timestamp("periodStart").notNull(),
+    periodEnd: timestamp("periodEnd").notNull(),
+    opening: real("opening").default(0).notNull(),
+    emitted: real("emitted").default(0).notNull(),
+    redeemed: real("redeemed").default(0).notNull(),
+    closing: real("closing").default(0).notNull(),
+    movements: integer("movements").default(0).notNull(),
+    hash: text("hash").notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("bunz_cycle_snapshots_uidx").on(t.businessId, t.periodStart, t.periodEnd),
+    index("bunz_cycle_snapshots_business_idx").on(t.businessId, t.periodEnd),
   ]
 );
 

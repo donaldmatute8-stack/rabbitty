@@ -980,6 +980,8 @@ export async function reconcileOrderCashback(
     await recordEmissionBooks(db, {
       orderId: order.id,
       bunz: res.bunz ?? 0,
+      businessId,
+      branchId: order.branchId,
       sandbox: emissionSandbox,
       tables: { ledger: bunzLedgerEntries },
     });

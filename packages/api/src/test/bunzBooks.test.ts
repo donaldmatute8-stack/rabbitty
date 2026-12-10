@@ -166,4 +166,35 @@ describe("reversión por reembolso", () => {
       expect(tx.calls).toHaveLength(0);
     });
   });
+
+  it("D2.1: el asiento lleva negocio, sucursal y ciclo", () => {
+    const rows = buildEmissionLedger({
+      orderId: "o-d21",
+      bunz: 25,
+      businessId: "biz-1",
+      branchId: "br-1",
+      cycleId: "2026-12",
+    });
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row.businessId).toBe("biz-1");
+      expect(row.branchId).toBe("br-1");
+      expect(row.cycleId).toBe("2026-12");
+    }
+  });
+
+  it("D2.1: el reverso conserva el negocio y no lo pierde", () => {
+    const original = buildRedemptionLedger({
+      orderId: "o-d21",
+      bunz: 10,
+      businessId: "biz-1",
+      branchId: "br-1",
+      cycleId: "2026-12",
+    });
+    const rev = buildReversalLedger({ original });
+    expect(rev).toHaveLength(2);
+    expect(rev.every((r) => r.businessId === "biz-1")).toBe(true);
+    expect(rev.every((r) => r.branchId === "br-1")).toBe(true);
+    expect(rev.map((r) => r.direction)).toEqual(["credit", "debit"]);
+  });
 });

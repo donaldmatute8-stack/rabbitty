@@ -35,7 +35,7 @@ function pendingSplit(input: { splitBunz?: number; splitCash?: number }): boolea
 
 import { miniappClient } from "../services/miniapp-client";
 import { assertOpenShiftForCash } from "../services/cashShift";
-import { REDEMPTION_REASONS, recordEmissionBooks, recordRedemptionBooks } from "../services/bunzBooks";
+import { REDEMPTION_REASONS, recordEmissionBooks, recordRedemptionBooks, recordReversalBooks } from "../services/bunzBooks";
 import { isSandboxLedgerTx } from "../services/ledgerSubjects";
 import { accrueCommission } from "../services/bunzObligations";
 import { checkOperation } from "../services/bunzControls";
@@ -1390,6 +1390,7 @@ export const posRouter = router({
           await recordRedemptionBooks(tx, {
             orderId: input.orderId,
             branchId: orderRow.branchId,
+            businessId: redemptionBizId,
             bunz: finalAmount,
             userHash: orderRow.customerId ?? orderRow.customerPhone ?? null,
             sandbox: redemptionSandbox,
@@ -1663,6 +1664,8 @@ export const posRouter = router({
               await recordEmissionBooks(ctx.restaurantDb, {
                 orderId: order.id,
                 bunz: awardedBunz,
+                businessId: linkBizId,
+                branchId: order.branchId,
                 sandbox: await isSandboxLedgerTx(ctx.restaurantDb, linkBizId, input.customerId),
                 tables: { ledger: bunzLedgerEntries },
               });
@@ -2004,6 +2007,24 @@ export const posRouter = router({
             }).where(eq(orders.id, input.orderId));
           },
         );
+
+        // D2.1: si la orden ya había emitido o redimido Bunz, el libro se
+        // revierte en la misma transacción. Idempotente por `rv-<id>`.
+        const original = await tx
+          .select()
+          .from(bunzLedgerEntries)
+          .where(
+            and(
+              eq(bunzLedgerEntries.refId, input.orderId),
+              inArray(bunzLedgerEntries.refType, ["reward", "redemption"]),
+            ),
+          );
+        if (original.length > 0) {
+          await recordReversalBooks(tx, {
+            original,
+            tables: { ledger: bunzLedgerEntries },
+          });
+        }
       });
       // Fase 1 Rabbitty Score (H2): exclusión IMEDIATA del rating al anular
       await (await import("./ratings")).invalidateOrderRating(ctx.restaurantDb, input.orderId, "ORDER_VOIDED");
@@ -3575,6 +3596,8 @@ export const posRouter = router({
               await recordEmissionBooks(ctx.restaurantDb, {
                 orderId: order.id,
                 bunz: totalAwardedBunz,
+                businessId: restaurant.businessId,
+                branchId: order.branchId,
                 sandbox: await isSandboxLedgerTx(ctx.restaurantDb, restaurant.businessId, targetRecipient),
                 tables: { ledger: bunzLedgerEntries },
               });

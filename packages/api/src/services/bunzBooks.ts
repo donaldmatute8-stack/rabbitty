@@ -42,7 +42,7 @@ export function hashUser(value: string | null | undefined): string {
  * Asientos de una redención: el usuario gasta Bunz y se consume capacidad.
  * Grupo `rd-<orderId>`, balanceado por construcción.
  */
-export function buildRedemptionLedger({ orderId, bunz, at = new Date(), sandbox = false }: { orderId: string; bunz: number; at?: Date; sandbox?: boolean }) {
+export function buildRedemptionLedger({ orderId, bunz, at = new Date(), sandbox = false, businessId = null, branchId = null, cycleId = null }: { orderId: string; bunz: number; at?: Date; sandbox?: boolean; businessId?: string | null; branchId?: string | null; cycleId?: string | null }) {
   const amount = Number(bunz) || 0;
   if (amount <= 0) return [];
   return [
@@ -54,6 +54,9 @@ export function buildRedemptionLedger({ orderId, bunz, at = new Date(), sandbox 
       direction: "debit",
       amount,
       sandbox,
+      businessId,
+      branchId,
+      cycleId,
       refType: "redemption",
       refId: orderId,
     },
@@ -65,6 +68,9 @@ export function buildRedemptionLedger({ orderId, bunz, at = new Date(), sandbox 
       direction: "credit",
       amount,
       sandbox,
+      businessId,
+      branchId,
+      cycleId,
       refType: "redemption",
       refId: orderId,
     },
@@ -72,7 +78,7 @@ export function buildRedemptionLedger({ orderId, bunz, at = new Date(), sandbox 
 }
 
 /** Asientos de una emisión de recompensa (no cableado aún: depende de cuándo se considera emitida). */
-export function buildEmissionLedger({ orderId, bunz, at = new Date(), sandbox = false }: { orderId: string; bunz: number; at?: Date; sandbox?: boolean }) {
+export function buildEmissionLedger({ orderId, bunz, at = new Date(), sandbox = false, businessId = null, branchId = null, cycleId = null }: { orderId: string; bunz: number; at?: Date; sandbox?: boolean; businessId?: string | null; branchId?: string | null; cycleId?: string | null }) {
   const amount = Number(bunz) || 0;
   if (amount <= 0) return [];
   return [
@@ -84,6 +90,9 @@ export function buildEmissionLedger({ orderId, bunz, at = new Date(), sandbox = 
       direction: "debit",
       amount,
       sandbox,
+      businessId,
+      branchId,
+      cycleId,
       refType: "reward",
       refId: orderId,
     },
@@ -95,6 +104,9 @@ export function buildEmissionLedger({ orderId, bunz, at = new Date(), sandbox = 
       direction: "credit",
       amount,
       sandbox,
+      businessId,
+      branchId,
+      cycleId,
       refType: "reward",
       refId: orderId,
     },
@@ -155,9 +167,11 @@ type Insertable = {
  */
 export async function recordRedemptionBooks(
   tx: Insertable,
-  { orderId, branchId, bunz, userHash, at = new Date(), sandbox = false, tables }: {
+  { orderId, branchId, bunz, userHash, at = new Date(), sandbox = false, businessId = null, cycleId = null, tables }: {
     orderId: string;
     branchId?: string | null;
+    businessId?: string | null;
+    cycleId?: string | null;
     bunz: number;
     userHash?: string | null;
     at?: Date;
@@ -171,7 +185,7 @@ export async function recordRedemptionBooks(
   if (!isBooksEnabled()) return { ok: true, errors: [] };
 
   const attempt = buildRedemptionAttempt({ orderId, branchId, bunz, userHash, at });
-  const entries = buildRedemptionLedger({ orderId, bunz, at, sandbox });
+  const entries = buildRedemptionLedger({ orderId, bunz, at, sandbox, businessId, branchId, cycleId });
   if (!attempt && !entries.length) return { ok: true, errors: [] };
 
   try {
@@ -237,10 +251,10 @@ export function buildSettlementLedger({
 /** Escribe los asientos de emisión (recompensa emitida al cobrar). No lanza. */
 export async function recordEmissionBooks(
   tx: Insertable,
-  { orderId, bunz, at = new Date(), sandbox = false, tables }: { orderId: string; bunz: number; at?: Date; sandbox?: boolean; tables: { ledger: unknown } }
+  { orderId, bunz, at = new Date(), sandbox = false, businessId = null, branchId = null, cycleId = null, tables }: { orderId: string; bunz: number; at?: Date; sandbox?: boolean; businessId?: string | null; branchId?: string | null; cycleId?: string | null; tables: { ledger: unknown } }
 ): Promise<{ ok: boolean; errors: string[] }> {
   if (!isBooksEnabled()) return { ok: true, errors: [] };
-  const entries = buildEmissionLedger({ orderId, bunz, at, sandbox });
+  const entries = buildEmissionLedger({ orderId, bunz, at, sandbox, businessId, branchId, cycleId });
   if (!entries.length) return { ok: true, errors: [] };
   try {
     await tx.transaction(async (sp) => {
@@ -301,6 +315,9 @@ export function buildReversalLedger({ original, at = new Date() }: { original: a
     direction: e.direction === "debit" ? "credit" : "debit",
     amount: Number(e.amount) || 0,
     sandbox: Boolean(e.sandbox),
+    businessId: e.businessId ?? null,
+    branchId: e.branchId ?? null,
+    cycleId: e.cycleId ?? null,
     refType: "reversal",
     refId: e.refId ?? null,
   }));
