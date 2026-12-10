@@ -5,10 +5,12 @@
  * append-only. Si algo grave no cuadra, **pausa** el flujo afectado escribiendo
  * en `bunz_control_state`. Nunca mueve dinero ni corrige datos.
  *
- * Invariantes v1:
+ * Invariantes v2:
  *  1. Cada `groupId` del libro balancea (Σ débitos = Σ créditos).
  *  2. Ninguna obligación tiene liquidado > importe, ni PAID desbalanceada.
  *  3. Ninguna orden con `bunzPaid > 0` carece de pago BUNZ COMPLETED.
+ *  4. Las cuentas de capacidad cumplen sus invariantes.
+ *  5. D2.1: toda orden con Bunz tiene asiento equivalente en el libro.
  *
  * La pausa no se libera sola: requiere revisión humana (`resetBunzPause`).
  */
@@ -143,6 +145,63 @@ export async function runReconciliation(
         .slice(0, 20);
     }
 
+    // 5 · D2.1: órdenes con Bunz sin asiento que cuadre en el libro.
+    //    No pausa pagos: es una brecha de registro, no de dinero.
+    const bunzOrders = rowsOf<{ id: string; bunzReward: number; bunzPaid: number }>(
+      await db
+        .select({
+          id: tables.orders.id,
+          bunzReward: tables.orders.bunzReward,
+          bunzPaid: tables.orders.bunzPaid,
+        })
+        .from(tables.orders)
+        .where(
+          and(
+            gte(tables.orders.createdAt, since),
+            sql`(${tables.orders.bunzReward} > 0 OR ${tables.orders.bunzPaid} > 0)`
+          )
+        )
+        .limit(500)
+    );
+
+    let ordersWithoutLedger: string[] = [];
+    if (bunzOrders.length > 0) {
+      const ids = bunzOrders.map((o) => o.id);
+      const debits = rowsOf<{ refId: string; refType: string; amount: number }>(
+        await db
+          .select({
+            refId: tables.ledger.refId,
+            refType: tables.ledger.refType,
+            amount: tables.ledger.amount,
+          })
+          .from(tables.ledger)
+          .where(
+            and(
+              inArray(tables.ledger.refId, ids),
+              inArray(tables.ledger.refType, ["reward", "redemption"]),
+              eq(tables.ledger.direction, "debit")
+            )
+          )
+      );
+      const sums = new Map<string, { reward: number; redemption: number }>();
+      for (const d of debits) {
+        const key = String(d.refId);
+        const acc = sums.get(key) ?? { reward: 0, redemption: 0 };
+        if (d.refType === "reward") acc.reward += Number(d.amount);
+        else acc.redemption += Number(d.amount);
+        sums.set(key, acc);
+      }
+      ordersWithoutLedger = bunzOrders
+        .filter((o) => {
+          const got = sums.get(o.id) ?? { reward: 0, redemption: 0 };
+          return (
+            (Number(o.bunzReward) > 0 && Math.abs(got.reward - Number(o.bunzReward)) > 0.01) ||
+            (Number(o.bunzPaid) > 0 && Math.abs(got.redemption - Number(o.bunzPaid)) > 0.01)
+          );
+        })
+        .map((o) => o.id);
+    }
+
     const alerts: ReconAlert[] = [];
     if (unbalanced.length > 0) {
       alerts.push({
@@ -174,6 +233,18 @@ export async function runReconciliation(
         pause: ["redemption"],
       });
     }
+    if (ordersWithoutLedger.length > 0) {
+      alerts.push({
+        code: "RECON_ORDER_LEDGER_GAP",
+        severity: "medium",
+        count: ordersWithoutLedger.length,
+        detail: `${ordersWithoutLedger.length} orden(es) con Bunz sin asiento que cuadre (${ordersWithoutLedger
+          .slice(0, 3)
+          .map((id) => id.slice(0, 8))
+          .join(", ")})`,
+        pause: [],
+      });
+    }
     if (badAccounts.length > 0) {
       alerts.push({
         code: "RECON_CAPACITY_MISMATCH",
@@ -191,6 +262,8 @@ export async function runReconciliation(
       unbalanced_groups: unbalanced.length,
       bad_obligations: badObligations.length,
       orders_without_bunz_payment: missingBunzPayment.length,
+      orders_without_ledger: ordersWithoutLedger.length,
+      bunz_orders_checked: bunzOrders.length,
       capacity_mismatches: badAccounts.length,
     };
     const status: ReconResult["status"] = alerts.length > 0 ? "ALERTS" : "OK";

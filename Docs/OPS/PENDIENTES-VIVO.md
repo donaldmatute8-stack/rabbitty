@@ -1,7 +1,7 @@
 # Pendientes de testeo en vivo (una sola lista)
 
 > Todo lo que depende de ti, de una cuenta o de un dispositivo.
-> Última actualización: 2026-12-10. Estado del código: `961656c9`.
+> Última actualización: 2026-12-10 (tarde). Estado del código: `a9466fd2`.
 > Detalle por bloque: `QA-LITE.md`. Deuda: `DEUDA-ACTIVA.md`.
 
 ## 1. Infraestructura y despliegue
@@ -138,3 +138,19 @@ Respuesta esperada: `{"success":true,"sessionsRemoved":N,"beta":{...},"marketpla
 Nota: la CLI de Vercel en esta máquina no está autenticada (`vercel whoami` →
 Not authorized), así que `NEXT_PUBLIC_UBER_CLIENT_ID` se verificó leyendo el
 bundle desplegado, no con `vercel env ls`.
+
+
+## 13. D2.1 y legal 2026-12-10.1 (nuevo)
+
+| # | Prueba | Criterio |
+|---|---|---|
+| R1 | **Reverso de Bunz al anular** (sandbox o orden de prueba, no una venta real) | Al anular, aparecen 2 asientos `reversal` y el neto del ciclo no cambia |
+| R2 | **Ciclo del mes en curso** | `snapshot-bunz-cycle.ts` cierra con emitido = 134 + lo nuevo y sin huecos |
+| L1 | **Re-aceptación legal** | Al entrar pide aceptar `2026-12-10.1`; queda registro en `business_consents`; no se opera sin aceptar |
+| L2 | **Páginas legales** | `/legal` y `/privacy` muestran `2026-12-10.1`; el cierre dice 36 meses y no “30 días” |
+| L3 | **Aceptación del Rabbitter** | Un usuario nuevo acepta y se guarda versión, fecha y medio |
+| A6 | **Alta con capacidad dinámica** | La capacidad refleja ventas × recompensa × meses; no un monto fijo |
+| A7 | **Aprovisionamiento por nicho** | Dos nichos distintos muestran topes/módulos distintos, sin tocar el monto a mano |
+
+> R1 no se ejecutó en producción: no se anuló ninguna venta real de 626. Hazlo en
+> Ka13 (sandbox) o con una orden de prueba y revisa `bunz_ledger_entries`.
