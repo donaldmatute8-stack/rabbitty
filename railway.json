@@ -4,12 +4,17 @@
     "builder": "NIXPACKS",
     "buildCommand": "sh -c 'APP=${RAILWAY_SERVICE_NAME#rabbitty-} && case \"$APP\" in bot) cd rabbit-bot && npm install ;; oracle) cd backend-oracle && npm install ;; landing|landing-page) pnpm install --no-frozen-lockfile && pnpm --filter landing-page run build ;; *) pnpm install --no-frozen-lockfile && node_modules/.bin/turbo run build --filter=@rabbitty/$APP ;; esac'",
     "watchPatterns": [
-      "*",
       "apps/**",
       "packages/**",
       "landing-page/**",
       "rabbit-bot/**",
-      "backend-oracle/**"
+      "backend-oracle/**",
+      "scripts/**",
+      "package.json",
+      "pnpm-lock.yaml",
+      "pnpm-workspace.yaml",
+      "turbo.json",
+      "railway.json"
     ]
   },
   "deploy": {

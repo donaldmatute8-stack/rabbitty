@@ -1,0 +1,50 @@
+name: Rabbitty Fast Crons (5 min)
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  fast:
+    name: chat-outbox · bunzy-connect · realtime-outbox
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - id: chat
+        name: Chat outbox
+        continue-on-error: true
+        run: |
+          APP_URL="${{ secrets.MEMBERSHIPS_APP_URL || 'https://app.rabbitty.me' }}"
+          SECRET="${{ secrets.RABBITTY_API_SECRET || secrets.CRON_SECRET }}"
+          CODE=$(curl -s -o /tmp/chat.json -w "%{http_code}" -X POST "$APP_URL/api/cron/chat-outbox" -H "Authorization: Bearer $SECRET")
+          echo "chat=$CODE $(cat /tmp/chat.json)"
+          test "$CODE" = "200"
+
+      - id: bunzy
+        name: Bunzy Connect
+        continue-on-error: true
+        run: |
+          ADMIN_URL="${{ secrets.BUNZY_CONNECT_ADMIN_URL || 'https://admin.rabbitty.me' }}"
+          SECRET="${{ secrets.CRON_SECRET }}"
+          CODE=$(curl -s -o /tmp/bunzy.json -w "%{http_code}" -X GET "$ADMIN_URL/api/cron/bunzy-connect" -H "Authorization: Bearer $SECRET" -H "x-cron-secret: $SECRET")
+          echo "bunzy=$CODE $(cat /tmp/bunzy.json)"
+          test "$CODE" = "200"
+
+      - id: realtime
+        name: Realtime outbox
+        continue-on-error: true
+        run: |
+          SECRET="${{ secrets.RABBITTY_API_SECRET || secrets.CRON_SECRET }}"
+          CODE=$(curl -s -o /tmp/realtime.json -w "%{http_code}" -X POST "https://admin.rabbitty.me/api/cron/realtime-outbox" -H "Authorization: Bearer $SECRET")
+          echo "realtime=$CODE $(cat /tmp/realtime.json)"
+          test "$CODE" = "200"
+
+      - name: Resultado
+        if: always()
+        run: |
+          echo "chat=${{ steps.chat.outcome }} bunzy=${{ steps.bunzy.outcome }} realtime=${{ steps.realtime.outcome }}"
+          if [ "${{ steps.chat.outcome }}" != "success" ] || [ "${{ steps.bunzy.outcome }}" != "success" ] || [ "${{ steps.realtime.outcome }}" != "success" ]; then
+            echo "::error::Algún cron rápido falló"
+            exit 1
+          fi
