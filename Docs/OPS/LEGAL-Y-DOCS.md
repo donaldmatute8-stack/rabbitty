@@ -4,6 +4,9 @@
 > `Docs/OPS/EXPEDIENTE-LEGAL-COMPLETO.md` — texto literal de todos los
 > documentos, matriz de revisión, hallazgos y checklist de cierre.
 
+> **Documento rector (decisiones):** `Docs/OPS/MATRIZ-MAESTRA-DECISIONES-LEGALES.md`.
+> El expediente transcribe y audita; la matriz decide antes de redactar.
+
 
 > Versión legal vigente: **2026-12-03.1** (`LEGAL_VERSION` en
 > `packages/legal/src/documents.ts`). Si se edita cualquier texto, se sube la

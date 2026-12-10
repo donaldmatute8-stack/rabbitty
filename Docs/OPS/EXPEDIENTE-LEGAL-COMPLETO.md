@@ -1,6 +1,11 @@
 # Expediente legal completo — Rabbitty
 
 > Documento generado desde el código. No se edita a mano.
+>
+> **Documento rector de trabajo:** `Docs/OPS/MATRIZ-MAESTRA-DECISIONES-LEGALES.md`.
+> Este expediente es la transcripción literal y la auditoría; la matriz decide antes
+> de redactar y prevalece si hay discrepancia.
+>
 > Fuente única: **packages/legal/src/documents.ts**, **contract.ts** y **posShiftTerms.ts**.
 
 | Dato | Valor |
@@ -1144,12 +1149,12 @@ Cada fila cruza tu lista con el texto real. La columna **Falta** es la decisión
 
 1. **Contradicción Bunz.** bunz §4: "no vencen y no se cancelan por inactividad". rabbitter §8: al cerrar la cuenta se conservan 30 días y luego "se cancelan". Un abogado lo va a marcar. Hay que decidir una sola regla y reflejarla en ambos.
 2. **Comisión incompleta para lo que ya opera.** payments fija 3.8 % sobre pedidos de la app. No dice nada de LITE de monto libre, de la seña de una cita ni de pedidos de marketplace (que llegan ya pagados). Son flujos en producción: la cláusula va atrasada.
-3. **Conservación incompatible.** pago-terceros §5 dice que la evidencia de aceptación se conserva "al menos cinco años". privacidad §6 dice que las bitácoras se conservan 12 meses. Si la aceptación vive en la bitácora, una de las dos está mal.
+3. **Conservación sin categorías.** pago-terceros §5 exige conservar la aceptación al menos cinco años; privacidad §6 da 12 meses a las bitácoras. No es contradicción probada: lo es solo si la aceptación vive únicamente dentro de la bitácora. Falta declarar la categoría y el almacenamiento de cada evidencia (ver D5 de la matriz).
 4. **El contrato no fija precio.** El Contrato de Participación remite a la Oferta Económica y al Anexo, pero no contiene ni la comisión ni la fórmula. Es defendible, pero exige que la oferta quede firmada y archivada por afiliado.
 5. **Entidad única.** Todo se celebra con MXHUB. Si la LLC será titular del software o de la marca, hoy no hay documento que lo declare ni que ligue la licencia.
 6. **Comodato anunciado sin publicar.** Términos §8 invoca el Contrato de Comodato. Está bien mientras no haya hardware; el día que se entregue un lector, hay que publicarlo y subir versión.
 7. **Menores.** Solo pago-terceros los trata. El Rabbitter (cuenta, Bunz, membresías) no dice nada.
-8. **PROFECO.** El código lo menciona como pendiente en la cabecera, pero ningún texto publicado informa el registro del contrato de adhesión ni el domicilio para reclamaciones.
+8. **PROFECO sin clasificar.** Ningún texto publicado informa registro ni domicilio para reclamaciones. No se afirma incumplimiento: hay que clasificar cada relación (obligatorio vs voluntario) antes de registrar (ver D7 de la matriz).
 9. **Compensación entre afiliados sin fórmula.** bunz §9 afirma que la redención "se compensa en la red conforme al libro", sin precio, periodicidad ni quién paga a quién. Es la cláusula con más riesgo operativo y financiero.
 10. **Retención y debido proceso.** Términos §9 permite retener liquidaciones; no fija plazo máximo de decisión ni interés por retención indebida.
 
@@ -1161,7 +1166,7 @@ Cada fila cruza tu lista con el texto real. La columna **Falta** es la decisión
 |---|---|---|---|
 | 1 | Definir si contrata MXHUB, la LLC o ambas, y la cadena de licencia | Fundador | Abierto |
 | 2 | Dictamen LFITF (Bunz) arts. 22, 23 y 24 | Abogado | Abierto |
-| 3 | Registro del contrato de adhesión ante PROFECO | Abogado | Abierto |
+| 3 | Clasificar contratos y decidir registro ante PROFECO | Abogado | Abierto |
 | 4 | Unificar la regla de vigencia de Bunz (contradicción §6.1) | Fundador + abogado | Abierto |
 | 5 | Anexo de Pagos: LITE, citas y agregadores | Fundador | Abierto |
 | 6 | Alinear conservación de evidencia (5 años vs 12 meses) | Abogado + técnico | Abierto |
