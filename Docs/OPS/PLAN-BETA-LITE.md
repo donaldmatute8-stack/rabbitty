@@ -554,3 +554,64 @@ Diseño general propuesto (mismo para todos los nichos de cita):
 
 Es un módulo nuevo, no una extensión de `reservations`; se puede construir una
 vez y activar por nicho.
+
+## 16. Módulo general de citas/servicios (iniciado)
+
+Objetivo: un solo motor para salones, barberías, spa y consultorios, sin tocar
+`reservations` (mesas).
+
+Implementado (sin migrar ni desplegar):
+
+- Migración `0054_services_appointments.sql` y esquema: `services`,
+  `service_staff`, `appointments`.
+- `appointmentSlots.ts`: generación pura de slots, buffer, solapes y zona
+  horaria (`zonedDate`), con pruebas.
+- `appointments.ts`: `getServiceSlots` (día del negocio, citas ocupadas) y
+  `createAppointment` (validaciones, idempotencia, solape y empleado del
+  negocio).
+- Capacidad `services` (se activa por nicho).
+
+Pendiente:
+
+1. Endpoints del portal: servicios (CRUD), agenda (día/semana), slots y crear
+   cita.
+2. Portal: **Servicios** y **Agenda** reutilizables; reserva desde la ficha del
+   negocio.
+3. Seña/pago de la cita (reutilizar el cobro LITE).
+4. Recordatorios y cancelación.
+5. Pruebas con base migrada y en dispositivo.
+
+### 2026-12-09 — Citas: los 4 puntos (sin migrar ni desplegar)
+
+1. **Endpoints del portal**
+   - `GET/POST /api/business/services`, `PATCH /api/business/services/[id]`.
+   - `GET /api/business/availability?serviceId&date&staffId` (slots).
+   - `GET /api/business/agenda?date=`, `POST /api/business/appointments`,
+     `PATCH /api/business/appointments/[id]` (estado).
+2. **Portal**: `/business/services` (crear/editar/pausar) y `/business/agenda`
+   (día, nueva cita, confirmar/cancelar/completar). Navegación por capacidad
+   `services`.
+3. **Seña**: la cita con `depositCents` genera un cobro LITE; la orden lleva
+   `appointment:<id>` y al liquidarse la cita queda `paymentStatus=PAID`.
+4. **Recordatorios y cancelación**: cron `/api/cron/appointments` (GET/POST)
+   envía push a las citas de las próximas 24 h y marca `reminderSentAt`;
+   workflow `.github/workflows/appointments-reminders-cron.yml` cada hora.
+   Cancelar notifica al cliente si tiene cuenta.
+
+Pendiente: aplicar `0054`, deploy, reserva pública desde la ficha del negocio,
+email de recordatorio y pruebas con base migrada/dispositivo.
+
+### 2026-12-09 — Reserva pública y email de recordatorio (sin desplegar)
+
+- **Reserva pública**: `GET /api/business/[id]/services` y
+  `/availability`; `POST /api/business/[id]/appointments` (Rabbitter con
+  sesión, idempotente, negocio aprobado y no sandbox). Página
+  `/affiliate/[id]/book` con servicio, fecha, slots y confirmación.
+  En la ficha aparece “Reservar cita” cuando el negocio tiene agenda
+  (`capabilities.appointmentBookingEnabled`).
+- **Email de recordatorio**: `appointments.customerEmail`; el cron envía push y
+  email (Resend) en la ventana de 24 h y marca `reminderSentAt`. El portal
+  permite capturar el correo al agendar.
+
+Pendiente: aplicar `0054`, desplegar, activar `services` en el nicho y probar
+con base migrada/dispositivo.
