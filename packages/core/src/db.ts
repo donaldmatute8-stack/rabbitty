@@ -107,7 +107,12 @@ export function getRestaurantDb() {
           "Define RESTAURANT_DATABASE_URL (o CORE_DATABASE_URL / DATABASE_URL / POSTGRES_URL).",
       );
     }
-    restaurantClient = postgres(url, { ssl: dbSslOptions(url) });
+    restaurantClient = postgres(url, {
+      ssl: dbSslOptions(url),
+      max: 5,
+      idle_timeout: 20,
+      connect_timeout: 10,
+    });
     restaurantDbInstance = drizzle(restaurantClient, { schema: restaurantSchema });
     if (!migrationPromise) {
       migrationPromise = ensureRestaurantColumns(restaurantClient);
@@ -125,7 +130,12 @@ export function getCoreDb() {
           "Define CORE_DATABASE_URL (o RESTAURANT_DATABASE_URL / DATABASE_URL / POSTGRES_URL).",
       );
     }
-    coreClient = postgres(url, { ssl: dbSslOptions(url) });
+    coreClient = postgres(url, {
+      ssl: dbSslOptions(url),
+      max: 5,
+      idle_timeout: 20,
+      connect_timeout: 10,
+    });
     coreDbInstance = drizzle(coreClient, { schema: coreSchema });
   }
   return coreDbInstance;

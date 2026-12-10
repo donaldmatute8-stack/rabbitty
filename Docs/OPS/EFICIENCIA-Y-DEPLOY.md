@@ -112,3 +112,43 @@ Si `cache_hit_pct` < 95 % o hay tablas gigantes sin índice, ahí está el consu
 
 Con esos datos se ajustan `max` de conexiones, índices y frecuencia de crons con
 números, no con suposiciones.
+
+## 7. Medición real (2026-12-10) y cambios aplicados
+
+Base de producción (Neon, host `c-15`, PostgreSQL 18.7):
+
+- Tamaño total: **30 MB**; `max_connections` 112; `shared_buffers` 16 MB.
+- Cache hit **98.9 %**; sin consultas activas > 5 s.
+- Conexiones: 12 `null` (proxy/Neon), 3 idle, 1 activa.
+
+Puntos calientes:
+
+| Tabla | Filas | Tamaño | Seq scans | Idx scans |
+|---|---|---|---|---|
+| `orders` | 343 | 280 kB | 214.561 | 208.107 |
+| `order_items` | 555 | 248 kB | **17.897** | **0** |
+| `payments` | 310 | 176 kB | **22.434** | **0** |
+| `auditEntries` | 1.251 | 336 kB | 1.077 | 0 |
+| `webSessions` | 1.133 | 544 kB | 395 | 89.847 |
+| `ops_health_snapshots` | 12.275 | 3,5 MB | 388 | 0 (índices) |
+
+Hallazgo: `order_items` y `payments` **no tenían índice por `orderId`**; cada
+lectura hacía seq scan. `webSessions` tenía **1.118 de 1.133 expiradas** y no se
+limpiaban.
+
+Cambios aplicados (pendientes de deploy):
+
+1. Migración `0057`: índices `order_items(orderId)`, `payments(orderId)`,
+   `auditEntries(createdAt)`.
+2. Conexiones: `max` 5 y timeouts en `packages/core`; `max` 3 en los pools del
+   miniapp.
+3. Cron diario `/api/cron/maintenance`: borra sesiones expiradas > 7 días
+   (`maintenance-cron.yml`).
+
+Pendiente de decidir:
+
+- `ops_health_snapshots` no guarda fecha; para podar hace falta añadirla o
+  limitar por métrica. 3,5 MB; no urgente.
+- `prepare: false` si el pooler de Neon está en modo transaction.
+- Consolidar los 24 crons (5 cada 5 min) en un solo “tick”.
+- Ignored Build Step en Vercel y watch paths en Railway.

@@ -26,6 +26,8 @@ const dbUrl = resolved.url;
 export const restaurantPool = new Pool({
   connectionString: dbUrl,
   ssl: dbSslOptions(dbUrl),
+  max: 3,
+  idleTimeoutMillis: 20_000,
 });
 
 export const restaurantDb = drizzle(restaurantPool, { schema });

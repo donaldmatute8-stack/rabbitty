@@ -1,0 +1,22 @@
+name: Rabbitty Maintenance
+
+on:
+  schedule:
+    - cron: '30 9 * * *' # 03:30 CDMX
+  workflow_dispatch:
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Cleanup
+        run: |
+          APP_URL="${{ secrets.MAINTENANCE_APP_URL || 'https://app.rabbitty.me' }}"
+          CRON_SECRET="${{ secrets.CRON_SECRET }}"
+          RESPONSE=$(curl -s -w "\n%{http_code}" -X GET "$APP_URL/api/cron/maintenance" \
+            -H "Authorization: Bearer $CRON_SECRET" -H "Accept: application/json")
+          HTTP_STATUS=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed '$d')
+          echo "HTTP $HTTP_STATUS: $BODY"
+          if [ "$HTTP_STATUS" -ne 200 ]; then exit 1; fi

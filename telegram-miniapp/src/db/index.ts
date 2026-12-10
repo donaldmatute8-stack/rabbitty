@@ -20,6 +20,8 @@ const dbUrl = resolved.url;
 export const pool = new Pool({
   connectionString: dbUrl,
   ssl: dbSslOptions(dbUrl),
+  max: 3,
+  idleTimeoutMillis: 20_000,
 });
 
 export const db = drizzle(pool, { schema });
