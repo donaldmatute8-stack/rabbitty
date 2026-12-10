@@ -18,6 +18,7 @@
 import { and, eq, gte, gt, inArray, sql } from "drizzle-orm";
 import type { EconomicOperation } from "./bunzControls";
 import { validateCapacityAccount } from "./mcce";
+import { auditOrdersVsLedger } from "./bunzLedgerAudit";
 
 export type ReconSeverity = "high" | "medium";
 
@@ -147,60 +148,9 @@ export async function runReconciliation(
 
     // 5 · D2.1: órdenes con Bunz sin asiento que cuadre en el libro.
     //    No pausa pagos: es una brecha de registro, no de dinero.
-    const bunzOrders = rowsOf<{ id: string; bunzReward: number; bunzPaid: number }>(
-      await db
-        .select({
-          id: tables.orders.id,
-          bunzReward: tables.orders.bunzReward,
-          bunzPaid: tables.orders.bunzPaid,
-        })
-        .from(tables.orders)
-        .where(
-          and(
-            gte(tables.orders.createdAt, since),
-            sql`(${tables.orders.bunzReward} > 0 OR ${tables.orders.bunzPaid} > 0)`
-          )
-        )
-        .limit(500)
-    );
-
-    let ordersWithoutLedger: string[] = [];
-    if (bunzOrders.length > 0) {
-      const ids = bunzOrders.map((o) => o.id);
-      const debits = rowsOf<{ refId: string; refType: string; amount: number }>(
-        await db
-          .select({
-            refId: tables.ledger.refId,
-            refType: tables.ledger.refType,
-            amount: tables.ledger.amount,
-          })
-          .from(tables.ledger)
-          .where(
-            and(
-              inArray(tables.ledger.refId, ids),
-              inArray(tables.ledger.refType, ["reward", "redemption"]),
-              eq(tables.ledger.direction, "debit")
-            )
-          )
-      );
-      const sums = new Map<string, { reward: number; redemption: number }>();
-      for (const d of debits) {
-        const key = String(d.refId);
-        const acc = sums.get(key) ?? { reward: 0, redemption: 0 };
-        if (d.refType === "reward") acc.reward += Number(d.amount);
-        else acc.redemption += Number(d.amount);
-        sums.set(key, acc);
-      }
-      ordersWithoutLedger = bunzOrders
-        .filter((o) => {
-          const got = sums.get(o.id) ?? { reward: 0, redemption: 0 };
-          return (
-            (Number(o.bunzReward) > 0 && Math.abs(got.reward - Number(o.bunzReward)) > 0.01) ||
-            (Number(o.bunzPaid) > 0 && Math.abs(got.redemption - Number(o.bunzPaid)) > 0.01)
-          );
-        })
-        .map((o) => o.id);
-    }
+    const ledgerAudit = await auditOrdersVsLedger(db, { now, windowDays });
+    const ordersWithoutLedger = ledgerAudit.gaps.map((g) => g.orderId);
+    const bunzOrdersChecked = ledgerAudit.checked;
 
     const alerts: ReconAlert[] = [];
     if (unbalanced.length > 0) {
@@ -263,7 +213,7 @@ export async function runReconciliation(
       bad_obligations: badObligations.length,
       orders_without_bunz_payment: missingBunzPayment.length,
       orders_without_ledger: ordersWithoutLedger.length,
-      bunz_orders_checked: bunzOrders.length,
+      bunz_orders_checked: bunzOrdersChecked,
       capacity_mismatches: badAccounts.length,
     };
     const status: ReconResult["status"] = alerts.length > 0 ? "ALERTS" : "OK";

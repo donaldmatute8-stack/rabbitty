@@ -3,6 +3,8 @@ import { cleanupExpiredSessions } from '@rabbitty/api/services/maintenance';
 import { checkBetaReadiness, getBetaOwner, markBetaNotified, wasBetaNotified } from '@rabbitty/api/services/betaReadiness';
 import { listIncompleteMarketplaceSetups } from '@rabbitty/api/services/marketplace';
 import { uberEatsConfigured } from '@rabbitty/api/services/uberEats';
+import { auditOrdersVsLedger } from '@rabbitty/api/services/bunzLedgerAudit';
+import { getRestaurantDb } from '@rabbitty/api/db';
 
 export const runtime = 'nodejs';
 
@@ -96,7 +98,37 @@ async function run(req: Request) {
       console.warn('[MARKETPLACE_NUDGE]', marketplaceError);
     }
 
-    return NextResponse.json({ success: true, sessionsRemoved: removed, beta, marketplace });
+    /**
+     * D2.1: auditoría órdenes ↔ libro. Si una orden con Bunz no tiene asiento,
+     * avisa al fundador una vez al día. No corrige ni pausa nada.
+     */
+    const ledger: { checked: number; mismatched: number } = { checked: 0, mismatched: 0 };
+    try {
+      const audit = await auditOrdersVsLedger(getRestaurantDb(), { windowDays: 7 });
+      ledger.checked = audit.checked;
+      ledger.mismatched = audit.gaps.length;
+      if (audit.gaps.length > 0) {
+        console.warn('[LEDGER_AUDIT]', JSON.stringify(audit.gaps.slice(0, 5)));
+        const owner = await getBetaOwner();
+        if (owner.userId) {
+          const day = new Date().toISOString().slice(0, 10);
+          const { sendEcosystemNotification } = await import('@/lib/push/notify');
+          await sendEcosystemNotification({
+            userId: owner.userId,
+            title: 'Libro de Bunz: faltan asientos',
+            message: `${audit.gaps.length} orden(es) con Bunz sin asiento que cuadre en los últimos 7 días.`,
+            type: 'SYSTEM',
+            route: '/god',
+            threadId: 'ledger',
+            dedupeKey: `ledger_gap_${day}`,
+          }).catch(() => {});
+        }
+      }
+    } catch (ledgerError) {
+      console.warn('[LEDGER_AUDIT]', ledgerError);
+    }
+
+    return NextResponse.json({ success: true, sessionsRemoved: removed, beta, marketplace, ledger });
   } catch (error) {
     console.error('[MAINTENANCE]', error instanceof Error ? error.message : error);
     return NextResponse.json({ success: false, error: 'Limpieza falló' }, { status: 500 });
