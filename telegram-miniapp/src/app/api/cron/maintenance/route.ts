@@ -25,7 +25,7 @@ async function run(req: Request) {
     const removed = await cleanupExpiredSessions(7);
 
     // Criterios de apertura: avisa UNA vez al fundador cuando se cumplan.
-    let beta: { ready: boolean; notified: boolean } = { ready: false, notified: false };
+    const beta: { ready: boolean; notified: boolean } = { ready: false, notified: false };
     try {
       const readiness = await checkBetaReadiness();
       beta.ready = readiness.ready;
