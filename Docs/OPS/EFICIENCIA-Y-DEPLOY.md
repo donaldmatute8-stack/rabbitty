@@ -183,3 +183,19 @@ Pendiente de decidir:
   `services:true`; no había que tocarlo. Se activó `capabilities.services` en
   Ka13 (sandbox) para probar portal y ficha: `servicesEnabled=true` y el
   servicio “Prueba diagnóstico” quedó activo.
+
+### Watch paths y crons (2026-12-10, tarde)
+
+- `railway.json` tenía `watchPatterns: ["*"]`, que **anulaba el filtro**: todo
+  push reconstruía todos los servicios. Ahora solo rutas de código, `scripts/`,
+  lockfile y `railway.json`. Un push de `Docs/` ya no despliega.
+- Los tres crons de 5 min (`chat-outbox`, `bunzy-connect`, `realtime-outbox`) se
+  consolidaron en un solo workflow (`cron-fast.yml`): un job, tres pasos y
+  resultado agregado. Menos overhead de runners.
+- `notifications` y `waitlist` ya los ejecuta `rabbitty-cron-5m` (Railway), pero
+  **no** se retiraron sus workflows hasta confirmar que el endpoint es el mismo
+  (el de GitHub usa `?limit=40` en notifications). Riesgo de perder trabajo.
+- Migración de Config as Code (`railway.json` → `.railway/railway.ts`) pendiente:
+  el aviso es de 2027; se hará en una rama y se probará antes de aplicar.
+- Verificado: admin en `4219e82e` (config aplicada), app en `b03e930` (el commit
+  de config se ignoró, como debe), smoke OK, `cron-fast` activo.
