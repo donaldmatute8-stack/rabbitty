@@ -82,3 +82,10 @@ Documentos sueltos relevantes:
 - [ ] Aviso de privacidad incluye tratamientos nuevos (citas, seña, agregadores).
 - [ ] Términos cubren LITE, citas y cobro con tarjeta.
 - [ ] DPA y matriz de tratamientos actualizados si se agrega un proveedor.
+
+### Documentos de trabajo de la revisión (2026-12-10)
+
+- `Docs/OPS/MATRIZ-MAESTRA-DECISIONES-LEGALES.md` — documento rector (D1–D19).
+- `Docs/OPS/D2-DATOS-BUNZ.md` — medición real, hallazgos de integridad y simulación etiquetada.
+- `Docs/OPS/SESION-D3-D4.md` — preguntas para contador y abogado.
+- `Docs/OPS/herramientas/export-bunz.ts` — export de solo lectura por negocio y periodo.

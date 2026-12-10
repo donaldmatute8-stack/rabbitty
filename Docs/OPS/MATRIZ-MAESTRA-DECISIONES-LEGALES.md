@@ -133,7 +133,7 @@ finalidad declarada en `privacidad` y procedimiento escrito.
 | Prioridad | Crítica |
 | Aprueba | Fundador + abogado + contador |
 | Documentos afectados | `bunz` §3 y §9; `payments`; `contract.ts` (obligaciones) |
-| Bloquea a | D3 (si hay dinero entre afiliados), D16 |
+| Bloquea a | D3 (si hay dinero entre afiliados), D16; **depende de D2.1** |
 
 **Problema.** `bunz` §9 afirma que la redención "se compensa en la red conforme al
 libro", sin fórmula, periodicidad ni resolución de diferencias. El libro prueba
@@ -183,6 +183,11 @@ vale para un simulacro, nunca para el ejemplo que se lleve al abogado.
 **Regla recomendada.** Opción A, con límites por ciclo, estado de cuenta mensual
 por negocio y procedimiento de disputa. La opción B **solo** con dictamen expreso.
 
+**Evidencia medida.** `Docs/OPS/D2-DATOS-BUNZ.md`: 626 lleva 213 Bunz emitidos
+netos y **cero redenciones**; el libro tiene 4 asientos en total y las emisiones
+no cuadran con `transactions`. Con esos datos no se puede demostrar el neteo.
+Por eso D2 depende de D2.1.
+
 **Qué debe definir la regla.** Evento que genera la obligación; cálculo del
 respaldo; acreditación de la redención; periodicidad; diferencias y reversiones;
 salida de un afiliado; límites ante concentración de redenciones.
@@ -199,6 +204,35 @@ la liquidación entre negocios y su reporte.
 
 **Criterio de cierre.** Fórmula escrita, **ejemplo reproducible con movimientos
 reales** de un ciclo (no con saldos), y reporte disponible en el panel del negocio.
+Hoy no se cumple: no hay redenciones reales.
+
+---
+
+### D2.1 — Integridad del libro de Bunz
+
+| Campo | Valor |
+|---|---|
+| Estado | `PROPUESTA` |
+| Prioridad | Crítica |
+| Aprueba | Fundador + técnico + contador |
+| Documentos afectados | `bunz` §3 y §9; `payments` (si hay compensación) |
+| Bloquea a | D2 |
+
+**Problema medido.** El libro tiene 4 asientos en toda la base; 626 acumula 221
+Bunz emitidos y solo 1 emisión asentada; hay 8 Bunz emitidos en una orden `VOID`
+sin reverso; y una orden con id de fixture vive en una sucursal real.
+
+**Regla propuesta.**
+
+1. Toda emisión y redención se asienta con la cuenta del negocio (hoy
+   `bunz_ledger_entries` no guarda `businessId`).
+2. Una orden `VOID`/`CANCELLED` con Bunz genera reverso automático e idempotente.
+3. Cada ciclo guarda una foto con saldo antes/después por negocio.
+4. Fixtures y sandbox quedan fuera del libro real y del export.
+5. El export por ciclo cumple el contrato de D2 y se puede reproducir.
+
+**Criterio de cierre.** Cuadre al 100 % entre emisiones, asientos y `transactions`
+en un ciclo; reverso probado en una orden anulada; export repetible.
 
 ---
 
@@ -485,7 +519,8 @@ una decisión queda `BLOQUEADA`, no se incluye y no se sube versión por ella.
 |---|---|---|---|---|---|---|
 | D1 | Saldo Bunz al cerrar cuenta | 1 | Crítica | `PROPUESTA` | Fundador + abogado | D1.1, D15–D17 |
 | D1.1 | Destino del saldo al mes 24 | 1 | Crítica | `ABIERTA` | Fundador + abogado + privacidad | D1, D15 |
-| D2 | Compensación entre afiliados | 1 | Crítica | `PROPUESTA` | Fundador + abogado + contador | D3, D16 |
+| D2 | Compensación entre afiliados | 1 | Crítica | `PROPUESTA` | Fundador + abogado + contador | D3, D16 (espera D2.1) |
+| D2.1 | Integridad del libro de Bunz | 1 | Crítica | `PROPUESTA` | Fundador + técnico + contador | D2 |
 | D3 | Comisiones por modalidad | 1 | Crítica | `PROPUESTA` | Fundador + contador | D10, D13, D16 |
 | D4 | Entidad y titularidad de PI | 1 | Crítica | `ABIERTA` | Fundador + abogado + contador | D6, D9, D10, D12, D17 |
 | D5 | Conservación por categorías | 2 | Alta | `PROPUESTA` | Abogado + técnico | D15 |
@@ -518,7 +553,7 @@ una decisión queda `BLOQUEADA`, no se incluye y no se sube versión por ella.
 | `propinas` | D13 |
 | `privacidad` | D1, D1.1 (saldo cerrado), D5, D6, D9, D12 |
 | `equipos` | D14 |
-| `bunz` | D1, D1.1, D2, D3, D4 |
+| `bunz` | D1, D1.1, D2, D2.1, D3, D4 |
 | `rabbitter` | D1, D1.1, D4, D8, D11 |
 | `pago-terceros` | D5, D8, D11 |
 | `contract.ts` | D2, D3, D4, D8, D11 |
@@ -543,6 +578,7 @@ Formato para cada aprobación. La primera fila queda vacía hasta que exista.
 | D1 | Contradicción visible en dos documentos que el usuario acepta; reclamación por saldo cancelado |
 | D1.1 | Conservación sin finalidad declarada o cancelación con aviso defectuoso; en ambos casos, reclamación |
 | D2 | Red que crece sin saber quién paga la redención; el libro no exonera |
+| D2.1 | Neteo calculado sobre un libro incompleto: cifras que no cuadran y reversos que no existen |
 | D3 | Cobro sin base contractual en LITE, citas o marketplace; riesgo de doble cobro |
 | D4 | Contratos, facturación y datos firmados por una entidad que no será la titular |
 | D5 | Evidencia que se borra antes del plazo que el propio contrato promete |
@@ -556,10 +592,11 @@ Formato para cada aprobación. La primera fila queda vacía hasta que exista.
 1. **D1** queda en `PROPUESTA` con la regla ajustada; no se marca aprobada hasta
    que el abogado la revise. **D1.1** (destino al mes 24) debe cerrarse antes de
    redactar.
-2. **D2** no se redacta hasta tener el export de movimientos de 626 y Ka13
-   (emisión, redención, reverso, ajuste, con fecha y saldo antes/después). Con eso
-   se arma un ejemplo reproducible; los saldos del bundle no sirven como
-   liquidación.
+2. **D2.1** primero: libro completo por movimiento, reversos y foto por ciclo.
+   El export ya existe (`Docs/OPS/herramientas/export-bunz.ts` → ver
+   `Docs/OPS/D2-DATOS-BUNZ.md`), pero confirma que hoy no cuadra: 4 asientos,
+   221 emitidos, 0 redimidos. **D2** no se redacta hasta que exista una redención
+   real y el libro cuadre.
 3. **D3** y **D4** se cierran con contador y abogado en la misma sesión.
 
 Ninguna se redacta hasta que esta matriz tenga la fila `APROBADA` con fecha y
