@@ -122,7 +122,7 @@
       "category": "ALLOWED_EXCEPTION",
       "importsHelper": false
     },
-    "packages/api/src/test/payLinkToken.test.ts": {
+    "packages/api/src/test/payLinkToken.integration.test.ts": {
       "count": 3,
       "category": "SANDBOX",
       "importsHelper": false
