@@ -40,6 +40,24 @@ Reglas:
 - No sustituye el dictamen sobre LFITF, privacidad, PROFECO ni estructura societaria.
 - No modifica `packages/legal/**` ni `LEGAL_VERSION`.
 
+### 0.1 Restricciones de diseño ya vigentes
+
+Estas no se deciden aquí: ya funcionan y cualquier regla legal debe preservarlas.
+
+| ID | Restricción | Dónde vive hoy | Implicación para la redacción |
+|---|---|---|---|
+| **R1** | El aprovisionamiento es **proporcional y variable**: ventas mensuales × % de recompensa × meses de cobertura (0.5 a 3, por defecto 2), con piso de 1,000, techo de 200,000 y redondeo por tramos. El tipo de negocio y el nicho definen módulos y topes, no un monto único. | `landing-page/src/app/api/apply/route.ts` (`resolveCapacity`) | El texto legal **no fija montos ni una fórmula cerrada**: remite a la Oferta Económica Individual y al panel |
+| **R2** | Autorizado, provisionado, comprometido, generado y disponible son conceptos distintos. Un saldo no es una obligación entre comercios. | `merchant_capacity_accounts`, `merchant_capacity_events`, MCCE | Ninguna cláusula puede tratar "saldo" como "deuda" ni "capacidad" como "emisión" |
+| **R3** | El modelo POS/LITE no cambia el derecho a dar, cobrar y canjear Bunz. LITE opera sin POS y **sin comisión por pedido**. | `ownedBusinesses.participationModel`, `businessCapabilities` | D3 no puede introducir una comisión por pedido en LITE sin cambiar el modelo y su promesa |
+| **R4** | Los topes (40 % por ticket, 15 de bono, pozo del 10 %) son parámetros de producto, no constantes legales. | `bunz` §3, configuración por negocio | Si cambian, se ajustan en producto y en el Reglamento sin reescribir la naturaleza del programa |
+
+**Defecto detectado, no regla.** La aprobación administrativa usa un valor heredado
+(`setupBunz` / `initialVaultBunz`, por defecto **3,500**) cuando el alta no trae
+capacidad. Es una captura incompleta, no la fórmula del sistema. En 626 ese valor
+quedó atrás: su cuenta MCCE hoy es de **4,000** por ajuste explícito (ventas
+observadas × recompensa × cobertura). No debe citarse el 3,500 como
+aprovisionamiento estándar ni trasladarse al texto legal.
+
 ---
 
 ## 1. Decisiones que definen el modelo (Fase 1)
@@ -48,36 +66,62 @@ Reglas:
 
 | Campo | Valor |
 |---|---|
-| Estado | `PROPUESTA` |
+| Estado | `PROPUESTA` (no aprobada) |
 | Prioridad | Crítica |
 | Aprueba | Fundador + abogado |
 | Documentos afectados | `rabbitter` §8; `bunz` §4 y §9; `terminos` §10; `privacidad` §6 |
-| Bloquea a | D15, D16, D17 (corte de versión) |
+| Bloquea a | D15, D16, D17 (la aprobación espera D1.1) |
 
 **Problema.** `bunz` §4 dice que los Bunz de una cuenta registrada no vencen ni
 se cancelan por inactividad. `rabbitter` §8 conserva el saldo 30 días al cerrar
 la cuenta y después lo cancela. Son reglas incompatibles.
 
-**Regla recomendada.**
+**Regla propuesta (ajustada el 10 de diciembre de 2026).**
 
-1. Cerrar la cuenta **detiene el acceso y las operaciones**, no extingue el saldo.
-2. El saldo pasa a **estado de cuenta cerrada**: consultable con verificación,
-   sin posibilidad de ganar ni canjear, con opción de transferir antes del cierre.
-3. Plazo propuesto: **24 meses** con avisos a los 6 y a los 23 meses.
-4. Al vencer, **no se cancela en automático**: se mantiene bloqueado y se revisa
-   por lote con decisión documentada. La cancelación silenciosa queda prohibida.
-5. La inactividad **no** es cierre: nunca dispara la misma regla.
+1. El cierre de cuenta **suspende acceso y operaciones**; no extingue el saldo Bunz.
+2. El titular recibe avisos a los 6 y a los 23 meses.
+3. Durante **24 meses** puede solicitar reactivación verificada o reclamar su saldo.
+4. Al cumplirse los 24 meses, el saldo pasa a **estado administrativo de revisión**:
+   no se cancela en automático ni se elimina sin resolución documentada.
+5. El **destino y plazo final** de conservación se resuelve en D1.1, con dictamen
+   legal y de privacidad.
+6. La inactividad **nunca** equivale a cierre voluntario.
 
-**Alternativas descartadas.** Cancelar a los 30 días (contradice la promesa y
-genera pérdida de un beneficio ya ganado); conservar sin plazo (coste de datos y
-privacidad sin finalidad).
+**Lo que esta regla no fija.** No determina montos de aprovisionamiento (R1), no
+convierte el saldo en deuda (R2) y no toca el derecho a canjear antes del cierre
+(R3).
 
-**Impacto en producto.** Estado de cuenta cerrada, reactivación verificada,
-avisos programados, transferencia previa al cierre y reporte de saldos cerrados.
-No requiere cambio de esquema hasta que se apruebe el plazo.
+**Impacto en producto.** Estado de cuenta cerrada, reactivación verificada, avisos
+programados, transferencia previa al cierre y reporte de saldos cerrados.
 
 **Criterio de cierre.** Una sola regla redactada igual en `bunz` y `rabbitter`,
-con flujo probado de cierre → aviso → reactivación → vencimiento.
+con D1.1 resuelta y flujo probado de cierre → aviso → reactivación → revisión.
+
+---
+
+### D1.1 — Destino del saldo al vencer los 24 meses
+
+| Campo | Valor |
+|---|---|
+| Estado | `ABIERTA` (bloquea la aprobación de D1) |
+| Prioridad | Crítica |
+| Aprueba | Fundador + abogado + privacidad |
+| Documentos afectados | `bunz` §4; `rabbitter` §8; `privacidad` §6 |
+
+**Opciones, ninguna aprobada.**
+
+| Opción | Qué pasa al mes 24 | Ventaja | Riesgo |
+|---|---|---|---|
+| **A. Conservar bloqueado con revisión anual** | Sigue sin uso; un comité documenta cada caso | No confisca; simple de defender | Conservación indefinida sin finalidad clara; coste y tensión con privacidad |
+| **B. Cancelar con aviso y derecho a transferir** | Aviso previo y ventana para transferir; luego se cancela | Cierra el ciclo | Repite la pérdida que D1 quiere evitar si el aviso falla |
+| **C. Destino social con consentimiento** | El titular acepta donar el saldo a un fondo de recompensas | Da finalidad | Requiere consentimiento expreso y reglas del fondo |
+
+**Recomendación preliminar.** A durante un periodo acotado (por definir) con
+revisión anual documentada, y B solo si el aviso previo es verificable. La opción C
+no se considera hasta tener personalidad jurídica y reglas del fondo.
+
+**Criterio de cierre.** Una opción elegida, con plazo máximo de conservación,
+finalidad declarada en `privacidad` y procedimiento escrito.
 
 ---
 
@@ -95,6 +139,40 @@ con flujo probado de cierre → aviso → reactivación → vencimiento.
 libro", sin fórmula, periodicidad ni resolución de diferencias. El libro prueba
 qué ocurrió; no crea obligaciones por sí solo.
 
+**Precisión obligatoria (contexto que faltaba).** La capacidad **no** es un monto
+fijo ni una obligación entre comercios. Hoy se aprovisiona de forma proporcional
+(R1) y cada cuenta separa autorizado, provisionado, comprometido, generado y
+disponible (R2). La compensación debe operar sobre **movimientos verificables de
+emisión y redención**, nunca sobre el saldo del bundle ni sobre lo autorizado.
+
+**Datos verificados en producción (10 de diciembre de 2026), no conciliados y no usables como liquidación.**
+
+| Dato | 626 Café | Ka13 |
+|---|---|---|
+| Cuenta MCCE | `ACTIVE` | sin cuenta |
+| Capacidad autorizada | **4,000** (promo 1,500 + crédito 2,500) | 0 |
+| Provisionado | 4,000 | — |
+| Generado / comprometido | 0 / 0 | — |
+| `bunzBalance` (espejo) | 4,153 | 0 |
+| `creditLimit` / `creditUsed` | 4,000 / 0 | 0 / 0 |
+| Eventos de capacidad | 5, último 2026-12-02 | 0 |
+| Sandbox | No | Sí |
+
+**La capacidad ya es proporcional y se movió sola.** El histórico de 626 muestra
+`CAPACITY_REONBOARDED` a 18,000 y luego `CAPACITY_ADJUSTED` a **4,000** por el
+fundador, con ventas observadas de 27,000, recompensa del 15 % y cobertura de 1
+mes (27,000 × 15 % × 1 ≈ 4,050). Es la fórmula de R1 operando. Los 3,500 de la
+lectura anterior están obsoletos y el anexo de 626 ya declaró esa oferta sin
+efecto.
+
+**Por qué no sirven como obligación.** `bunzBalance` (4,153) y `available`
+(4,000) no cuadran entre sí: el MCCE corre en `shadow` con recuperación
+`proposal`, así que registra eventos sin mover saldos. Usar cualquiera de los dos
+como "deuda entre comercios" sería inventar una cifra.
+
+**Ka13 no sirve como caso real**: está en sandbox y sin cuenta de capacidad. Solo
+vale para un simulacro, nunca para el ejemplo que se lleve al abogado.
+
 **Opciones.**
 
 | Opción | Mecánica | Ventaja | Riesgo |
@@ -109,12 +187,18 @@ por negocio y procedimiento de disputa. La opción B **solo** con dictamen expre
 respaldo; acreditación de la redención; periodicidad; diferencias y reversiones;
 salida de un afiliado; límites ante concentración de redenciones.
 
+**Export que se necesita antes de aprobar.** Un archivo por negocio y por ciclo
+con, al menos: `businessId`, fecha y hora, tipo (emisión, redención, reverso,
+ajuste), `orderId` o referencia, monto en Bunz, saldo antes y después, origen
+(escáner, pedido, bono, transferencia) y actor. Fuentes: `merchant_capacity_events`,
+libro de emisión/redención (`bunzBooks`) y `orders`/`payments` para el cruce.
+
 **Impacto en producto.** Estado de cuenta de red por ciclo, neteo, alertas de
 concentración y flujo de disputa. El libro de emisión/redención ya existe; falta
 la liquidación entre negocios y su reporte.
 
-**Criterio de cierre.** Fórmula escrita, ejemplo numérico con datos reales de un
-ciclo, y reporte disponible en el panel del negocio.
+**Criterio de cierre.** Fórmula escrita, **ejemplo reproducible con movimientos
+reales** de un ciclo (no con saldos), y reporte disponible en el panel del negocio.
 
 ---
 
@@ -137,13 +221,18 @@ flujos ya en producción.
 | Modalidad | Comisión de plataforma | Base | Nota |
 |---|---|---|---|
 | Pedido de la app | 3.8 % | Total menos la parte pagada con Bunz | Regla vigente, sin cambio |
-| LITE, cobro de monto libre | **Por decidir** (recomendado 0 %) | — | Si se cobra, definir base y quién la paga |
+| LITE, cobro de monto libre | **Por decidir** (recomendado 0 %) | — | ADR-CORE-012 ya define LITE "sin comisión por pedido"; cambiarlo exige cambiar el modelo, no solo el anexo |
 | Seña de cita | **Por decidir** (recomendado 0 % sobre la seña) | Servicio cobrado por la app, si aplica | Evitar cobrar dos veces |
 | Marketplace (Uber Eats/Rappi/Didi) | **Por decidir** (recomendado 0 % adicional) | — | El marketplace ya cobra; definir quién reembolsa |
 | Cargo por servicio | No es comisión | — | Debe mostrarse aparte |
 
 **Prohibición explícita.** Una misma operación no puede generar dos comisiones de
 plataforma. Si un pedido de marketplace se cobra en caja, no se vuelve a cobrar.
+
+**Límite de la decisión.** La comisión se calcula sobre dinero efectivamente
+pagado; **nunca** sobre Bunz, sobre la capacidad autorizada ni sobre lo
+provisionado (R1 y R2). Aprovisionar más no puede encarecer la operación del
+afiliado.
 
 **Impacto en producto.** `liteCharge`, seña de cita y bandeja de agregadores ya
 existen; falta que la comisión calculada, la factura y el reporte usen la misma
@@ -394,7 +483,8 @@ una decisión queda `BLOQUEADA`, no se incluye y no se sube versión por ella.
 
 | ID | Decisión | Fase | Prioridad | Estado | Aprueba | Bloquea |
 |---|---|---|---|---|---|---|
-| D1 | Saldo Bunz al cerrar cuenta | 1 | Crítica | `PROPUESTA` | Fundador + abogado | D15–D17 |
+| D1 | Saldo Bunz al cerrar cuenta | 1 | Crítica | `PROPUESTA` | Fundador + abogado | D1.1, D15–D17 |
+| D1.1 | Destino del saldo al mes 24 | 1 | Crítica | `ABIERTA` | Fundador + abogado + privacidad | D1, D15 |
 | D2 | Compensación entre afiliados | 1 | Crítica | `PROPUESTA` | Fundador + abogado + contador | D3, D16 |
 | D3 | Comisiones por modalidad | 1 | Crítica | `PROPUESTA` | Fundador + contador | D10, D13, D16 |
 | D4 | Entidad y titularidad de PI | 1 | Crítica | `ABIERTA` | Fundador + abogado + contador | D6, D9, D10, D12, D17 |
@@ -426,10 +516,10 @@ una decisión queda `BLOQUEADA`, no se incluye y no se sube versión por ella.
 | `dpa` | D5, D6, D9, D12 |
 | `membresias` | D3 (seña/servicio), D7, D13 |
 | `propinas` | D13 |
-| `privacidad` | D1 (saldo cerrado), D5, D6, D9, D12 |
+| `privacidad` | D1, D1.1 (saldo cerrado), D5, D6, D9, D12 |
 | `equipos` | D14 |
-| `bunz` | D1, D2, D3, D4 |
-| `rabbitter` | D1, D4, D8, D11 |
+| `bunz` | D1, D1.1, D2, D3, D4 |
+| `rabbitter` | D1, D1.1, D4, D8, D11 |
 | `pago-terceros` | D5, D8, D11 |
 | `contract.ts` | D2, D3, D4, D8, D11 |
 | `posShiftTerms.ts` | D8, D11 |
@@ -451,6 +541,7 @@ Formato para cada aprobación. La primera fila queda vacía hasta que exista.
 | Si no se decide | Efecto |
 |---|---|
 | D1 | Contradicción visible en dos documentos que el usuario acepta; reclamación por saldo cancelado |
+| D1.1 | Conservación sin finalidad declarada o cancelación con aviso defectuoso; en ambos casos, reclamación |
 | D2 | Red que crece sin saber quién paga la redención; el libro no exonera |
 | D3 | Cobro sin base contractual en LITE, citas o marketplace; riesgo de doble cobro |
 | D4 | Contratos, facturación y datos firmados por una entidad que no será la titular |
@@ -462,8 +553,22 @@ Formato para cada aprobación. La primera fila queda vacía hasta que exista.
 
 ## 9. Siguiente paso
 
-Abrir **D1** y **D2** en ese orden: son las dos que cambian producto y redacción a
-la vez. D3 y D4 se resuelven con el contador y el abogado en la misma sesión.
+1. **D1** queda en `PROPUESTA` con la regla ajustada; no se marca aprobada hasta
+   que el abogado la revise. **D1.1** (destino al mes 24) debe cerrarse antes de
+   redactar.
+2. **D2** no se redacta hasta tener el export de movimientos de 626 y Ka13
+   (emisión, redención, reverso, ajuste, con fecha y saldo antes/después). Con eso
+   se arma un ejemplo reproducible; los saldos del bundle no sirven como
+   liquidación.
+3. **D3** y **D4** se cierran con contador y abogado en la misma sesión.
 
 Ninguna se redacta hasta que esta matriz tenga la fila `APROBADA` con fecha y
 aprobador.
+
+### Orden de lectura para el abogado
+
+1. Sección 0.1 (restricciones ya vigentes) y D1/D1.1.
+2. D2 con su export.
+3. D3 y D4.
+4. D5 a D9 (cumplimiento).
+5. D10 a D14 (documentos nuevos).
