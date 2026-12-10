@@ -112,3 +112,29 @@ alertas” no se cumple. Consulta manual del estado:
 
 - Rutas y versiones legales: `Docs/OPS/LEGAL-Y-DOCS.md`.
 - Estado y requisitos de Uber Eats/Rappi/Didi: `Docs/OPS/AGREGADORES.md`.
+
+## 12. Cron de mantenimiento (verificación pendiente)
+
+El cron quedó versionado en `telegram-miniapp/vercel.json` (09:00 UTC). El
+deploy lo registra, pero **el primer disparo real no se ha observado**:
+`NOT VERIFIED` hasta el 2026-12-11 09:00 UTC.
+
+Cómo comprobarlo:
+
+1. `webSessions` con más de 7 días debe caer a ~0 (hoy hay 1,109).
+2. El dueño de 626 debe recibir push/campana "Termina de activar Uber Eats".
+3. `notifications_outbox` debe tener una fila con `dedupeKey` que empieza con
+   `marketplace_pending_`.
+
+Disparo manual (requiere el `CRON_SECRET` de **Vercel**, no el local):
+
+```bash
+curl -X POST https://app.rabbitty.me/api/cron/maintenance \
+  -H "Authorization: Bearer $CRON_SECRET"
+```
+
+Respuesta esperada: `{"success":true,"sessionsRemoved":N,"beta":{...},"marketplace":{"checked":1,"reminded":1}}`.
+
+Nota: la CLI de Vercel en esta máquina no está autenticada (`vercel whoami` →
+Not authorized), así que `NEXT_PUBLIC_UBER_CLIENT_ID` se verificó leyendo el
+bundle desplegado, no con `vercel env ls`.

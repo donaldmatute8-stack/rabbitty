@@ -77,6 +77,10 @@ Implementado en `telegram-miniapp/src/app/business/marketplace/page.tsx` (portal
 LITE) y en el admin (`/restaurant-sync`, tarjeta Uber Eats). Ambos usan la misma
 capa: `packages/api/src/services/marketplace.ts`.
 
+Entradas en la app: tarjeta **Marketplace** en el panel móvil del afiliado
+(`MobileAffiliateDashboard`), ítem en el sidebar del portal para LITE y
+`/business/marketplace` directo. En el admin, la tarjeta de Uber Eats ya existía.
+
 Pasos que muestra la app, en orden:
 
 1. **Alta en Uber Eats** (manual): el negocio se da de alta en
