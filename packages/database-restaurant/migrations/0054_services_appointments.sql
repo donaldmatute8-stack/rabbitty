@@ -25,7 +25,7 @@ CREATE INDEX IF NOT EXISTS "services_business_idx" ON "services" ("businessId", 
 CREATE TABLE IF NOT EXISTS "service_staff" (
   "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   "serviceId" uuid NOT NULL REFERENCES "services"("id") ON DELETE CASCADE,
-  "staffId" uuid NOT NULL REFERENCES "staff"("id") ON DELETE CASCADE,
+  "staffId" text NOT NULL REFERENCES "staff"("id") ON DELETE CASCADE,
   "createdAt" timestamp DEFAULT now(),
   UNIQUE ("serviceId", "staffId")
 );
@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS "appointments" (
   "businessId" text NOT NULL,
   "branchId" text,
   "serviceId" uuid NOT NULL REFERENCES "services"("id"),
-  "staffId" uuid REFERENCES "staff"("id"),
+  "staffId" text REFERENCES "staff"("id"),
   "customerId" text,
   "customerName" text NOT NULL,
   "customerPhone" text,
