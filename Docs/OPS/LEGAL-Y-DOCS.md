@@ -89,3 +89,4 @@ Documentos sueltos relevantes:
 - `Docs/OPS/D2-DATOS-BUNZ.md` — medición real, hallazgos de integridad y simulación etiquetada.
 - `Docs/OPS/SESION-D3-D4.md` — preguntas para contador y abogado.
 - `Docs/OPS/herramientas/export-bunz.ts` — export de solo lectura por negocio y periodo.
+- `Docs/OPS/BRIEF-CAMBIOS-D1.1-D2.1.md` — brief de cambios, pendiente de aprobación.

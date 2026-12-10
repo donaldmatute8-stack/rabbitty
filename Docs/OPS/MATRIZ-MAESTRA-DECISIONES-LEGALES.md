@@ -20,7 +20,8 @@ estado solo avanza en este orden:
 |---|---|---|
 | `ABIERTA` | Planteada, sin propuesta cerrada | Fundador |
 | `PROPUESTA` | Hay regla recomendada y análisis de impacto | Fundador |
-| `APROBADA` | Regla elegida, con evidencia de la aprobación | Fundador (+ abogado/contador si aplica) |
+| `APROBADA (fundador)` | Regla decidida por el fundador; falta ratificación externa antes de redactar | Fundador |
+| `APROBADA` | Regla elegida, con todas las firmas que exige la fila | Fundador + abogado/contador/privacidad |
 | `EN REDACCIÓN` | Se está escribiendo el texto canónico | Técnico |
 | `BLOQUEADA` | Espera dictamen externo; no se redacta | Abogado |
 | `CERRADA` | Texto publicado, versión y aceptación verificadas | Técnico |
@@ -79,12 +80,11 @@ la cuenta y después lo cancela. Son reglas incompatibles.
 **Regla propuesta (ajustada el 10 de diciembre de 2026).**
 
 1. El cierre de cuenta **suspende acceso y operaciones**; no extingue el saldo Bunz.
-2. El titular recibe avisos a los 6 y a los 23 meses.
-3. Durante **24 meses** puede solicitar reactivación verificada o reclamar su saldo.
-4. Al cumplirse los 24 meses, el saldo pasa a **estado administrativo de revisión**:
-   no se cancela en automático ni se elimina sin resolución documentada.
-5. El **destino y plazo final** de conservación se resuelve en D1.1, con dictamen
-   legal y de privacidad.
+2. El titular recibe avisos a los 6, 23 y 35 meses.
+3. Durante **36 meses** puede solicitar reactivación verificada, transferir o reclamar su saldo.
+4. Al cumplirse los 36 meses, el saldo pasa a **revisión administrativa documentada**:
+   no se cancela en automático ni se elimina sin resolución notificada.
+5. El **destino final** se rige por D1.1 (aprobada por el fundador; falta ratificación legal).
 6. La inactividad **nunca** equivale a cierre voluntario.
 
 **Lo que esta regla no fija.** No determina montos de aprovisionamiento (R1), no
@@ -99,26 +99,34 @@ con D1.1 resuelta y flujo probado de cierre → aviso → reactivación → revi
 
 ---
 
-### D1.1 — Destino del saldo al vencer los 24 meses
+### D1.1 — Destino del saldo al vencer los 36 meses
 
 | Campo | Valor |
 |---|---|
-| Estado | `ABIERTA` (bloquea la aprobación de D1) |
+| Estado | `APROBADA (fundador)` — falta ratificación de abogado y privacidad |
 | Prioridad | Crítica |
-| Aprueba | Fundador + abogado + privacidad |
+| Aprueba | Fundador (hecho) + abogado + privacidad (pendiente) |
 | Documentos afectados | `bunz` §4; `rabbitter` §8; `privacidad` §6 |
 
-**Opciones, ninguna aprobada.**
+**Opciones evaluadas (A aprobada por el fundador).**
 
-| Opción | Qué pasa al mes 24 | Ventaja | Riesgo |
+| Opción | Qué pasa al mes 36 | Ventaja | Riesgo |
 |---|---|---|---|
 | **A. Conservar bloqueado con revisión anual** | Sigue sin uso; un comité documenta cada caso | No confisca; simple de defender | Conservación indefinida sin finalidad clara; coste y tensión con privacidad |
 | **B. Cancelar con aviso y derecho a transferir** | Aviso previo y ventana para transferir; luego se cancela | Cierra el ciclo | Repite la pérdida que D1 quiere evitar si el aviso falla |
 | **C. Destino social con consentimiento** | El titular acepta donar el saldo a un fondo de recompensas | Da finalidad | Requiere consentimiento expreso y reglas del fondo |
 
-**Recomendación preliminar.** A durante un periodo acotado (por definir) con
-revisión anual documentada, y B solo si el aviso previo es verificable. La opción C
-no se considera hasta tener personalidad jurídica y reglas del fondo.
+**Decisión del fundador (10 de diciembre de 2026): opción A con 36 meses.**
+
+- El saldo permanece bloqueado y consultable; no se cancela en automático.
+- A los 36 meses se hace una **revisión administrativa documentada** del caso.
+- Solo una resolución notificada, con plazo para reclamar, puede disponer del saldo.
+- La opción B queda descartada salvo que el abogado exija un cierre; la C no se
+  considera hasta tener personalidad jurídica y reglas del fondo.
+
+**Pendiente de ratificación.** El abogado y privacidad deben confirmar que 36
+meses de conservación tienen finalidad y base legal (defensa de reclamaciones).
+Hasta entonces, D1.1 no pasa a `EN REDACCIÓN`.
 
 **Criterio de cierre.** Una opción elegida, con plazo máximo de conservación,
 finalidad declarada en `privacidad` y procedimiento escrito.
@@ -518,7 +526,7 @@ una decisión queda `BLOQUEADA`, no se incluye y no se sube versión por ella.
 | ID | Decisión | Fase | Prioridad | Estado | Aprueba | Bloquea |
 |---|---|---|---|---|---|---|
 | D1 | Saldo Bunz al cerrar cuenta | 1 | Crítica | `PROPUESTA` | Fundador + abogado | D1.1, D15–D17 |
-| D1.1 | Destino del saldo al mes 24 | 1 | Crítica | `ABIERTA` | Fundador + abogado + privacidad | D1, D15 |
+| D1.1 | Destino del saldo al mes 36 | 1 | Crítica | `APROBADA (fundador)` | Fundador ✔ + abogado/privacidad pendientes | D1, D15 |
 | D2 | Compensación entre afiliados | 1 | Crítica | `PROPUESTA` | Fundador + abogado + contador | D3, D16 (espera D2.1) |
 | D2.1 | Integridad del libro de Bunz | 1 | Crítica | `PROPUESTA` | Fundador + técnico + contador | D2 |
 | D3 | Comisiones por modalidad | 1 | Crítica | `PROPUESTA` | Fundador + contador | D10, D13, D16 |
@@ -567,7 +575,7 @@ Formato para cada aprobación. La primera fila queda vacía hasta que exista.
 
 | Fecha | ID | Regla aprobada | Aprobó | Medio | Nota |
 |---|---|---|---|---|---|
-| — | — | — | — | — | — |
+| 2026-12-10 | D1.1 | Opción A: saldo bloqueado, revisión documentada a los 36 meses, sin cancelación automática | Marco (fundador) | Chat | Falta ratificación de abogado y privacidad |
 
 ---
 
