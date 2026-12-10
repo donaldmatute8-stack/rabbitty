@@ -37,6 +37,7 @@ export async function POST(req: Request) {
       amount: Number(body?.amount),
       description: typeof body?.description === 'string' ? body.description : null,
       idempotencyKey: typeof body?.idempotencyKey === 'string' ? body.idempotencyKey : null,
+      appointmentId: typeof body?.appointmentId === 'string' ? body.appointmentId : null,
     });
 
     return NextResponse.json(result.body, {
