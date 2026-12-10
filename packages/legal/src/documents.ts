@@ -33,7 +33,7 @@ export type LegalDoc = {
   published?: boolean;
 };
 
-export const LEGAL_VERSION = "2026-12-03.1";
+export const LEGAL_VERSION = "2026-12-10.1";
 
 /**
  * Huella del TEXTO de los documentos.
@@ -43,7 +43,7 @@ export const LEGAL_VERSION = "2026-12-03.1";
  * Si editas cualquier texto: sube `LEGAL_VERSION`, actualiza esta huella y
  * commitea las dos cosas juntas.
  */
-export const LEGAL_CONTENT_HASH = "70fd9468d159a7bd";
+export const LEGAL_CONTENT_HASH = "527671c31d91d71e";
 
 /** Identificación del responsable legal (fuente: expediente corporativo). */
 const ENTIDAD =
@@ -488,7 +488,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
     title: "Aviso de Privacidad",
     audience: "Comensales, personal y afiliados",
     version: LEGAL_VERSION,
-    updated: "19 de noviembre de 2026 (rev. 1)",
+    updated: "10 de diciembre de 2026 (rev. 2)",
     summary:
       "Quién es el responsable, qué datos tratamos, para qué, con quién los compartimos, cuánto los conservamos y cómo ejercer tus derechos.",
     sections: [
@@ -540,6 +540,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
           "Cuenta y operación: mientras exista la cuenta y hasta 5 años después, por obligaciones fiscales y defensa legal.",
           "Registros de seguridad y bitácoras: hasta 12 meses, salvo investigación en curso.",
           "Bóveda temporal de Bunz (teléfono sin cuenta): 3 meses.",
+          "Cuentas cerradas con saldo Bunz: 36 meses desde el cierre, con revisión administrativa documentada al vencer.",
           "Datos de facturación: el plazo fiscal aplicable (mínimo 5 años).",
           "Al vencer el plazo se suprimen o se bloquean para su posterior eliminación, dejando constancia.",
         ],
@@ -632,7 +633,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
     title: "Reglamento de la Economía Bunz",
     audience: "Comensales y afiliados",
     version: LEGAL_VERSION,
-    updated: "19 de noviembre de 2026 (rev. 1)",
+    updated: "10 de diciembre de 2026 (rev. 2)",
     summary:
       "Los Bunz son puntos de lealtad: no son dinero, no se compran ni se cambian por efectivo. Aquí están las reglas de emisión, uso, transferencia, respaldo y abuso.",
     sections: [
@@ -667,6 +668,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
         heading: "4. Vigencia y saldos",
         body: [
           "Los Bunz acreditados en una cuenta registrada **no vencen y no se cancelan por inactividad**. Si una cuenta pasa mucho tiempo sin actividad, Rabbitty puede limitar temporalmente funciones (transferencias, canje) por seguridad, avisando en la app y por correo; el saldo se conserva y se reactiva al iniciar sesión.",
+          "**Cuenta cerrada.** El cierre voluntario no extingue el saldo. Los Bunz se conservan en estado de cuenta cerrada durante 36 meses, con avisos a los 6, 23 y 35 meses y opción de reactivación verificada, transferencia o reclamo. Al cumplirse el plazo, el caso pasa a revisión administrativa documentada y el saldo permanece bloqueado; no se cancela en automático. La inactividad no equivale a cierre.",
           "Bóveda Temporal: si los Bunz se emiten a un teléfono que todavía no tiene cuenta, hay 3 meses para registrarse y reclamarlos. El plazo se informa al momento de generar el beneficio, se envía recordatorio antes del vencimiento y el titular puede acreditar que el número es suyo. Si hay un error técnico o una imposibilidad imputable a Rabbitty, el plazo se suspende y el beneficio se repone.",
           "[REVISAR-ABOGADO] La caducidad de la Bóveda Temporal se mantiene de forma provisional y sujeta a validación jurídica (naturaleza del derecho promocional, proporcionalidad y procedimiento).",
         ],
@@ -722,7 +724,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
     title: "Términos de Uso del Rabbitter",
     audience: "Comensales",
     version: LEGAL_VERSION,
-    updated: "19 de noviembre de 2026 (rev. 1)",
+    updated: "10 de diciembre de 2026 (rev. 2)",
     summary:
       "Qué puedes esperar de Rabbitty, qué espera Rabbitty de ti, cómo funcionan tus Bunz y tus membresías, y cómo cerrar tu cuenta.",
     sections: [
@@ -781,8 +783,8 @@ export const LEGAL_DOCS: LegalDoc[] = [
       {
         heading: "8. Baja y responsabilidad",
         body: [
-          "Puedes cerrar tu cuenta desde la app o por correo. **Cerrar la cuenta no confisca tus Bunz**: durante 30 días conservas el saldo para consultarlo, transferirlo o reclamarlo conforme al Reglamento; se te avisa al inicio y al final de ese plazo.",
-          "Si al terminar el plazo no lo reclamaste ni transferiste, los Bunz se cancelan por ser un beneficio promocional sin uso, dejando constancia. En ningún caso se convierten en dinero ni en deuda a tu cargo.",
+          "Puedes cerrar tu cuenta desde la app o por correo. **Cerrar la cuenta suspende el acceso y las operaciones, pero no extingue tus Bunz**: el saldo queda en estado de cuenta cerrada, consultable con verificación, y puedes transferirlo o reclamarlo durante 36 meses. Te avisamos a los 6, 23 y 35 meses.",
+          "Al cumplirse los 36 meses sin reclamo, el saldo pasa a revisión administrativa documentada y se conserva bloqueado; no se cancela en automático. Solo una resolución notificada, con plazo para reclamar, puede disponer de él. En ningún caso se convierte en dinero ni en deuda a tu cargo.",
           "Rabbitty responde por el funcionamiento de su plataforma, no por el servicio del negocio. Nada limita los derechos que la ley reconoce como irrenunciables al consumidor.",
           `Para aclaraciones y reclamaciones: ${CONTACTO}. Conservamos la evidencia de la contratación electrónica conforme al Aviso de Privacidad.`,
         ],

@@ -25,6 +25,7 @@ estado solo avanza en este orden:
 | `EN REDACCIÓN` | Se está escribiendo el texto canónico | Técnico |
 | `BLOQUEADA` | Espera dictamen externo; no se redacta | Abogado |
 | `CERRADA` | Texto publicado, versión y aceptación verificadas | Técnico |
+| `IMPLEMENTADO (sin publicar)` | Código o texto aplicado en el repo; no desplegado ni aceptado por usuarios | Técnico |
 
 Reglas:
 
@@ -67,9 +68,9 @@ aprovisionamiento estándar ni trasladarse al texto legal.
 
 | Campo | Valor |
 |---|---|
-| Estado | `PROPUESTA` (no aprobada) |
+| Estado | `IMPLEMENTADO (sin publicar)` — regla y texto aplicados; falta ratificación |
 | Prioridad | Crítica |
-| Aprueba | Fundador + abogado |
+| Aprueba | Fundador (hecho) + abogado (pendiente) |
 | Documentos afectados | `rabbitter` §8; `bunz` §4 y §9; `terminos` §10; `privacidad` §6 |
 | Bloquea a | D15, D16, D17 (la aprobación espera D1.1) |
 
@@ -103,7 +104,7 @@ con D1.1 resuelta y flujo probado de cierre → aviso → reactivación → revi
 
 | Campo | Valor |
 |---|---|
-| Estado | `APROBADA (fundador)` — falta ratificación de abogado y privacidad |
+| Estado | `IMPLEMENTADO (sin publicar)` — texto aplicado; falta ratificación de abogado y privacidad |
 | Prioridad | Crítica |
 | Aprueba | Fundador (hecho) + abogado + privacidad (pendiente) |
 | Documentos afectados | `bunz` §4; `rabbitter` §8; `privacidad` §6 |
@@ -239,8 +240,15 @@ sin reverso; y una orden con id de fixture vive en una sucursal real.
 4. Fixtures y sandbox quedan fuera del libro real y del export.
 5. El export por ciclo cumple el contrato de D2 y se puede reproducir.
 
+**Aplicado el 10 de diciembre.** Columnas `businessId`, `branchId` y `cycleId`;
+tabla `bunz_cycle_snapshots`; asientos con negocio; reverso en la anulación del
+POS; backfill de **153 Bunz** (3 órdenes que cuadran con `transactions`); ciclos
+2026-11 (19) y 2026-12 (134) con cierre **153**. Las 6 órdenes de prueba quedaron
+fuera. Ver `Docs/OPS/D2-DATOS-BUNZ.md`.
+
 **Criterio de cierre.** Cuadre al 100 % entre emisiones, asientos y `transactions`
-en un ciclo; reverso probado en una orden anulada; export repetible.
+en un ciclo; reverso probado en una orden anulada; export repetible. El reverso
+ya está cableado; falta probarlo en producción con una orden real.
 
 ---
 
@@ -525,10 +533,10 @@ una decisión queda `BLOQUEADA`, no se incluye y no se sube versión por ella.
 
 | ID | Decisión | Fase | Prioridad | Estado | Aprueba | Bloquea |
 |---|---|---|---|---|---|---|
-| D1 | Saldo Bunz al cerrar cuenta | 1 | Crítica | `PROPUESTA` | Fundador + abogado | D1.1, D15–D17 |
-| D1.1 | Destino del saldo al mes 36 | 1 | Crítica | `APROBADA (fundador)` | Fundador ✔ + abogado/privacidad pendientes | D1, D15 |
+| D1 | Saldo Bunz al cerrar cuenta | 1 | Crítica | `IMPLEMENTADO (sin publicar)` | Fundador ✔ + abogado pendiente | D15–D17 |
+| D1.1 | Destino del saldo al mes 36 | 1 | Crítica | `IMPLEMENTADO (sin publicar)` | Fundador ✔ + abogado/privacidad pendientes | D15 |
 | D2 | Compensación entre afiliados | 1 | Crítica | `PROPUESTA` | Fundador + abogado + contador | D3, D16 (espera D2.1) |
-| D2.1 | Integridad del libro de Bunz | 1 | Crítica | `PROPUESTA` | Fundador + técnico + contador | D2 |
+| D2.1 | Integridad del libro de Bunz | 1 | Crítica | `IMPLEMENTADO (sin publicar)` | Fundador ✔ + técnico/contador pendientes | D2 |
 | D3 | Comisiones por modalidad | 1 | Crítica | `PROPUESTA` | Fundador + contador | D10, D13, D16 |
 | D4 | Entidad y titularidad de PI | 1 | Crítica | `ABIERTA` | Fundador + abogado + contador | D6, D9, D10, D12, D17 |
 | D5 | Conservación por categorías | 2 | Alta | `PROPUESTA` | Abogado + técnico | D15 |
@@ -575,7 +583,8 @@ Formato para cada aprobación. La primera fila queda vacía hasta que exista.
 
 | Fecha | ID | Regla aprobada | Aprobó | Medio | Nota |
 |---|---|---|---|---|---|
-| 2026-12-10 | D1.1 | Opción A: saldo bloqueado, revisión documentada a los 36 meses, sin cancelación automática | Marco (fundador) | Chat | Falta ratificación de abogado y privacidad |
+| 2026-12-10 | D1.1 | Opción A: saldo bloqueado, revisión documentada a los 36 meses, sin cancelación automática | Marco (fundador) | Chat | Texto aplicado en `bunz`/`rabbitter`/`privacidad`; versión 2026-12-10.1; falta ratificación |
+| 2026-12-10 | D2.1 | Libro con negocio, reverso y foto por ciclo; backfill de 153 Bunz | Marco (fundador) | Chat | Migración 0059 en producción; 6 órdenes de prueba excluidas |
 
 ---
 
