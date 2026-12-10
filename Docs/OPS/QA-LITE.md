@@ -85,3 +85,21 @@ Requisitos: sesión de God Admin con 2FA.
 
 Por cada prueba: captura o dato (hora, negocio, total, estado) y, si falla, el
 mensaje exacto. Sin evidencia se marca `NOT VERIFIED`.
+
+## 10. Citas: estado del despliegue (2026-12-10)
+
+- Migración `0054` falló a medias (FK `staffId` uuid contra `staff.id` text) y
+  el predeploy del admin abortó. Se corrigió y se añadió `0055` idempotente.
+- **La base quedó reparada**: `GET /api/business/agenda` y `/services`
+  responden **200**; `appointments` existe.
+- **El admin sigue en el commit anterior** (`955c0df`) aunque la app está en
+  `c9898b33`. Consecuencias hasta que despliegue:
+  - `businessRead` no expone `servicesEnabled`/`rabbityPayEnabled`; la ficha usa
+    el fallback por categoría.
+  - `pay/capabilities` no respeta todavía `rabbityPay` (un LITE con Connect
+    podría ver tarjeta).
+  - La conciliación de la seña (`appointment:<id>` → `paymentStatus=PAID`) no
+    corre en el admin.
+- Acción: revisar Railway del admin (deploy fallido o auto-deploy apagado) y
+  redesplegar `c9898b33`. El health debe mostrar ese commit.
+- Nota: en Ka13 quedó un servicio “Prueba diagnóstico” pausado (sandbox).
