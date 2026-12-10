@@ -4,6 +4,10 @@ import * as restaurantSchema from "@rabbitty/database-restaurant";
 import * as coreSchema from "@rabbitty/database-core";
 import { dbSslOptions } from "./dbSsl";
 
+// Pool por proceso: Railway (POS/admin persistente) necesita más que una
+// función serverless de Vercel. Se puede forzar con DB_POOL_MAX.
+const poolMax = Number(process.env.DB_POOL_MAX) || (process.env.VERCEL ? 3 : 10);
+
 let restaurantClient: ReturnType<typeof postgres> | null = null;
 // Los tipos de `drizzle` se declaran con el esquema: si se anota como
 // `ReturnType<typeof drizzle>` a secas, `db.query` queda como `{}` y se pierden
@@ -109,7 +113,7 @@ export function getRestaurantDb() {
     }
     restaurantClient = postgres(url, {
       ssl: dbSslOptions(url),
-      max: 5,
+      max: poolMax,
       idle_timeout: 20,
       connect_timeout: 10,
     });
@@ -132,7 +136,7 @@ export function getCoreDb() {
     }
     coreClient = postgres(url, {
       ssl: dbSslOptions(url),
-      max: 5,
+      max: poolMax,
       idle_timeout: 20,
       connect_timeout: 10,
     });
