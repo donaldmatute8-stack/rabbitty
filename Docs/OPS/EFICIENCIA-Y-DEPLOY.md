@@ -164,3 +164,22 @@ Pendiente de decidir:
 - Conexiones tras el deploy: 16 proxy/null, 6 idle, 1 activa (pool 10 en Railway).
 - Pendiente: cron de mantenimiento a las 09:30 UTC (sesiones expiradas) y medir
   CU en Neon después de 24 h.
+
+### Acciones ejecutadas en Vercel/Railway (2026-12-10)
+
+- **Ignored Build Step** configurado vía API en `telegram-miniapp`
+  (`cd .. && npx turbo-ignore telegram-miniapp`) y `rabbitty`
+  (`cd .. && npx turbo-ignore landing-page`). Verificado: el deployment de un
+  commit de solo config se canceló por skip.
+- **Cron de Vercel**: el plan permite uno; se registró
+  `/api/cron/maintenance` a las `0 9 * * *` (`CRON_SECRET` ya existía en
+  Production). Se retiró el workflow de GitHub para no duplicar ni depender de
+  sus horarios desfasados.
+- **Railway**: existe `rabbitty-cron-5m` y ejecuta `notifications` y `waitlist`
+  cada 5 min. Es el punto natural para consolidar los crons de GitHub de 5/15
+  min y ahorrar minutos/despertares. Pendiente: watch paths y migrar Config as
+  Code (el propio Railway avisa que `railway.json/toml` se deprecia en 2027).
+- **services activo**: el nicho `barbershop` (y `services`, `fitness`) ya tenía
+  `services:true`; no había que tocarlo. Se activó `capabilities.services` en
+  Ka13 (sandbox) para probar portal y ficha: `servicesEnabled=true` y el
+  servicio “Prueba diagnóstico” quedó activo.
