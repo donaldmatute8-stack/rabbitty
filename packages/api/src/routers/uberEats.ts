@@ -5,15 +5,13 @@ import {
   aggregatorConnections,
   aggregatorWebhookEvents,
   branches,
-  menuCategories,
-  menuItems,
 } from "@rabbitty/database-restaurant/schema";
 import {
-  pushStoreMenu,
   setStoreStatus,
   uberEatsConfigured,
   uberEatsEnv,
 } from "../services/uberEats";
+import { connectMarketplace, publishMarketplaceMenu } from "../services/marketplace";
 
 /**
  * ── Conexión con marketplaces (Uber Eats) ──────────────────────────────────
@@ -81,42 +79,15 @@ export const uberEatsRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const branchId = input.branchId ?? ctx.branchId;
-      const [existing] = await ctx.restaurantDb
-        .select({ id: aggregatorConnections.id })
-        .from(aggregatorConnections)
-        .where(
-          and(
-            eq(aggregatorConnections.provider, "UBER_EATS"),
-            eq(aggregatorConnections.branchId, branchId),
-          ),
-        )
-        .limit(1);
-
-      const values = {
-        provider: "UBER_EATS",
+      // Fuente única: el mismo upsert que usa el portal del afiliado (LITE).
+      const result = await connectMarketplace({
         branchId,
-        storeId: input.storeId.trim(),
-        status: uberEatsConfigured() ? "CONNECTED" : "PENDING",
+        storeId: input.storeId,
         deliveryMode: input.deliveryMode,
         autoAccept: input.autoAccept,
         menuSyncEnabled: input.menuSyncEnabled,
-        updatedAt: new Date(),
-      };
-
-      if (existing?.id) {
-        await ctx.restaurantDb
-          .update(aggregatorConnections)
-          .set(values)
-          .where(eq(aggregatorConnections.id, existing.id));
-        return { success: true, connectionId: existing.id, updated: true };
-      }
-
-      const [created] = await ctx.restaurantDb
-        .insert(aggregatorConnections)
-        .values({ ...values })
-        .returning({ id: aggregatorConnections.id });
-      if (!created?.id) throw new Error("AGGREGATOR_CONNECTION_NOT_CREATED");
-      return { success: true, connectionId: created.id, updated: false };
+      });
+      return { success: true, connectionId: result.connectionId, updated: result.updated };
     }),
 
   disconnect: adminOnlyProcedure
@@ -143,93 +114,8 @@ export const uberEatsRouter = router({
     .input(z.object({ branchId: z.string().optional() }).optional())
     .mutation(async ({ ctx, input }) => {
       const branchId = input?.branchId ?? ctx.branchId;
-      if (!uberEatsConfigured()) {
-        return {
-          success: false,
-          reason: "UBER_EATS_NO_CREDENTIALS",
-          message:
-            "Faltan UBER_EATS_CLIENT_ID / UBER_EATS_CLIENT_SECRET (aprobación de Uber Eats pendiente).",
-        };
-      }
-
-      const [connection] = await ctx.restaurantDb
-        .select()
-        .from(aggregatorConnections)
-        .where(
-          and(
-            eq(aggregatorConnections.provider, "UBER_EATS"),
-            eq(aggregatorConnections.branchId, branchId),
-          ),
-        )
-        .limit(1);
-
-      if (!connection?.storeId) {
-        return {
-          success: false,
-          reason: "SIN_TIENDA",
-          message: "Primero conecta la tienda de Uber Eats (storeId).",
-        };
-      }
-
-      const categories = await ctx.restaurantDb
-        .select({ id: menuCategories.id, name: menuCategories.name, sortOrder: menuCategories.sortOrder })
-        .from(menuCategories)
-        .where(eq(menuCategories.branchId, branchId));
-
-      const items = await ctx.restaurantDb
-        .select({
-          id: menuItems.id,
-          categoryId: menuItems.categoryId,
-          name: menuItems.name,
-          description: menuItems.description,
-          price: menuItems.price,
-          isActive: menuItems.isActive,
-          isAvailable: menuItems.isAvailable,
-        })
-        .from(menuItems)
-        .where(eq(menuItems.branchId, branchId));
-
-      const menu = {
-        menus: [
-          {
-            id: `rabbitty-${branchId}`,
-            title: { translations: { es: "Menú" } },
-            service_availability: [{ day_of_week: "monday" }],
-            category_ids: categories.map((c) => `cat-${c.id}`),
-            categories: categories.map((c) => ({
-              id: `cat-${c.id}`,
-              title: { translations: { es: c.name } },
-              entities: items
-                .filter((i) => i.categoryId === c.id && i.isActive)
-                .map((i) => ({
-                  id: `item-${i.id}`,
-                  title: { translations: { es: i.name } },
-                  description: i.description ? { translations: { es: i.description } } : undefined,
-                  price_info: { price: Math.round(Number(i.price) * 100), currency_code: "MXN" },
-                  suspension_info: i.isAvailable
-                    ? undefined
-                    : { suspension: { suspend_until: 4102444800 } },
-                })),
-            })),
-          },
-        ],
-      };
-
-      const result = await pushStoreMenu(connection.storeId, menu);
-      if (!result.ok) {
-        return {
-          success: false,
-          reason: "UBER_MENU_SYNC_FAILED",
-          message: result.error ?? `HTTP ${result.status}`,
-        };
-      }
-
-      await ctx.restaurantDb
-        .update(aggregatorConnections)
-        .set({ lastSyncAt: new Date(), updatedAt: new Date() })
-        .where(eq(aggregatorConnections.id, connection.id));
-
-      return { success: true, storeId: connection.storeId };
+      // Misma publicación que usa el portal del afiliado: un solo payload.
+      return publishMarketplaceMenu({ branchId });
     }),
 
   /** Abre o pausa la tienda en Uber (online/offline). */

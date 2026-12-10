@@ -183,6 +183,18 @@ export async function acceptOrder(orderId: string) {
   return request("POST", `/v1/eats/orders/${encodeURIComponent(orderId)}/accept`);
 }
 
+/**
+ * Pedido completo. El webhook de Uber Eats manda un aviso con el id, no el
+ * detalle: sin esta lectura no hay `cart`, `totals` ni dirección, y la orden
+ * saldría vacía. Se pide solo cuando la entrega es una notificación firmada.
+ */
+export async function getOrder(orderId: string) {
+  return request<Record<string, unknown>>(
+    "GET",
+    `/v1/eats/orders/${encodeURIComponent(orderId)}`,
+  );
+}
+
 export async function denyOrder(orderId: string, reason?: string) {
   return request("POST", `/v1/eats/orders/${encodeURIComponent(orderId)}/deny`, reason ? { reason } : {});
 }

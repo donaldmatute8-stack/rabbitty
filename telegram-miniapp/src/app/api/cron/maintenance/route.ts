@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { cleanupExpiredSessions } from '@rabbitty/api/services/maintenance';
 import { checkBetaReadiness, getBetaOwner, markBetaNotified, wasBetaNotified } from '@rabbitty/api/services/betaReadiness';
+import { listIncompleteMarketplaceSetups } from '@rabbitty/api/services/marketplace';
+import { uberEatsConfigured } from '@rabbitty/api/services/uberEats';
 
 export const runtime = 'nodejs';
 
@@ -10,6 +12,11 @@ function authorize(req: Request): boolean {
   const cron = process.env.CRON_SECRET;
   const s2s = process.env.RABBITTY_API_SECRET;
   return Boolean(auth && ((cron && auth === cron) || (s2s && auth === s2s)));
+}
+
+/** Mes (AAAA-MM): dedupe de avisos sin tocar el esquema. */
+function monthKey(date: Date): string {
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
 async function run(req: Request) {
@@ -52,7 +59,44 @@ async function run(req: Request) {
       console.warn('[BETA_READINESS]', betaError);
     }
 
-    return NextResponse.json({ success: true, sessionsRemoved: removed, beta });
+    /**
+     * Recordatorio de registro de marketplace incompleto.
+     * Solo toca negocios que YA empezaron (fila de conexión sin Store ID o en
+     * PENDING): nadie más recibe avisos. Dedupe semanal por negocio.
+     */
+    const marketplace: { checked: number; reminded: number } = { checked: 0, reminded: 0 };
+    try {
+      const pending = await listIncompleteMarketplaceSetups();
+      marketplace.checked = pending.length;
+      if (pending.length > 0) {
+        const bucket = monthKey(new Date());
+        const platformReady = uberEatsConfigured();
+        const { sendEcosystemNotification } = await import('@/lib/push/notify');
+
+        for (const setup of pending) {
+          const message = !setup.hasStore
+            ? `${setup.branchName}: falta tu Store ID de Uber Eats para recibir pedidos.`
+            : !platformReady
+              ? `${setup.branchName}: tu tienda está guardada. Falta la aprobación de Uber con Rabbitty; no depende de ti.`
+              : `${setup.branchName}: falta publicar tu menú para recibir pedidos de Uber Eats.`;
+
+          await sendEcosystemNotification({
+            userId: setup.ownerId,
+            title: 'Termina de activar Uber Eats',
+            message,
+            type: 'AFFILIATE',
+            route: '/business/marketplace',
+            threadId: 'marketplace',
+            dedupeKey: `marketplace_pending_${setup.businessId}_${bucket}`,
+          }).catch(() => {});
+          marketplace.reminded += 1;
+        }
+      }
+    } catch (marketplaceError) {
+      console.warn('[MARKETPLACE_NUDGE]', marketplaceError);
+    }
+
+    return NextResponse.json({ success: true, sessionsRemoved: removed, beta, marketplace });
   } catch (error) {
     console.error('[MAINTENANCE]', error instanceof Error ? error.message : error);
     return NextResponse.json({ success: false, error: 'Limpieza falló' }, { status: 500 });

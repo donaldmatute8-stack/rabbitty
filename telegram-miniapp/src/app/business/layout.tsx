@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Store, Users, Settings, ScanLine, Ticket, ClipboardCheck, CreditCard, BarChart3, ClipboardList, CalendarCheck } from 'lucide-react';
+import { Store, Users, Settings, ScanLine, Ticket, ClipboardCheck, CreditCard, BarChart3, ClipboardList, CalendarCheck, Bike } from 'lucide-react';
 import BottomNav from '@/components/BottomNav';
 import { PlatformBridge } from '@/lib/platform';
 
@@ -75,11 +75,12 @@ export default function BusinessLayout({ children }: { children: React.ReactNode
           { id: 'agenda', label: 'Agenda', icon: CalendarCheck, href: '/business/agenda' },
         ]
       : []),
-    // Módulos de LITE: pedidos (app + agregadores) y contabilidad.
+    // Módulos de LITE: pedidos (app + agregadores), contabilidad y marketplaces.
     ...(isLite
       ? [
           { id: 'orders', label: 'Pedidos', icon: ClipboardList, href: '/business/orders' },
           { id: 'ledger', label: 'Contabilidad', icon: BarChart3, href: '/business/accounting' },
+          { id: 'marketplace', label: 'Marketplace', icon: Bike, href: '/business/marketplace' },
         ]
       : []),
     // LITE no tiene caja: el escáner es para dar/canjear puntos, no para cobrar.

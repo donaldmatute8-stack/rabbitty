@@ -11,7 +11,7 @@ import {
   normalizeAggregatorOrder,
   type AggregatorProvider,
 } from "@rabbitty/api/services/aggregatorOrders";
-import { verifySharedSecret, verifyUberSignature } from "@rabbitty/api/services/uberEats";
+import { verifySharedSecret, verifyUberSignature, getOrder, acceptOrder } from "@rabbitty/api/services/uberEats";
 
 export const runtime = "nodejs";
 
@@ -72,10 +72,15 @@ export async function POST(req: Request) {
     // ── Resolver la sucursal ──
     let branchId: string | null = null;
     let connectionId: string | null = null;
+    let autoAccept = false;
 
     if (storeId) {
       const [connection] = await db
-        .select({ id: aggregatorConnections.id, branchId: aggregatorConnections.branchId })
+        .select({
+          id: aggregatorConnections.id,
+          branchId: aggregatorConnections.branchId,
+          autoAccept: aggregatorConnections.autoAccept,
+        })
         .from(aggregatorConnections)
         .where(
           and(
@@ -87,6 +92,7 @@ export async function POST(req: Request) {
       if (connection) {
         connectionId = connection.id;
         branchId = connection.branchId;
+        autoAccept = Boolean(connection.autoAccept);
       }
     }
 
@@ -135,7 +141,34 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, ignored: true, eventType });
     }
 
-    const order = normalizeAggregatorOrder(provider, payload);
+    // Cancelaciones: no se crea orden nueva, solo queda la bitácora.
+    const eventName = String(eventType).toLowerCase();
+    if (/cancel|deny|denied|reject/.test(eventName)) {
+      return NextResponse.json({ ok: true, ignored: true, eventType, reason: "cancelación" });
+    }
+
+    /**
+     * Uber Eats notifica con un aviso corto (id + tienda), no con el pedido.
+     * Si la entrega viene firmada y no trae `cart`, se lee el pedido completo
+     * por API. Sin esto la orden se crearía vacía.
+     */
+    let orderPayload: any = payload;
+    if (signedByUber && !payload?.cart?.items?.length && !payload?.items?.length) {
+      if (!externalId) {
+        return NextResponse.json({ ok: true, ignored: true, reason: "aviso sin id de pedido" });
+      }
+      const fetched = await getOrder(String(externalId));
+      if (!fetched.ok || !fetched.data) {
+        console.warn("[AGGREGATOR] no se pudo leer el pedido en Uber:", externalId, fetched.error);
+        return NextResponse.json(
+          { error: "No se pudo leer el pedido en Uber", status: fetched.status },
+          { status: 502 },
+        );
+      }
+      orderPayload = fetched.data;
+    }
+
+    const order = normalizeAggregatorOrder(provider, orderPayload);
     const result = await ingestAggregatorOrder(db, {
       provider,
       branchId,
@@ -155,12 +188,28 @@ export async function POST(req: Request) {
         ),
       );
 
+    /**
+     * Uber exige aceptar el pedido en su ventana; si nadie lo hace, lo retira.
+     * Con `autoAccept` la aceptación es explícita y queda en bitácora. Un fallo
+     * aquí no revierte la orden local: se registra y se devuelve 200 para que
+     * Uber no reintente la creación (el pedido ya existe).
+     */
+    let accepted: boolean | null = null;
+    if (signedByUber && autoAccept && !result.duplicated) {
+      const ack = await acceptOrder(order.externalId);
+      accepted = ack.ok;
+      if (!ack.ok) {
+        console.warn("[AGGREGATOR] aceptación automática falló:", order.externalId, ack.error);
+      }
+    }
+
     return NextResponse.json({
       ok: true,
       provider,
       orderId: result.orderId,
       duplicated: result.duplicated,
       storeId,
+      accepted,
     });
   } catch (error: any) {
     console.error("[AGGREGATOR] error:", error?.message ?? error);
