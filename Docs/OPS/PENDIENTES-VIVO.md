@@ -83,3 +83,32 @@
 - Citas en Ka13: 94 slots, cita creada, agenda y cancelación (2026-12-10).
 - Quedó un servicio “Prueba diagnóstico” **pausado** en Ka13 (sandbox).
 - Smoke 17 checks OK; el 626 sigue con Bunz sí, tarjeta no.
+
+## 10. Criterios de apertura (chequeo automático)
+
+Implementado en `packages/api/src/services/betaReadiness.ts`; lo evalúa el cron
+diario de mantenimiento y, la primera vez que se cumple, avisa **solo a Marco**
+(email `marco.munoz9@gmail.com` + push a su usuario) y registra el aviso en
+`auditEntries` para no repetirlo en 30 días.
+
+| Criterio | Objetivo | Hoy |
+|---|---|---|
+| Negocios LITE aprobados | 5 | **0** |
+| Cobros con tarjeta en LITE (Connect) | 5 | **0** |
+| Pedido de la app pagado en 626 | 1 | **0** |
+| 2FA para afiliados | flag + TOTP | **apagado** |
+| Sin alertas ops abiertas | 0 | **2** |
+
+Alertas abiertas hoy (operativas, no de código):
+
+- `sales_recent` **critical**: caja abierta y 0 cobros en 3 h.
+- `stale_cash_shifts` **warn**: 1 turno abierto hace más de un día.
+
+Hay que revisarlas con operación; mientras existan, el criterio de “sin
+alertas” no se cumple. Consulta manual del estado:
+`GET /api/internal/beta-readiness` (canal interno, solo tras desplegar).
+
+## 11. Legal y agregadores
+
+- Rutas y versiones legales: `Docs/OPS/LEGAL-Y-DOCS.md`.
+- Estado y requisitos de Uber Eats/Rappi/Didi: `Docs/OPS/AGREGADORES.md`.
