@@ -152,3 +152,15 @@ Pendiente de decidir:
 - `prepare: false` si el pooler de Neon está en modo transaction.
 - Consolidar los 24 crons (5 cada 5 min) en un solo “tick”.
 - Ignored Build Step en Vercel y watch paths en Railway.
+
+### Despliegue verificado (2026-12-10, commit b03e930f)
+
+- Migración `0057` aplicada a las 03:05:54; índices creados:
+  `order_items_order_idx`, `payments_order_idx`, `auditEntries_created_idx`.
+- Admin y app en `b03e930`; smoke OK.
+- 626 sin cambios: menú/pedidos/mesas activos, `servicesEnabled=false` (café),
+  Bunz sí y tarjeta no (Connect pendiente).
+- `agenda`, `services` y `orders` responden 200 con sesión.
+- Conexiones tras el deploy: 16 proxy/null, 6 idle, 1 activa (pool 10 en Railway).
+- Pendiente: cron de mantenimiento a las 09:30 UTC (sesiones expiradas) y medir
+  CU en Neon después de 24 h.
