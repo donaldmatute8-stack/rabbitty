@@ -19,17 +19,38 @@ piggyback en la petición del usuario, no con otro cron.
 
 | Recurso | Plan | Consumo | Nota |
 |---|---|---|---|
-| Neon | free (agotado) | ~720 h/mes estimadas | Bloqueó escrituras y lecturas el 12 dic |
+| Neon | **launch** (actualizado 12 dic 23:34 UTC) | periodo 12 dic – 1 ene | Se encontró la causa: scale-to-zero estaba en 0 (siempre encendido) |
 | Railway | hobby | $6.17 del periodo (30 %), proyección **$14.01**, factura nov **$24.59** | 22 servicios en 7 proyectos |
 | Vercel | hobby | sin cargo | 37 proyectos, 2 activos; historial ya depurado |
 | Base | — | 30.2 MB | 1 tenant real |
+
+## 1.1 Causa raíz encontrada (12 dic)
+
+El endpoint `ep-square-fog-bbrges04` tenía:
+
+| Ajuste | Antes | Ahora |
+|---|---|---|
+| `suspend_timeout_seconds` | **0 (nunca suspende)** | 300 s (5 min) |
+| `autoscaling_limit_max_cu` | 8 CU | 2 CU |
+
+Con 0, Neon estaba encendido 24/7 sin importar los crons: ~720 h/mes contra ~192
+del plan gratis. Esa era la causa, no el tráfico. El tope de 8 CU también permitía
+picos de costo; con un tenant, 2 CU sobra.
+
+Además hay **tres proyectos** en la organización: `rabbitty-main` (activo),
+`neon-rabbitty-staging` (2 endpoints idle) y `neon-bisque-blanket` (idle). Los dos
+últimos conviene borrarlos si no se usan: ocupan almacenamiento y confunden.
+
+Nota: la API pública de consumo (`consumption_history`) está limitada a planes
+Scale; en Launch los números exactos se leen en la consola. La configuración sí
+se puede auditar y ajustar por API.
 
 ## 2. Qué despierta la base hoy
 
 | Fuente | Cadencia | Acción |
 |---|---|---|
-| `rabbitty-cron-5m` (Railway) | 5 min | subir a 10–15 min |
-| `cron-fast.yml` (GitHub) | 5 min, 3 endpoints | subir a 10–15 min |
+| `rabbitty-cron-5m` (Railway) | **10 min** (antes 5) | hecho 12 dic |
+| `cron-fast.yml` (GitHub) | **10 min** (antes 5, 3 endpoints) | hecho 12 dic |
 | `ops-scheduler` (admin) | 15 min día / 60 noche | correcto |
 | `maintenance` (Vercel) | 1 vez al día | correcto |
 | Uso real del POS y la app | según operación | inevitable y deseable |
