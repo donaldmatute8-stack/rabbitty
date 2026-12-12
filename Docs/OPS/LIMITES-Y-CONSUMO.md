@@ -1,0 +1,101 @@
+# Límites y consumo — regla para no volver a toparnos
+
+> Escrito el 12 de diciembre de 2026, después de que Neon bloqueara la base por
+> cuota agotada. Aplica a todo el stack, con o sin tenants nuevos.
+
+## 0. La regla dura
+
+**Ningún proceso puede despertar la base más de una vez cada 10 minutos en
+horario de operación, ni más de una vez por hora de noche.**
+
+Neon suspende el cómputo a los 5 minutos de inactividad. Un cron cada 5 minutos
+equivale a tener la base encendida 720 horas al mes; el plan gratis incluye ~192.
+Ese solo detalle agotó la cuota con **un** tenant.
+
+Si una tarea necesita menos de 10 minutos de latencia, se resuelve con
+piggyback en la petición del usuario, no con otro cron.
+
+## 1. Estado medido (12 dic 2026)
+
+| Recurso | Plan | Consumo | Nota |
+|---|---|---|---|
+| Neon | free (agotado) | ~720 h/mes estimadas | Bloqueó escrituras y lecturas el 12 dic |
+| Railway | hobby | $6.17 del periodo (30 %), proyección **$14.01**, factura nov **$24.59** | 22 servicios en 7 proyectos |
+| Vercel | hobby | sin cargo | 37 proyectos, 2 activos; historial ya depurado |
+| Base | — | 30.2 MB | 1 tenant real |
+
+## 2. Qué despierta la base hoy
+
+| Fuente | Cadencia | Acción |
+|---|---|---|
+| `rabbitty-cron-5m` (Railway) | 5 min | subir a 10–15 min |
+| `cron-fast.yml` (GitHub) | 5 min, 3 endpoints | subir a 10–15 min |
+| `ops-scheduler` (admin) | 15 min día / 60 noche | correcto |
+| `maintenance` (Vercel) | 1 vez al día | correcto |
+| Uso real del POS y la app | según operación | inevitable y deseable |
+
+Con los dos de 5 minutos, la base nunca duerme. Ese es el problema, no el tráfico.
+
+## 3. Servicios de Railway: dónde está el gasto
+
+CPU promedio y RAM máxima de 7 días (Rabbitty-Oracle):
+
+| Servicio | CPU (cores) | RAM | Decisión |
+|---|---:|---:|---|
+| rabbitty-ipfs | 0.0112 | 282 MB | **pausar** (mayor CPU, sin uso operativo) |
+| rabbitty-admin | 0.0039 | 290 MB | queda |
+| Redis | 0.0021 | 6 MB | queda |
+| rabbitty-bot | 0.0010 | 90 MB | queda |
+| rabbitty-realtime | 0.0009 | 70 MB | evaluar |
+| rabbitty-kds | 0.0002 | 245 MB | queda (626 lo usa) |
+| rabbitty-landing | 0.0001 | 170 MB | **pausar** (duplicado en Vercel) |
+| rabbitty-oracle | 0.00006 | 123 MB | evaluar |
+| rabbitty-ollama | 0.00002 | 141 MB | **pausar** |
+| rabbitty-cron-5m | ~0 | 13 MB | queda, con nueva cadencia |
+| rabbitty-ipfs-api | 0 | 26 MB | **pausar** |
+
+Pausar `ipfs`, `ipfs-api`, `ollama` y `landing` libera ~620 MB (42 % de la RAM de
+Rabbitty) y al mayor consumidor de CPU.
+
+Fuera de Rabbitty hay 9 servicios en 6 proyectos (ark, audit, sofia ×3, bioguard
+×2, panroa, fiscomind). Si están encendidos sin uso, también se pagan: revisar
+uno por uno antes de decidir.
+
+## 4. Presupuesto por tenants (estimación)
+
+| Tenants | Base | Conexiones | Vercel | Railway | Neon |
+|---|---|---|---|---|---|
+| 1 (hoy) | 30 MB | 3–10 | hobby alcanza | ~$14/mes | free alcanza **si** duerme |
+| 5 | ~150 MB | 10–25 | hobby alcanza | ~$18/mes | free justo; medir |
+| 10 | ~300 MB | 25–50 | revisar invocaciones y banda | ~$25/mes | **plan de pago probable** |
+
+La base es compartida; el costo fijo son los servicios y los crons, no el número
+de negocios. Lo que crece con tenants es tráfico, conexiones y tamaño.
+
+## 5. Acciones y ahorro esperado
+
+| # | Acción | Ahorro | Riesgo |
+|---|---|---|---|
+| 1 | Crons de 5 min → 10–15 min | deja dormir Neon; −50 a −70 % de cómputo | latencia de colas de hasta 15 min |
+| 2 | Pausar ipfs, ipfs-api, ollama, landing | ~620 MB RAM y el mayor CPU | se pierde IPFS/landing en Railway (landing ya está en Vercel) |
+| 3 | Revisar los 6 proyectos ajenos | variable | apagar algo que sí se usa |
+| 4 | Limpiar proyectos Vercel muertos | 0 $, menos ruido | ninguno |
+| 5 | Retención de sesiones/outbox | base más chica | ninguno |
+
+## 6. Checklist mensual (15 minutos)
+
+1. Neon → Usage: compute hours, data transfer, storage. Si compute > 60 % antes
+   de la mitad del ciclo, bajar cadencia o subir plan.
+2. Railway → Bill: proyección y factura. Comparar con el mes anterior.
+3. Vercel → Usage: invocaciones, banda, build minutes.
+4. Base: `pg_database_size` (hoy 30 MB) y filas de `webSessions` y
+   `notifications_outbox`.
+5. Revisar que no haya un cron nuevo cada 5 minutos.
+
+## 7. Lo que no se hace
+
+- No se agrega un cron de 5 minutos sin justificarlo aquí.
+- No se deja un servicio encendido "por si acaso".
+- No se sube de plan para tapar un consumo que se puede bajar.
+- No se migra de base con el sistema en operación para "ganar cuota": el plan
+  nuevo tiene la misma cuota y la migración sin dump pierde datos.

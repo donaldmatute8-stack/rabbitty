@@ -1,8 +1,10 @@
-name: Rabbitty Fast Crons (5 min)
+name: Rabbitty Fast Crons (10 min)
 
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    # 10 min, no 5: Neon suspende cómputo a los 5 min y un cron de 5 lo
+    # mantiene encendido 720 h/mes (agotó la cuota con un solo tenant).
+    - cron: '*/10 * * * *'
   workflow_dispatch:
 
 jobs:

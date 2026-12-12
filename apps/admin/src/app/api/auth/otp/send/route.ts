@@ -155,7 +155,7 @@ export async function POST(req: NextRequest) {
     const apiKey = process.env.RESEND_API_KEY || process.env.AUTH_RESEND_KEY || process.env.RESEND_KEY;
     if (apiKey && email.includes("@") && !email.endsWith("@phone.rabbitty.me")) {
       try {
-        await fetch("https://api.resend.com/emails", {
+        const mail = await fetch("https://api.resend.com/emails", {
           method: "POST",
           headers: {
             Authorization: `Bearer ${apiKey}`,
@@ -177,9 +177,21 @@ export async function POST(req: NextRequest) {
             `,
           }),
         });
+        if (!mail.ok) {
+          const detail = await mail.text().catch(() => "");
+          console.warn(
+            `[AUTH OTP] Resend rechazó el envío: HTTP ${mail.status} ${detail.slice(0, 200)}`,
+          );
+        } else {
+          console.log(`[AUTH OTP] correo aceptado por Resend para ${email}`);
+        }
       } catch (err) {
         console.warn("[AUTH OTP] Resend dispatch warning:", err);
       }
+    } else {
+      console.warn(
+        `[AUTH OTP] sin correo: ${!apiKey ? "falta RESEND_API_KEY" : "destino solo teléfono"}`,
+      );
     }
 
     // 5. Retornar información para la UI
