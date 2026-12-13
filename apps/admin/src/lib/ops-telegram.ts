@@ -15,6 +15,7 @@ export function telegramConfigured(): boolean {
 }
 
 let cachedCheck: { ok: boolean; detail: string; at: number } | null = null;
+let networkFailures = 0;
 const CHECK_TTL_MS = 6 * 60 * 60_000;
 const FAIL_TTL_MS = 5 * 60_000;
 
@@ -31,12 +32,16 @@ export async function telegramCheck(): Promise<{ ok: boolean; detail: string }> 
     const data = (await res.json().catch(() => ({}))) as { ok?: boolean; description?: string; result?: { username?: string } };
     const ok = Boolean(res.ok && data.ok);
     const detail = ok ? `bot @${data.result?.username ?? "?"}` : data.description ?? `HTTP ${res.status}`;
+    networkFailures = 0;
     cachedCheck = { ok, detail, at: Date.now() };
     return { ok, detail };
   } catch (e) {
+    networkFailures += 1;
     const detail = e instanceof Error ? e.message.slice(0, 120) : "error de red";
-    cachedCheck = { ok: false, detail, at: Date.now() };
-    return { ok: false, detail };
+    // Un fallo de red aislado no significa que el canal esté roto: se reintenta.
+    const ok = networkFailures < 2;
+    cachedCheck = { ok, detail: ok ? `${detail} (transitorio)` : detail, at: Date.now() };
+    return { ok, detail: cachedCheck.detail };
   }
 }
 

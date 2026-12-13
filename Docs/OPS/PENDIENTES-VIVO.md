@@ -154,3 +154,39 @@ bundle desplegado, no con `vercel env ls`.
 
 > R1 no se ejecutó en producción: no se anuló ninguna venta real de 626. Hazlo en
 > Ka13 (sandbox) o con una orden de prueba y revisa `bunz_ledger_entries`.
+
+## 14. Verificación con datos reales (13 dic 2026)
+
+Revisión directa en la base, no por impresión.
+
+### Se puede cerrar
+
+| Prueba | Evidencia |
+|---|---|
+| Mantenimiento diario | `webSessions` viejas = 0; marcador `MAINTENANCE_RUN` |
+| Código de admin | `[AUTH OTP GENERATED]` + Resend aceptó; mensaje de Telegram entregado |
+| Legal 2026-12-10.1 | Página en vivo con 36 meses |
+| Libro de Bunz | 153 en ciclos, `ledger_gap_7d` = 0 |
+| Smoke y health | app y admin `ok` |
+
+### No se puede cerrar (y por qué)
+
+| Prueba | Hallazgo |
+|---|---|
+| **Cierre de caja de 626** | Turno abierto desde el **4 dic 15:30 UTC** y sin cerrar. Turnos previos: 1 dic (0), 2→3 dic ($2), 3→4 dic (**$473 de diferencia**). Después del 4 dic **no se abrió ningún turno nuevo** |
+| **Pedido real 12-13 dic** | No hay órdenes ni pagos el 12 ni el 13. El último cobro es **11 dic 22:33 UTC** |
+| Cobro LITE con Connect | Sigue pendiente (0 cobros) |
+| Alta LITE end-to-end | Sigue pendiente (0 LITE aprobados) |
+| 2FA de afiliados | Apagado; 2 admins sin TOTP (Marco + una cuenta sin correo) |
+
+### Acciones con operación
+
+1. Cerrar el turno fantasma del 4 dic en 626 (o documentar por qué sigue abierto).
+2. Revisar la diferencia de **$473** del cierre 3→4 dic.
+3. Confirmar si el 12 y 13 dic hubo ventas: si sí, el POS no las registró o quedaron
+   en la cola offline del dispositivo. No están en la base.
+4. Definir por qué no se abren turnos nuevos desde el 4 dic.
+
+> Mientras el turno siga abierto, `stale_cash_shifts` seguirá en warn y
+> `sales_recent` puede volver a critical en horario de operación. No es un falso
+> positivo.

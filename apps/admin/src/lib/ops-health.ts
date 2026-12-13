@@ -368,15 +368,22 @@ export async function collectInvariants({
 
   // ── 1d. Seguridad de cuentas ──
   try {
-    const sinTotp = await scalar(
-      coreDb,
-      sql.raw(`select count(*)::int from "users" where role = 'ADMIN' and ("totpEnabled" is not true)`),
-    );
+    const raw = (await coreDb.execute(sql.raw(`
+      select "email" from "users"
+      where role = 'ADMIN' and ("totpEnabled" is not true)
+      order by "email" nulls last
+    `))) as { rows?: Array<Record<string, unknown>> } | Array<Record<string, unknown>>;
+    const rows = Array.isArray(raw) ? raw : raw.rows ?? [];
+    const real = rows.map((r) => String(r.email ?? "")).filter(Boolean);
+    const ghosts = rows.length - real.length;
     out.push({
       metric: "admin_totp_missing",
-      value: sinTotp,
-      status: sinTotp > 0 ? "warn" : "ok",
-      detail: sinTotp > 0 ? `${sinTotp} admin(s) sin TOTP` : "todos con TOTP",
+      value: real.length,
+      status: real.length > 0 ? "warn" : "ok",
+      detail:
+        real.length > 0
+          ? real.join(", ") + (ghosts > 0 ? ` (+${ghosts} cuenta sin correo)` : "")
+          : "todos con TOTP",
     });
   } catch (e) {
     out.push({ metric: "admin_totp_missing", value: null, status: "warn", detail: e instanceof Error ? e.message.slice(0, 120) : "sin datos" });
@@ -472,13 +479,27 @@ export async function collectInvariants({
   );
   // Un turno abierto desde hace días es basura de datos, no una caída: se avisa
   // como warn para que alguien lo cierre, sin gritar.
-  const staleShifts = await scalar(
-    restaurantDb,
-    sql.raw(
-      `select count(*)::int from "cash_shifts"
-        where "status" = 'OPEN' and "openedAt" < now() - interval '24 hours'${branchFilters.branch}`,
-    ),
-  );
+  let staleShifts = 0;
+  let staleShiftDetail = "ninguno";
+  try {
+    const raw = (await restaurantDb.execute(sql.raw(`
+      select b."name" as branch, s."openedAt",
+             extract(day from now() - s."openedAt")::int as days
+      from "cash_shifts" s
+      join "branches" b on b.id = s."branchId"
+      where s."status" = 'OPEN' and s."openedAt" < now() - interval '24 hours'${branchFilters.branch}
+      order by s."openedAt" limit 4
+    `))) as { rows?: Array<Record<string, unknown>> } | Array<Record<string, unknown>>;
+    const rows = Array.isArray(raw) ? raw : raw.rows ?? [];
+    staleShifts = rows.length;
+    if (rows.length > 0) {
+      staleShiftDetail = rows
+        .map((r) => `${String(r.branch)}: ${Number(r.days)} día(s) abierto`)
+        .join(" · ");
+    }
+  } catch (e) {
+    staleShiftDetail = e instanceof Error ? e.message.slice(0, 120) : "sin datos";
+  }
   out.push({
     metric: "open_cash_shifts",
     value: openShifts,
@@ -489,7 +510,7 @@ export async function collectInvariants({
     metric: "stale_cash_shifts",
     value: staleShifts,
     status: staleShifts > 0 ? "warn" : "ok",
-    detail: staleShifts > 0 ? `${staleShifts} turno(s) abiertos hace más de un día` : "ninguno",
+    detail: staleShiftDetail,
   });
 
   // ── 3. Movimiento de ventas ──
@@ -706,16 +727,44 @@ export async function runOpsHealthCheck({
       sales_recent: "revisar caja y cobros en 626",
       stale_cash_shifts: "cerrar turno abierto en el POS",
     };
+    const labels: Record<string, string> = {
+      app_cliente_config: "Configuración de la app",
+      tienda_agotados: "Productos agotados",
+      db_restaurant: "Base de datos (restaurant)",
+      db_core: "Base de datos (core)",
+      db_size_mb: "Tamaño de la base",
+      db_connections: "Conexiones a la base",
+      ledger_gap_7d: "Bunz sin asiento",
+      admin_2fa: "2FA del admin",
+      admin_totp_missing: "Admins sin TOTP",
+      admin_new_ips_24h: "IPs nuevas de admin",
+      sessions_old: "Sesiones viejas",
+      notifications_backlog: "Notificaciones atascadas",
+      backup_age_hours: "Respaldo atrasado",
+      sales_recent: "Ventas sin movimiento",
+      stale_cash_shifts: "Turno de caja abierto",
+      open_cash_shifts: "Turnos abiertos",
+      telegram_bot: "Canal de Telegram",
+      maintenance_age_hours: "Mantenimiento atrasado",
+      neon_config: "Configuración de Neon",
+    };
+    const open = invariants
+      .filter((i) => i.status !== "ok")
+      .sort((a, b) => (a.status === b.status ? 0 : a.status === "critical" ? -1 : 1));
+    const fresh = new Set(toAlert.map((i) => i.metric));
     const icon = (st: string) => (st === "critical" ? "🔴" : "🟠");
-    const lines = toAlert.slice(0, 12).map((i) => {
+    const lines = open.slice(0, 12).map((i) => {
       const hint = runbook[i.metric];
-      return `${icon(i.status)} <b>${i.metric}</b> — ${esc(i.detail ?? "")}${hint ? `\n   ↳ ${esc(hint)}` : ""}`;
+      const label = labels[i.metric] ?? i.metric;
+      const isNew = fresh.has(i.metric) ? " · nuevo" : "";
+      return `${icon(i.status)} <b>${label}</b>${isNew}\n   ${esc(i.detail ?? "")}${hint ? `\n   ↳ ${esc(hint)}` : ""}`;
     });
     const text = [
       `<b>Rabbitty Ops</b> · ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`,
-      `${toAlert.length} aviso(s) · ${toAlert.filter((i) => i.status === "critical").length} crítica(s)`,
+      `${open.length} problema(s) abierto(s) · ${toAlert.length} nuevo(s) · ${open.filter((i) => i.status === "critical").length} crítica(s)`,
       "",
       ...lines,
+      open.length > 12 ? `… y ${open.length - 12} más` : "",
       "",
       "Local: pnpm --filter @rabbitty/admin dev · /api/ops/status",
     ].join("\n");
