@@ -78,6 +78,15 @@ const ACTIONS: ActionDef[] = [
     },
   },
   {
+    id: "neon_guard",
+    cooldownMs: 6 * 60 * MINUTE,
+    maxPerDay: 4,
+    run: async () => {
+      const { ensureNeonConfig } = await import("./ops-neon");
+      return ensureNeonConfig();
+    },
+  },
+  {
     id: "drain_outbox",
     cooldownMs: 10 * MINUTE,
     maxPerDay: 50,
@@ -98,6 +107,7 @@ const ACTIONS: ActionDef[] = [
 const TRIGGERS: Record<string, string> = {
   cleanup_sessions: "sessions_old",
   drain_outbox: "notifications_backlog",
+  neon_guard: "neon_config",
 };
 
 export async function runOpsActions({

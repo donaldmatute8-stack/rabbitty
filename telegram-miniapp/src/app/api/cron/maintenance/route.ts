@@ -4,7 +4,8 @@ import { checkBetaReadiness, getBetaOwner, markBetaNotified, wasBetaNotified } f
 import { listIncompleteMarketplaceSetups } from '@rabbitty/api/services/marketplace';
 import { uberEatsConfigured } from '@rabbitty/api/services/uberEats';
 import { auditOrdersVsLedger } from '@rabbitty/api/services/bunzLedgerAudit';
-import { getRestaurantDb } from '@rabbitty/api/db';
+import { getRestaurantDb, getCoreDb } from '@rabbitty/api/db';
+import { auditEntries } from '@rabbitty/database-core/schema';
 
 export const runtime = 'nodejs';
 
@@ -126,6 +127,19 @@ async function run(req: Request) {
       }
     } catch (ledgerError) {
       console.warn('[LEDGER_AUDIT]', ledgerError);
+    }
+
+    // Marcador para que el monitor sepa que el mantenimiento corrió.
+    try {
+      await getCoreDb().insert(auditEntries).values({
+        userId: null,
+        action: 'MAINTENANCE_RUN',
+        resource: 'cron',
+        resourceId: 'maintenance',
+        details: JSON.stringify({ sessionsRemoved: removed, beta, marketplace, ledger }),
+      });
+    } catch (markerError) {
+      console.warn('[MAINTENANCE_MARKER]', markerError);
     }
 
     return NextResponse.json({ success: true, sessionsRemoved: removed, beta, marketplace, ledger });

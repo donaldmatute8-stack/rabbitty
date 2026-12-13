@@ -2,6 +2,7 @@ import { AwsClient } from "aws4fetch";
 import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { sendOpsTelegram, telegramCheck } from "./ops-telegram";
+import { getNeonEndpoint, neonConfigured } from "./ops-neon";
 
 /**
  * ── Invariantes operativos ("¿el negocio se está moviendo?") ────────────────
@@ -363,6 +364,105 @@ export async function collectInvariants({
     });
   } catch (e) {
     out.push({ metric: "sessions_old", value: null, status: "warn", detail: e instanceof Error ? e.message.slice(0, 120) : "sin datos" });
+  }
+
+  // ── 1d. Seguridad de cuentas ──
+  try {
+    const sinTotp = await scalar(
+      coreDb,
+      sql.raw(`select count(*)::int from "users" where role = 'ADMIN' and ("totpEnabled" is not true)`),
+    );
+    out.push({
+      metric: "admin_totp_missing",
+      value: sinTotp,
+      status: sinTotp > 0 ? "warn" : "ok",
+      detail: sinTotp > 0 ? `${sinTotp} admin(s) sin TOTP` : "todos con TOTP",
+    });
+  } catch (e) {
+    out.push({ metric: "admin_totp_missing", value: null, status: "warn", detail: e instanceof Error ? e.message.slice(0, 120) : "sin datos" });
+  }
+
+  try {
+    const ips = await scalar(
+      coreDb,
+      sql.raw(`
+        with recent as (
+          select distinct "ipAddress" from "webSessions"
+          where "createdAt" > now() - interval '24 hours' and audience = 'admin' and "ipAddress" is not null
+        ), prior as (
+          select distinct "ipAddress" from "webSessions"
+          where "createdAt" between now() - interval '31 days' and now() - interval '24 hours'
+            and audience = 'admin' and "ipAddress" is not null
+        )
+        select count(*)::int from recent r
+        where not exists (select 1 from prior p where p."ipAddress" = r."ipAddress")
+      `),
+    );
+    out.push({
+      metric: "admin_new_ips_24h",
+      value: ips,
+      status: ips > 2 ? "warn" : "ok",
+      detail: `${ips} IP(s) nuevas en sesiones de admin`,
+    });
+  } catch (e) {
+    out.push({ metric: "admin_new_ips_24h", value: null, status: "warn", detail: e instanceof Error ? e.message.slice(0, 120) : "sin datos" });
+  }
+
+  // ── 1e. Infra: app, mantenimiento y Neon ──
+  try {
+    const base = process.env.RABBITTY_MINIAPP_URL;
+    if (!base) {
+      out.push({ metric: "app_health", value: null, status: "warn", detail: "sin RABBITTY_MINIAPP_URL" });
+    } else {
+      const t0 = Date.now();
+      const res = await fetch(`${base.replace(/\/$/, "")}/api/health`, {
+        signal: AbortSignal.timeout(8_000),
+      });
+      const ms = Date.now() - t0;
+      const body = (await res.json().catch(() => ({}))) as { status?: string };
+      out.push({
+        metric: "app_health",
+        value: ms,
+        status: res.ok && body.status !== "degraded" ? (ms > 2000 ? "warn" : "ok") : "critical",
+        detail: `HTTP ${res.status} · ${body.status ?? "?"} · ${ms} ms`,
+      });
+    }
+  } catch (e) {
+    out.push({ metric: "app_health", value: null, status: "critical", detail: e instanceof Error ? e.message.slice(0, 120) : "sin respuesta" });
+  }
+
+  try {
+    const raw = (await coreDb.execute(sql.raw(`
+      select coalesce(extract(epoch from (now() - max("createdAt")))/3600, -1)::int as hours
+      from "auditEntries" where action = 'MAINTENANCE_RUN'
+    `))) as { rows?: Array<Record<string, unknown>> } | Array<Record<string, unknown>>;
+    const rows = Array.isArray(raw) ? raw : raw.rows ?? [];
+    const hours = Number(rows[0]?.hours ?? -1);
+    out.push({
+      metric: "maintenance_age_hours",
+      value: hours >= 0 ? hours : null,
+      status: hours < 0 ? "warn" : hours > 50 ? "critical" : hours > 26 ? "warn" : "ok",
+      detail: hours < 0 ? "sin registro de mantenimiento" : `último hace ${hours} h`,
+    });
+  } catch (e) {
+    out.push({ metric: "maintenance_age_hours", value: null, status: "warn", detail: e instanceof Error ? e.message.slice(0, 120) : "sin datos" });
+  }
+
+  if (!neonConfigured()) {
+    out.push({ metric: "neon_config", value: null, status: "warn", detail: "sin NEON_API_KEY/NEON_PROJECT_ID" });
+  } else {
+    const ep = await getNeonEndpoint();
+    if (!ep) {
+      out.push({ metric: "neon_config", value: null, status: "warn", detail: "no pude leer el endpoint" });
+    } else {
+      const bad = ep.suspendSeconds !== 300 || ep.maxCu > 2;
+      out.push({
+        metric: "neon_config",
+        value: ep.maxCu,
+        status: bad ? "warn" : "ok",
+        detail: `${ep.state} · suspend ${ep.suspendSeconds}s · max ${ep.maxCu} CU`,
+      });
+    }
   }
 
   // ── 2. Turnos de caja abiertos (y turnos olvidados) ──
