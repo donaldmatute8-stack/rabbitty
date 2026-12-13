@@ -1,6 +1,7 @@
 import { AwsClient } from "aws4fetch";
 import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
+import { sendOpsTelegram, telegramCheck } from "./ops-telegram";
 
 /**
  * ── Invariantes operativos ("¿el negocio se está moviendo?") ────────────────
@@ -278,6 +279,92 @@ export async function collectInvariants({
     }
   }
 
+  // ── 1b. Tamaño, conexiones y libro (D2.1) ──
+  try {
+    const sizeMb = await scalar(restaurantDb, sql.raw(`select (pg_database_size(current_database())/1048576)::int`));
+    out.push({
+      metric: "db_size_mb",
+      value: sizeMb,
+      status: sizeMb > 450 ? "critical" : sizeMb > 300 ? "warn" : "ok",
+      detail: `${sizeMb} MB`,
+    });
+  } catch (e) {
+    out.push({ metric: "db_size_mb", value: null, status: "warn", detail: e instanceof Error ? e.message.slice(0, 120) : "sin datos" });
+  }
+
+  try {
+    const conns = await scalar(
+      restaurantDb,
+      sql.raw(`select count(*)::int from pg_stat_activity where datname = current_database()`),
+    );
+    out.push({
+      metric: "db_connections",
+      value: conns,
+      status: conns > 95 ? "critical" : conns > 70 ? "warn" : "ok",
+      detail: `${conns} conexiones`,
+    });
+  } catch (e) {
+    out.push({ metric: "db_connections", value: null, status: "warn", detail: e instanceof Error ? e.message.slice(0, 120) : "sin datos" });
+  }
+
+  try {
+    const gap = await scalar(
+      restaurantDb,
+      sql.raw(`select (
+        (select count(*) from "orders" o
+          where o."createdAt" > now() - interval '7 days' and o."bunzReward" > 0
+            and not exists (select 1 from "bunz_ledger_entries" l
+              where l."refId" = o.id and l.direction = 'debit' and l."refType" = 'reward'
+                and abs(l.amount - o."bunzReward") < 0.01))
+        + (select count(*) from "orders" o
+          where o."createdAt" > now() - interval '7 days' and o."bunzPaid" > 0
+            and not exists (select 1 from "bunz_ledger_entries" l
+              where l."refId" = o.id and l.direction = 'debit' and l."refType" = 'redemption'
+                and abs(l.amount - o."bunzPaid") < 0.01))
+      )::int`),
+    );
+    out.push({
+      metric: "ledger_gap_7d",
+      value: gap,
+      status: gap > 0 ? "warn" : "ok",
+      detail: gap > 0 ? `${gap} orden(es) con Bunz sin asiento` : "libro cuadrado",
+    });
+  } catch (e) {
+    out.push({ metric: "ledger_gap_7d", value: null, status: "warn", detail: e instanceof Error ? e.message.slice(0, 120) : "sin datos" });
+  }
+
+  // ── 1c. Seguridad ──
+  const twoFa = process.env.ADMIN_2FA_ENFORCE === "1";
+  out.push({
+    metric: "admin_2fa",
+    value: twoFa ? 1 : 0,
+    status: twoFa ? "ok" : "warn",
+    detail: twoFa ? "obligatorio" : "flag ADMIN_2FA_ENFORCE apagado",
+  });
+
+  const tg = await telegramCheck();
+  out.push({
+    metric: "telegram_bot",
+    value: tg.ok ? 1 : 0,
+    status: tg.ok ? "ok" : "warn",
+    detail: tg.ok ? tg.detail : `sin canal: ${tg.detail}`,
+  });
+
+  try {
+    const oldSessions = await scalar(
+      coreDb,
+      sql.raw(`select count(*)::int from "webSessions" where "expiresAt" < now() - interval '7 days'`),
+    );
+    out.push({
+      metric: "sessions_old",
+      value: oldSessions,
+      status: oldSessions > 0 ? "warn" : "ok",
+      detail: oldSessions > 0 ? `${oldSessions} sesiones viejas sin limpiar` : "ninguna",
+    });
+  } catch (e) {
+    out.push({ metric: "sessions_old", value: null, status: "warn", detail: e instanceof Error ? e.message.slice(0, 120) : "sin datos" });
+  }
+
   // ── 2. Turnos de caja abiertos (y turnos olvidados) ──
   const openShifts = await scalar(
     restaurantDb,
@@ -414,6 +501,7 @@ export async function runOpsHealthCheck({
   invariants: Invariant[];
   alerted: string[];
   emailed: boolean;
+  telegramed: boolean;
 }> {
   const invariants = await collectInvariants({ restaurantDb, coreDb });
 
@@ -501,6 +589,39 @@ export async function runOpsHealthCheck({
     );
   }
 
+  let telegramed = false;
+  if (toAlert.length > 0) {
+    const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const runbook: Record<string, string> = {
+      db_restaurant: "curl -s https://app.rabbitty.me/api/health",
+      db_core: "curl -s https://app.rabbitty.me/api/health",
+      db_size_mb: "Neon → Usage / revisar retención",
+      db_connections: "select count(*) from pg_stat_activity;",
+      ledger_gap_7d: "node --import tsx Docs/OPS/herramientas/audit-bunz-ledger.ts --business <id>",
+      notifications_backlog: "POST /api/cron/notifications-worker?limit=40",
+      backup_age_hours: "revisar ops-scheduler y el bucket S3",
+      sessions_old: "POST /api/cron/maintenance",
+      admin_2fa: "ADMIN_2FA_ENFORCE=1 en Railway",
+      telegram_bot: "BotFather → token nuevo → Railway TELEGRAM_BOT_TOKEN",
+      sales_recent: "revisar caja y cobros en 626",
+      stale_cash_shifts: "cerrar turno abierto en el POS",
+    };
+    const icon = (st: string) => (st === "critical" ? "🔴" : "🟠");
+    const lines = toAlert.slice(0, 12).map((i) => {
+      const hint = runbook[i.metric];
+      return `${icon(i.status)} <b>${i.metric}</b> — ${esc(i.detail ?? "")}${hint ? `\n   ↳ ${esc(hint)}` : ""}`;
+    });
+    const text = [
+      `<b>Rabbitty Ops</b> · ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`,
+      `${toAlert.length} aviso(s) · ${toAlert.filter((i) => i.status === "critical").length} crítica(s)`,
+      "",
+      ...lines,
+      "",
+      "Local: pnpm --filter @rabbitty/admin dev · /api/ops/status",
+    ].join("\n");
+    telegramed = await sendOpsTelegram(text);
+  }
+
   return {
     status: invariants.some((i) => i.status === "critical")
       ? "critical"
@@ -510,5 +631,6 @@ export async function runOpsHealthCheck({
     invariants,
     alerted: toAlert.map((i) => i.metric),
     emailed,
+    telegramed,
   };
 }

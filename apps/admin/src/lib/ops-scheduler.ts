@@ -333,6 +333,7 @@ async function tick(reason: string) {
   try {
     const { getRestaurantDb, getCoreDb } = await import("@rabbitty/api/db");
     const { runOpsHealthCheck, backupAgeHours } = await import("./ops-health");
+    const { runOpsActions } = await import("./ops-actions");
 
     const restaurantDb = getRestaurantDb();
     const coreDb = getCoreDb();
@@ -373,13 +374,16 @@ async function tick(reason: string) {
     await drainNotifications(coreDb);
 
     const health = await runOpsHealthCheck({ restaurantDb, coreDb });
+    const actions = await runOpsActions({ coreDb, restaurantDb, invariants: health.invariants });
     await maybeRollback(health.invariants);
     console.log(
       `[ops-scheduler] ${reason}: ${health.status}` +
         (health.invariants.length
           ? " · " + health.invariants.map((i) => `${i.metric}=${i.status}`).join(" ")
           : "") +
-        (health.alerted.length ? ` · avisado: ${health.alerted.join(",")}` : ""),
+        (health.alerted.length ? ` · avisado: ${health.alerted.join(",")}` : "") +
+        (actions.length ? ` · acciones: ${actions.map((a) => a.id).join(",")}` : "") +
+        (health.telegramed ? " · telegram" : ""),
     );
 
   } catch (e) {
