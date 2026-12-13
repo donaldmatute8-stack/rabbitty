@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sql } from "drizzle-orm";
 import { getCoreDb } from "@rabbitty/api/db";
 
 export const runtime = "nodejs";
@@ -35,19 +36,19 @@ export async function GET(req: NextRequest) {
   try {
     const db = getCoreDb();
     const state = rowsOf(
-      await db.execute(`
+      await db.execute(sql.raw(`
         select "metric","status","detail","lastAlertAt","lastOkAt"
         from "ops_alert_state"
         order by case "status" when 'critical' then 0 when 'warn' then 1 else 2 end, "metric"
-      `),
+      `)),
     );
 
     const last = rowsOf(
-      await db.execute(`
+      await db.execute(sql.raw(`
         select distinct on ("metric") "metric","value","status","detail","createdAt"
         from "ops_health_snapshots"
         order by "metric", "createdAt" desc
-      `),
+      `)),
     );
 
     const values = new Map(last.map((r) => [String(r.metric), r]));
