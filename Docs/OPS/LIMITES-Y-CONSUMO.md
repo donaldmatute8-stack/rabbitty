@@ -99,10 +99,21 @@ de negocios. Lo que crece con tenants es tráfico, conexiones y tamaño.
 | # | Acción | Ahorro | Riesgo |
 |---|---|---|---|
 | 1 | Crons de 5 min → 10–15 min | deja dormir Neon; −50 a −70 % de cómputo | latencia de colas de hasta 15 min |
-| 2 | Pausar ipfs, ipfs-api, ollama, landing | ~620 MB RAM y el mayor CPU | se pierde IPFS/landing en Railway (landing ya está en Vercel) |
+| 2 | IPFS e IPFS-API en **sleep mode** (hecho) | duermen sin tráfico | despiertan si algo los llama |
 | 3 | Revisar los 6 proyectos ajenos | variable | apagar algo que sí se usa |
 | 4 | Limpiar proyectos Vercel muertos | 0 $, menos ruido | ninguno |
 | 5 | Retención de sesiones/outbox | base más chica | ninguno |
+
+
+### Verificado antes de tocar servicios (12 dic)
+
+- **Ollama se usa**: `bunzyRag.ts` y `api/bunzy/kb` lo usan para embeddings; admin,
+  bot y oracle apuntan a `rabbitty-ollama`. **No se pausa.**
+- **IPFS/IPFS-API**: el código no lee `RAILWAY_SERVICE_RABBITTY_IPFS*`; el anclaje
+  legal usa `PANDORAS_IPFS_RPC_URL` (nodo externo). Quedaron en **sleep mode**.
+- **Landing**: es el backend del comodín de landings de tenants. Verificado con
+  slugs reales: `626cafe.rabbitty.me` y `demo-lead-cafe.rabbitty.me` responden
+  200; `bull-box.rabbitty.me` da 404 por estar archivado. **Se queda.**
 
 ## 6. Checklist mensual (15 minutos)
 
