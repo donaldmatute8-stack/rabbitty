@@ -179,14 +179,17 @@ Revisión directa en la base, no por impresión.
 | Alta LITE end-to-end | Sigue pendiente (0 LITE aprobados) |
 | 2FA de afiliados | Apagado; 2 admins sin TOTP (Marco + una cuenta sin correo) |
 
-### Acciones con operación
+### Frontera con el tenant (decisión del 13 dic)
 
-1. Cerrar el turno fantasma del 4 dic en 626 (o documentar por qué sigue abierto).
-2. Revisar la diferencia de **$473** del cierre 3→4 dic.
-3. Confirmar si el 12 y 13 dic hubo ventas: si sí, el POS no las registró o quedaron
-   en la cola offline del dispositivo. No están en la base.
-4. Definir por qué no se abren turnos nuevos desde el 4 dic.
+El cierre de caja y las ventas de 626 **son contabilidad del negocio**. No los
+operamos ni los corregimos desde Rabbitty. El monitor los registra como
+**informativos** (`ok` con detalle) y ya no avisan al fundador.
 
-> Mientras el turno siga abierto, `stale_cash_shifts` seguirá en warn y
-> `sales_recent` puede volver a critical en horario de operación. No es un falso
-> positivo.
+Estado observado, solo como registro:
+
+- Turno abierto desde el 4 dic; el negocio lo cerrará cuando corresponda.
+- Último cobro registrado: 11 dic 22:33 UTC; 12 y 13 dic sin movimientos.
+- Diferencia de $473 en el cierre 3→4 dic: la revisa el negocio.
+
+La detección de una caída real de plataforma sigue por `app_health`, bases,
+outbox y respaldos; no por el volumen de ventas del tenant.
