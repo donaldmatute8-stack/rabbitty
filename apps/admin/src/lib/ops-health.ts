@@ -509,8 +509,9 @@ export async function collectInvariants({
   out.push({
     metric: "stale_cash_shifts",
     value: staleShifts,
-    status: staleShifts > 0 ? "warn" : "ok",
-    detail: staleShiftDetail,
+    // Informativo: el cierre de caja lo opera el negocio; no paga al fundador.
+    status: "ok",
+    detail: staleShifts > 0 ? `informativo (tenant): ${staleShiftDetail}` : "ninguno",
   });
 
   // ── 3. Movimiento de ventas ──
@@ -543,7 +544,13 @@ export async function collectInvariants({
     salesDetail = `sin cobros en 3 horas en horario de operación, sin caja abierta`;
   }
 
-  out.push({ metric: "sales_recent", value: payments3h, status: salesStatus, detail: salesDetail });
+  // Informativo: las ventas del tenant son su contabilidad, no una alerta de plataforma.
+  out.push({
+    metric: "sales_recent",
+    value: payments3h,
+    status: "ok",
+    detail: `informativo (tenant): ${salesStatus !== "ok" ? salesDetail : `${payments3h} cobros en 3 h`}`,
+  });
 
   // ── 4. Outbox de notificaciones atascado ──
   const backlog = await scalar(

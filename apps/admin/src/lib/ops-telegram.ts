@@ -10,8 +10,17 @@
 
 const API = "https://api.telegram.org";
 
+/** Bot dedicado de operaciones; el de soporte queda como respaldo. */
+function botToken(): string {
+  return (
+    process.env.RABBITTYOPS_TELEGRAM_BOT_TOKEN ||
+    process.env.TELEGRAM_BOT_TOKEN ||
+    ""
+  );
+}
+
 export function telegramConfigured(): boolean {
-  return Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.GOD_TELEGRAM_CHAT_ID);
+  return Boolean(botToken() && process.env.GOD_TELEGRAM_CHAT_ID);
 }
 
 let cachedCheck: { ok: boolean; detail: string; at: number } | null = null;
@@ -26,7 +35,7 @@ export async function telegramCheck(): Promise<{ ok: boolean; detail: string }> 
     return { ok: cachedCheck.ok, detail: cachedCheck.detail };
   }
   try {
-    const res = await fetch(`${API}/bot${process.env.TELEGRAM_BOT_TOKEN}/getMe`, {
+    const res = await fetch(`${API}/bot${botToken()}/getMe`, {
       signal: AbortSignal.timeout(8_000),
     });
     const data = (await res.json().catch(() => ({}))) as { ok?: boolean; description?: string; result?: { username?: string } };
@@ -52,7 +61,7 @@ export async function sendOpsTelegram(text: string): Promise<boolean> {
     return false;
   }
   try {
-    const res = await fetch(`${API}/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+    const res = await fetch(`${API}/bot${botToken()}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

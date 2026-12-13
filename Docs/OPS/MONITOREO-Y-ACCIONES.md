@@ -11,14 +11,12 @@
 - Dedupe: solo cuando cambia el estado o cada 6 h si sigue roto.
 - Cada mensaje trae el `metric`, el detalle y una pista de qué hacer.
 
-**Estado del canal hoy:** token nuevo de `@Rabbittyme_bot` cargado en Railway
-(admin y bot) y verificado con un mensaje de prueba. El check `telegram_bot`
-confirma el estado.
+**Estado del canal hoy:** bot dedicado `@RabbittyOps_Bot`
+(`RABBITTYOPS_TELEGRAM_BOT_TOKEN`). El de soporte (`@Rabbittyme_bot`) queda solo
+para usuarios. Los avisos van al chat del fundador (`GOD_TELEGRAM_CHAT_ID`).
 
-**Nota de diseño:** es el mismo bot de soporte. Los avisos van solo al chat del
-fundador, pero acopla soporte con monitoreo: si revocan el token, se caen los dos.
-Recomendación: crear un bot dedicado (`@RabbittyOpsBot`) y usarlo solo para
-alertas; el de soporte se queda para usuarios.
+Requisito: abrir el bot y presionar **Start** una vez. Sin eso, Telegram responde
+`chat not found` y no hay forma de escribir al chat.
 
 ## 2. Catálogo de invariantes
 
@@ -38,8 +36,8 @@ alertas; el de soporte se queda para usuarios.
 | `app_health` | App de Vercel responde | > 2 s | caída/degradada | — |
 | `maintenance_age_hours` | Último mantenimiento | > 26 h | > 50 h | — |
 | `neon_config` | Scale-to-zero y tope de CU | suspend ≠ 300 s o CU > 2 | — | **neon_guard** |
-| `sales_recent` | Caja abierta sin cobros 3 h | sin caja | con caja | — |
-| `stale_cash_shifts` | Turno abierto > 24 h | > 0 | — | — |
+| `sales_recent` | **Informativo**: cobros del tenant | — | — | — |
+| `stale_cash_shifts` | **Informativo**: turno abierto | — | — | — |
 | `tienda_agotados` | Publicados sin existencias | parcial | todo | — |
 | `app_cliente_config` | Config de la app | — | rota | — |
 
@@ -98,6 +96,13 @@ de negocio.
 3. Añade el runbook en la tabla de arriba.
 4. Verifica con `GET /api/cron/ops-health` (o espera el ciclo) y revisa
    `ops_alert_state`.
+
+## 6.1 Frontera con el tenant
+
+Las ventas y el cierre de caja de un negocio **son su contabilidad**. El monitor
+las registra como informativas (`ok` con detalle) y **no** avisan al fundador:
+no se opera la caja de un tenant. Una caída de plataforma sí se detecta por
+`app_health`, bases, outbox y respaldos.
 
 ## 7. Lo que no hace
 
