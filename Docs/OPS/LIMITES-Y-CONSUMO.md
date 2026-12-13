@@ -31,7 +31,8 @@ El endpoint `ep-square-fog-bbrges04` tenía:
 | Ajuste | Antes | Ahora |
 |---|---|---|
 | `suspend_timeout_seconds` | **0 (nunca suspende)** | 300 s (5 min) |
-| `autoscaling_limit_max_cu` | 8 CU | 2 CU |
+| `autoscaling_limit_max_cu` | 8 CU | **1 CU** (0.25 min) |
+| Defaults de computes nuevos | 8 CU | **1 CU** (el diálogo de Neon solo aplica a nuevos) |
 
 Con 0, Neon estaba encendido 24/7 sin importar los crons: ~720 h/mes contra ~192
 del plan gratis. Esa era la causa, no el tráfico. El tope de 8 CU también permitía
