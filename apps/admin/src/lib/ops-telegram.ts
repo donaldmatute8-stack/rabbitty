@@ -1,22 +1,18 @@
 /**
  * ── Canal de alertas por Telegram ───────────────────────────────────────────
  *
- * Usa el bot de Rabbitty (`TELEGRAM_BOT_TOKEN`) y el chat del fundador
- * (`GOD_TELEGRAM_CHAT_ID`). Best-effort: si el token está revocado o falta,
- * devuelve false y el correo sigue siendo el respaldo.
+ * Usa SOLO el bot de operaciones (`RABBITTYOPS_TELEGRAM_BOT_TOKEN`) y el chat del
+ * fundador (`GOD_TELEGRAM_CHAT_ID`). No hay respaldo al bot de soporte: si el
+ * token falta, no se envía por Telegram y el correo queda como canal.
  *
  * `telegramCheck` cachea `getMe` 6 h para no golpear la API en cada ciclo.
  */
 
 const API = "https://api.telegram.org";
 
-/** Bot dedicado de operaciones; el de soporte queda como respaldo. */
+/** Bot dedicado de operaciones. Sin respaldo: soporte no recibe alertas. */
 function botToken(): string {
-  return (
-    process.env.RABBITTYOPS_TELEGRAM_BOT_TOKEN ||
-    process.env.TELEGRAM_BOT_TOKEN ||
-    ""
-  );
+  return process.env.RABBITTYOPS_TELEGRAM_BOT_TOKEN || "";
 }
 
 export function telegramConfigured(): boolean {
@@ -30,7 +26,7 @@ const FAIL_TTL_MS = 5 * 60_000;
 
 /** ¿El token sigue vivo? Cacheado para no llamar a Telegram cada 15 min. */
 export async function telegramCheck(): Promise<{ ok: boolean; detail: string }> {
-  if (!telegramConfigured()) return { ok: false, detail: "sin TELEGRAM_BOT_TOKEN o GOD_TELEGRAM_CHAT_ID" };
+  if (!telegramConfigured()) return { ok: false, detail: "sin RABBITTYOPS_TELEGRAM_BOT_TOKEN o GOD_TELEGRAM_CHAT_ID" };
   if (cachedCheck && Date.now() - cachedCheck.at < (cachedCheck.ok ? CHECK_TTL_MS : FAIL_TTL_MS)) {
     return { ok: cachedCheck.ok, detail: cachedCheck.detail };
   }

@@ -69,7 +69,7 @@ Reglas:
 | `notifications_backlog` | `POST /api/cron/notifications-worker?limit=40` |
 | `backup_age_hours` | Revisar `ops-scheduler` y el bucket S3 |
 | `admin_2fa` | `ADMIN_2FA_ENFORCE=1` en Railway |
-| `telegram_bot` | BotFather → token nuevo → Railway (admin y bot) |
+| `telegram_bot` | BotFather → token nuevo → Railway `RABBITTYOPS_TELEGRAM_BOT_TOKEN` (solo admin) |
 | `admin_totp_missing` | Activar TOTP a los admins y luego `ADMIN_2FA_ENFORCE=1` |
 | `admin_new_ips_24h` | Revisar sesiones de admin en el panel; si no fuiste tú, revocar |
 | `app_health` | Revisar Vercel y `/api/health` de la app |

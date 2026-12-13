@@ -730,7 +730,7 @@ export async function runOpsHealthCheck({
       backup_age_hours: "revisar ops-scheduler y el bucket S3",
       sessions_old: "POST /api/cron/maintenance",
       admin_2fa: "ADMIN_2FA_ENFORCE=1 en Railway",
-      telegram_bot: "BotFather → token nuevo → Railway TELEGRAM_BOT_TOKEN",
+      telegram_bot: "BotFather → token nuevo → Railway RABBITTYOPS_TELEGRAM_BOT_TOKEN",
       sales_recent: "revisar caja y cobros en 626",
       stale_cash_shifts: "cerrar turno abierto en el POS",
     };
