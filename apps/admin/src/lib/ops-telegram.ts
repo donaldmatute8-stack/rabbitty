@@ -16,11 +16,12 @@ export function telegramConfigured(): boolean {
 
 let cachedCheck: { ok: boolean; detail: string; at: number } | null = null;
 const CHECK_TTL_MS = 6 * 60 * 60_000;
+const FAIL_TTL_MS = 5 * 60_000;
 
 /** ¿El token sigue vivo? Cacheado para no llamar a Telegram cada 15 min. */
 export async function telegramCheck(): Promise<{ ok: boolean; detail: string }> {
   if (!telegramConfigured()) return { ok: false, detail: "sin TELEGRAM_BOT_TOKEN o GOD_TELEGRAM_CHAT_ID" };
-  if (cachedCheck && Date.now() - cachedCheck.at < CHECK_TTL_MS) {
+  if (cachedCheck && Date.now() - cachedCheck.at < (cachedCheck.ok ? CHECK_TTL_MS : FAIL_TTL_MS)) {
     return { ok: cachedCheck.ok, detail: cachedCheck.detail };
   }
   try {
