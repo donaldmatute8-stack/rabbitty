@@ -45,9 +45,9 @@ export async function GET(req: NextRequest) {
 
     const last = rowsOf(
       await db.execute(sql.raw(`
-        select distinct on ("metric") "metric","value","status","detail","createdAt"
+        select distinct on ("metric") "metric","value","status","detail","checkedAt"
         from "ops_health_snapshots"
-        order by "metric", "createdAt" desc
+        order by "metric", "checkedAt" desc
       `)),
     );
 
@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
         detail: s.detail ?? v?.detail ?? null,
         lastAlertAt: s.lastAlertAt ?? null,
         lastOkAt: s.lastOkAt ?? null,
-        seenAt: v?.createdAt ?? null,
+        seenAt: v?.checkedAt ?? null,
       };
     });
 
