@@ -1,17 +1,9 @@
 /**
  * ── Invitar / contactar ── flujo unificado SIN plugin nativo de contactos.
  *
- * Orden de preferencia:
- *   1. Hoja de compartir NATIVA (iOS/Android): ahí el usuario elige WhatsApp,
- *      Telegram, Mensajes, correo… y el sistema se encarga de los permisos.
- *   2. Web Share API (navegador moderno).
- *   3. Enlaces directos: WhatsApp (wa.me) y Telegram (t.me/share).
- *
- * Por qué así y no leyendo la agenda: importar contactos exige un plugin nuevo
- * + permiso + subir hashes al servidor. Compartir por WhatsApp/Telegram cubre
- * el 90 % del caso real (invitar a alguien) sin dependencias ni preguntas de
- * App Review. El matching automático de agenda queda para cuando exista la
- * feature completa.
+ * Regla: si la app es nativa, NUNCA se abre WhatsApp Web. Se usa la hoja de
+ * compartir del sistema (WhatsApp, Telegram, Mensajes…) con el mensaje y el
+ * enlace ya escritos. En web/Telegram se usan los enlaces directos.
  */
 
 import { PlatformBridge } from '@/lib/platform';
@@ -32,13 +24,30 @@ export function buildInviteLink(ctx: InviteContext): string {
   );
 }
 
+/** Mensaje completo: texto + enlace con el código del Rabbitter. */
+export function buildInviteMessage(ctx: InviteContext): string {
+  return `${INVITE_TEXT} ${buildInviteLink(ctx)}`;
+}
+
+/** Copia el mensaje completo (no solo el enlace) al portapapeles. */
+export async function copyInvite(ctx: InviteContext): Promise<boolean> {
+  const text = buildInviteMessage(ctx);
+  try {
+    await navigator.clipboard.writeText(text);
+    PlatformBridge.hapticFeedback('success');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Hoja nativa primero; devuelve false si el usuario canceló o no hay soporte. */
 export async function shareInvite(ctx: InviteContext): Promise<boolean> {
   const link = buildInviteLink(ctx);
   try {
     return await PlatformBridge.share({
       title: 'Rabbitty',
-      text: INVITE_TEXT,
+      text: buildInviteMessage(ctx),
       url: link,
       dialogTitle: 'Invitar a Rabbitty',
     });
@@ -47,9 +56,12 @@ export async function shareInvite(ctx: InviteContext): Promise<boolean> {
   }
 }
 
-export function whatsappInviteUrl(ctx: InviteContext): string {
-  const link = buildInviteLink(ctx);
-  return `https://wa.me/?text=${encodeURIComponent(`${INVITE_TEXT} ${link}`)}`;
+export function whatsappInviteUrl(ctx: InviteContext, phone?: string): string {
+  const text = buildInviteMessage(ctx);
+  const digits = (phone || '').replace(/\D/g, '');
+  return digits
+    ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
+    : `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
 export function telegramInviteUrl(ctx: InviteContext): string {
@@ -57,14 +69,45 @@ export function telegramInviteUrl(ctx: InviteContext): string {
   return `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(INVITE_TEXT)}`;
 }
 
-/** Abre el canal elegido (WhatsApp/Telegram) con el mensaje ya escrito. */
-export function openInviteChannel(channel: 'whatsapp' | 'telegram', ctx: InviteContext): void {
+/**
+ * Abre el canal elegido con el mensaje ya escrito.
+ *
+ * Nativo: hoja de compartir (evita el navegador y WhatsApp Web).
+ * Con teléfono: wa.me directo (para mandar a un contacto concreto).
+ * Telegram WebApp: openTelegramLink.
+ */
+export async function openInviteChannel(
+  channel: 'whatsapp' | 'telegram',
+  ctx: InviteContext,
+  options?: { phone?: string },
+): Promise<boolean> {
   PlatformBridge.hapticFeedback('medium');
-  const url = channel === 'whatsapp' ? whatsappInviteUrl(ctx) : telegramInviteUrl(ctx);
-  const tg = (window as unknown as { Telegram?: { WebApp?: { openTelegramLink?: (u: string) => void } } }).Telegram?.WebApp;
-  if (channel === 'telegram' && tg?.openTelegramLink) {
-    tg.openTelegramLink(url);
-    return;
+  const phone = options?.phone?.replace(/\D/g, '') || '';
+
+  // 1) Teléfono concreto: wa.me (abre el chat de ese número).
+  if (channel === 'whatsapp' && phone) {
+    await PlatformBridge.openExternalUrl(whatsappInviteUrl(ctx, phone));
+    return true;
   }
-  window.open(url, '_blank');
+
+  // 2) App nativa: hoja del sistema. Nunca WhatsApp Web.
+  if (PlatformBridge.isNative()) {
+    const shared = await shareInvite(ctx);
+    if (shared) return true;
+  }
+
+  // 3) Telegram dentro de Telegram.
+  const tg = (
+    window as unknown as { Telegram?: { WebApp?: { openTelegramLink?: (u: string) => void } } }
+  ).Telegram?.WebApp;
+  if (channel === 'telegram' && tg?.openTelegramLink) {
+    tg.openTelegramLink(telegramInviteUrl(ctx));
+    return true;
+  }
+
+  // 4) Web.
+  await PlatformBridge.openExternalUrl(
+    channel === 'whatsapp' ? whatsappInviteUrl(ctx) : telegramInviteUrl(ctx),
+  );
+  return true;
 }

@@ -662,14 +662,18 @@ export async function runOpsHealthCheck({
   );
 
   const toAlert: Invariant[] = [];
+  const changedNow = new Set<string>();
   const now = Date.now();
 
   for (const inv of invariants) {
     const before = prev.get(inv.metric);
     const changed = before?.status !== inv.status;
+    if (changed) changedNow.add(inv.metric);
+    // Un crítico recuerda cada 6 h; un aviso, una vez al día.
+    const reminderMs = inv.status === "critical" ? OPS_REMINDER_MS : 24 * 60 * MINUTE;
     const stillBroken =
       inv.status !== "ok" &&
-      (!before?.lastAlertAt || now - before.lastAlertAt.getTime() > OPS_REMINDER_MS);
+      (!before?.lastAlertAt || now - before.lastAlertAt.getTime() > reminderMs);
     if (inv.status !== "ok" && (changed || stillBroken)) toAlert.push(inv);
 
     const lastAlertAt =
@@ -758,7 +762,7 @@ export async function runOpsHealthCheck({
     const open = invariants
       .filter((i) => i.status !== "ok")
       .sort((a, b) => (a.status === b.status ? 0 : a.status === "critical" ? -1 : 1));
-    const fresh = new Set(toAlert.map((i) => i.metric));
+    const fresh = changedNow;
     const icon = (st: string) => (st === "critical" ? "🔴" : "🟠");
     const lines = open.slice(0, 12).map((i) => {
       const hint = runbook[i.metric];

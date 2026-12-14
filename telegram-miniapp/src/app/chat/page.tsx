@@ -556,22 +556,18 @@ export default function ChatInboxPage() {
     contacts?: { select: (props: string[], opts?: { multiple?: boolean }) => Promise<DeviceContact[]> };
   };
 
-  const appLink = PlatformBridge.getShareableLink('/download?ref=chat_invite', 'chat_invite');
-  const inviteText = `Únete a Rabbitty 🐰 ${appLink}`;
+  const inviteCtx = {
+    username: user?.username,
+    telegramId: user?.telegramId ? String(user.telegramId) : null,
+    id: user?.id,
+  };
 
   const openWhatsAppInvite = (phone?: string) => {
-    const digits = (phone || '').replace(/[^0-9]/g, '');
-    const url = digits
-      ? `https://wa.me/${digits}?text=${encodeURIComponent(inviteText)}`
-      : `https://wa.me/?text=${encodeURIComponent(inviteText)}`;
-    PlatformBridge.openExternalUrl(url);
+    void openInviteChannel('whatsapp', inviteCtx, { phone });
   };
 
   const openTelegramInvite = () => {
-    const url = `https://t.me/share/url?url=${encodeURIComponent(appLink)}&text=${encodeURIComponent(
-      'Únete a Rabbitty 🐰'
-    )}`;
-    PlatformBridge.openExternalUrl(url);
+    void openInviteChannel('telegram', inviteCtx);
   };
 
   const syncContactsWithBackend = async (contactsList: Array<{ name: string; tel: string }>) => {

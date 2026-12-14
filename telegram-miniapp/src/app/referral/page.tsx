@@ -8,7 +8,7 @@ import { PlatformBridge } from '@/lib/platform';
 
 
 
-import { openInviteChannel, shareInvite } from '@/lib/invite';
+import { copyInvite, openInviteChannel, shareInvite } from '@/lib/invite';
 import { Gift } from 'lucide-react';
 import { PremiumHero } from '@/components/premium/PremiumUI';
 type TelegramWebApp = { openTelegramLink?: (url: string) => void };
@@ -54,10 +54,16 @@ export default function ReferralPage() {
     `ref_${profile?.telegramId || referralCode}`
   );
 
-  const copyToClipboard = () => {
-    if (referralLink) {
-      PlatformBridge.hapticFeedback('success');
-      navigator.clipboard.writeText(referralLink);
+  const inviteCtx = {
+    username: profile?.username,
+    telegramId: profile?.telegramId ? String(profile.telegramId) : null,
+    id: profile?.id,
+  };
+
+  const copyToClipboard = async () => {
+    if (!referralLink) return;
+    const ok = await copyInvite(inviteCtx);
+    if (ok) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
@@ -74,20 +80,11 @@ export default function ReferralPage() {
   };
 
   const shareOnTelegram = () => {
-    PlatformBridge.hapticFeedback('medium');
-    const url = encodeURIComponent(referralLink);
-    const tg = getTelegram();
-    if (tg?.openTelegramLink) {
-      tg.openTelegramLink(`https://t.me/share/url?url=${url}&text=${encodeURIComponent('¡Qué onda! Te invito a Rabbitty:')}`);
-    } else {
-      void PlatformBridge.openExternalUrl(`https://t.me/share/url?url=${url}&text=${encodeURIComponent('¡Qué onda! Te invito a Rabbitty:')}`);
-    }
+    void openInviteChannel('telegram', inviteCtx);
   };
 
   const shareOnWhatsApp = () => {
-    PlatformBridge.hapticFeedback('medium');
-    const text = encodeURIComponent(`¡Únete a Rabbitty y descubre los mejores comercios de la ciudad! ${referralLink}`);
-    void PlatformBridge.openExternalUrl(`https://wa.me/?text=${text}`);
+    void openInviteChannel('whatsapp', inviteCtx);
   };
 
   return (
