@@ -193,3 +193,12 @@ Estado observado, solo como registro:
 
 La detección de una caída real de plataforma sigue por `app_health`, bases,
 outbox y respaldos; no por el volumen de ventas del tenant.
+
+## 15. Inglés / i18n (pendiente, sin trabajo iniciado)
+
+Inventario completo y plan por fases en `Docs/OPS/I18N-PENDIENTE.md`.
+
+Resumen: no hay i18n, ni rutas `/en`, ni `hreflang`, ni contenido localizado.
+La landing y el legal son el primer alcance viable (3–4 semanas con abogado);
+miniapp 4–6 semanas; admin deferible. Antes de tocar código hay que decidir
+turista/expats vs mercado de EE. UU. y `/en` vs subdominio.
