@@ -45,10 +45,11 @@ export async function copyInvite(ctx: InviteContext): Promise<boolean> {
 export async function shareInvite(ctx: InviteContext): Promise<boolean> {
   const link = buildInviteLink(ctx);
   try {
+    // El enlace va dentro del texto: si se pasa también como `url`, algunas apps
+    // lo duplican. El texto ya lo contiene.
     return await PlatformBridge.share({
       title: 'Rabbitty',
       text: buildInviteMessage(ctx),
-      url: link,
       dialogTitle: 'Invitar a Rabbitty',
     });
   } catch {
