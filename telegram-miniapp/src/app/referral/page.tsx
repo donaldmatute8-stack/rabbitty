@@ -125,8 +125,8 @@ export default function ReferralPage() {
               <div className="w-16 h-16 bg-[#E91E63]/15 border border-[#E91E63]/25 rounded-[20px] flex items-center justify-center mx-auto mb-4 text-[28px]">👥</div>
               <h2 className="text-[22px] font-black text-(--text-primary) mb-2 tracking-[-0.5px]">Invita y Gana</h2>
               <p className="text-(--text-secondary) text-[13px] leading-[1.6] mb-6">
-                Obtén <span className="font-black text-[#E91E63]">50 Bunz</span> por cada amigo que invites,
-                una vez que realicen su primer consumo.
+                Invita a tus amigos. Cuando hagan su primer consumo en Rabbitty,
+                recibes un bono en Bunz.
               </p>
 
               {/* Link box */}
