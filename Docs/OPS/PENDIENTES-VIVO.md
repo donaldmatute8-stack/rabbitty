@@ -216,3 +216,16 @@ turista/expats vs mercado de EE. UU. y `/en` vs subdominio.
   `ngrok http 3000`. En free la URL cambia en cada arranque; si se necesita una
   URL estable, hay que reservar un dominio en ngrok.
 - No hay referencias a ngrok en el código de Rabbitty, Vercel ni Railway.
+
+## 17. Migración de Neon (preparada, pendiente de ejecutar)
+
+Runbook completo: `Docs/OPS/MIGRACION-NEON.md`.
+
+- **Respaldo verificado**: dump de 2.2 MB, 1,137 objetos, restaurado en Postgres 18
+  local con **0 errores** (358 órdenes, 8 asientos, 2 ciclos, 9 usuarios).
+- Archivo: `~/.local/share/rabbitty-backups/rabbitty-20261215T210336Z.dump`
+  (sha256 `b3ae4255…`). S3 sigue con respaldos cada ~6 h.
+- **Requisito**: el Neon nuevo debe tener `CREATE EXTENSION vector` antes del restore.
+- **Falta**: cuenta/organización Neon independiente + API key; acceso a la cuenta
+  personal de Vercel para quitar la integración; ventana de corte confirmada.
+- No se tocó producción ni variables.

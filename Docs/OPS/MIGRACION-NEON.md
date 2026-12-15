@@ -1,0 +1,119 @@
+# Migración de Neon a una organización independiente
+
+> Preparado el 15 de diciembre de 2026. **No se migró nada**: solo respaldo,
+> restauración de prueba y runbook. La base de producción no se tocó.
+
+## 1. Estado actual
+
+| Dato | Valor |
+|---|---|
+| Organización Neon | `Vercel: donaldmatute8-stack's projects` (managed_by **vercel**) |
+| Plan | **launch** |
+| Proyecto activo | `rabbitty-main` (`bold-bar-83064502`) |
+| Región | `aws-us-east-1` |
+| Postgres | **18** |
+| Extensión | `vector 0.8.7` (tablas `knowledgeChunks`, `knowledge_chunks`) |
+| Tamaño | ~30 MB |
+| Endpoint | `ep-square-fog-bbrges04` · 0.25–1 CU · suspend 300 s |
+| Proyectos | `rabbitty-main`, `neon-rabbitty-staging`, `neon-bisque-blanket` (idle) |
+
+Rabbitty **no usa** Postgres de Railway: app (Vercel), admin y bot (Railway) usan
+este Neon.
+
+## 2. Respaldo verificado
+
+Comando usado (cliente PostgreSQL 18, obligatorio porque el servidor es 18):
+
+```bash
+/opt/homebrew/opt/postgresql@18/bin/pg_dump \
+  --format=custom --no-owner --no-privileges \
+  --exclude-schema=neon_auth --exclude-schema=drizzle \
+  --file=rabbitty-<fecha>.dump "<RESTAURANT_DATABASE_URL sin -pooler>"
+```
+
+- `neon_auth` y `drizzle` se excluyen porque el rol de la app no tiene permiso
+  sobre ellos (Neon Auth y migraciones legacy). La app no los usa.
+- Resultado: **2.2 MB**, **1,137 objetos**, sha256 `b3ae4255f87611cce78358e9ceec89d4a1ae30459e9c45c6abfb3ccdea89a4db`.
+- Archivo: `~/.local/share/rabbitty-backups/rabbitty-20261215T210336Z.dump`.
+- Además, `ops-scheduler` respalda a S3 cada ~6 h.
+
+**Restauración de prueba** (Postgres 18 local aislado, puerto 55439):
+
+1. `CREATE EXTENSION vector` **antes** de restaurar.
+2. `pg_restore --no-owner --no-privileges`.
+3. Resultado: **0 errores**.
+4. Conteos: 358 órdenes, 8 asientos de Bunz, 2 ciclos, 9 usuarios, 4 negocios,
+   3 `knowledge_chunks`, 91 migraciones SQL.
+
+**Hallazgo clave:** sin `vector` instalado, la restauración da 12 errores (las
+tablas de conocimiento no se crean). En el proyecto nuevo hay que ejecutar
+`CREATE EXTENSION vector;` antes del restore.
+
+## 3. Qué necesito de ti
+
+### A. Cuenta/organización nueva de Neon (la creas tú)
+1. `neon.tech` → **Sign up con correo** (no “Continue with Vercel”).
+2. Crear organización **Rabbitty** (o personal).
+3. **API key**: Account settings → API keys → Create key (scope a la org).
+4. Crear proyecto `rabbitty-main` en **AWS us-east-1**, Postgres **18**.
+5. Pasarme: API key, project ID y org ID. No la compartas por chat si prefieres:
+   déjala en `.env` como `NEON_NEW_API_KEY` y dime el nombre.
+
+Con eso yo creo la base, activo `vector`, restauro el dump y verifico.
+
+### B. Vercel (cuenta personal `donaldmatute8-stack`)
+El token actual solo ve el team Pro (`deltoros-projects`), no la cuenta personal.
+Para desvincular Neon de Vercel necesito una de dos:
+- Que tú entres a **Vercel → Integrations → Neon** y elimines la integración
+  después del corte, o
+- Un token de esa cuenta (`vercel tokens create`) para hacerlo yo.
+
+### C. Ventana de corte
+Propongo **03:00–04:00 hora de Nayarit** (09:00–10:00 UTC), día hábil, con tu
+confirmación. Es cuando no hay caja abierta.
+
+### D. Límite de gasto en Railway
+El MCP no expone “usage limits”; se pone en **Railway → Usage → Limits**. Hoy
+`usage.hard = null` (sin tope). Ponlo, por ejemplo, en $25/mes.
+
+### E. Un dato para decidir el oracle
+¿`ORACLE_URL` está definido en Vercel (ambiente Production)? Si no está, el
+servicio `rabbitty-oracle` es legacy y se puede dormir (127 MB).
+
+## 4. Ventana de migración (cuando confirmes)
+
+1. **Congelar escrituras**: detener `rabbitty-admin` y `rabbitty-bot` en Railway y
+   poner la app en mantenimiento (o aceptar errores ~10 min a las 3 am).
+2. **Dump final** con el comando de arriba.
+3. **Restaurar** en el Neon nuevo (con `vector` ya creado).
+4. **Verificar** conteos contra producción (órdenes, ledger, ciclos, usuarios).
+5. **Cambiar variables**:
+   - Railway admin y bot: `CORE_DATABASE_URL`, `RESTAURANT_DATABASE_URL`.
+   - Vercel app: las mismas.
+6. **Reiniciar** y verificar: `/api/health`, login OTP, POS, un pedido, un canje.
+7. **Rollback** si algo falla: revertir variables a las URLs viejas; el Neon viejo
+   sigue intacto.
+
+## 5. Después del corte
+
+1. Dejar el Neon viejo **en solo lectura** 7 días.
+2. Quitar la integración **Vercel ↔ Neon**.
+3. Borrar `neon-rabbitty-staging` y `neon-bisque-blanket` si no se usan.
+4. Borrar el proyecto viejo y su organización gestionada por Vercel.
+5. Medir un ciclo completo en el Neon nuevo (compute hours) y fijar límite.
+
+## 6. Verificación de aceptación
+
+- [ ] `/api/health` app y admin en `ok`.
+- [ ] Conteos iguales a producción.
+- [ ] Login OTP con código real.
+- [ ] Un pedido de prueba y su asiento de Bunz.
+- [ ] Ciclo de Bunz con cierre correcto.
+- [ ] Sin errores `53000` ni `db_unreachable`.
+- [ ] El Neon viejo sigue respondiendo (rollback disponible).
+
+## 7. Lo que no se hace sin tu palabra
+
+- No se cambia ninguna variable de producción.
+- No se detiene la app ni el admin.
+- No se borra ni se toca la organización actual de Neon/Vercel.
