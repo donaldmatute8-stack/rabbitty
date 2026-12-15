@@ -226,6 +226,10 @@ Runbook completo: `Docs/OPS/MIGRACION-NEON.md`.
 - Archivo: `~/.local/share/rabbitty-backups/rabbitty-20261215T210336Z.dump`
   (sha256 `b3ae4255…`). S3 sigue con respaldos cada ~6 h.
 - **Requisito**: el Neon nuevo debe tener `CREATE EXTENSION vector` antes del restore.
-- **Falta**: cuenta/organización Neon independiente + API key; acceso a la cuenta
-  personal de Vercel para quitar la integración; ventana de corte confirmada.
+- **Proyecto nuevo listo**: `sparkling-shadow-12782691` en `Rabbitty's`
+  (`org-muddy-heart-63488806`), restaurado y verificado.
+- **Bloqueo**: el plan free no permite suspender; quedaría always-on. Decidir
+  Launch o recrear desde consola.
+- **Falta**: acceso a Vercel personal para cambiar las URLs de la app; ventana de
+  corte; no quitar la integración hasta 7 días después.
 - No se tocó producción ni variables.

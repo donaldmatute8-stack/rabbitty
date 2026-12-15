@@ -117,3 +117,51 @@ servicio `rabbitty-oracle` es legacy y se puede dormir (127 MB).
 - No se cambia ninguna variable de producción.
 - No se detiene la app ni el admin.
 - No se borra ni se toca la organización actual de Neon/Vercel.
+
+---
+
+## 8. Estado al 15 dic 2026 (proyecto nuevo listo, sin corte)
+
+| Dato | Valor |
+|---|---|
+| Organización nueva | `org-muddy-heart-63488806` · **Rabbitty's** · plan **free** · `managed_by: console` |
+| Proyecto | `sparkling-shadow-12782691` · Postgres 18 · us-east-1 |
+| Endpoint | `ep-bitter-voice-avx52le2` |
+| Restore | **0 errores**, datos al 15 dic 21:03 UTC |
+| Conteos | 358 órdenes · 8 asientos · 2 ciclos · 9 usuarios · 4 negocios · 91 migraciones |
+| URIs nuevas | `~/.local/share/rabbitty-backups/neon-new-uri.txt` (permisos 600) |
+
+### Bloqueo del plan free
+
+La cuenta free **no permite modificar `suspend_timeout_seconds`**:
+
+```
+412 modifying the suspend interval is not permitted on this account
+```
+
+El endpoint quedó con `suspend = 0` y sigue `active` sin tráfico: está **siempre
+encendido**. En free eso son ~720 h/mes contra ~192 incluidas: se agotaría en
+~8 días y volvería el bloqueo.
+
+Opciones:
+
+1. **Subir la org nueva a Launch** (recomendado): permite suspender a los 5 min y
+   tope de 1 CU. Es la misma config que ya validamos.
+2. **Recrear el proyecto desde la consola de Neon** y comprobar si nace con
+   suspensión de 5 min (el API lo creó con 0). Si sí, se restaura otra vez.
+3. Quedarse en free con always-on: **no recomendado**, repite la caída.
+
+### Falta para el corte
+
+- Decidir free vs Launch (arriba).
+- Acceso a la cuenta **personal** de Vercel para cambiar `CORE_DATABASE_URL` y
+  `RESTAURANT_DATABASE_URL` de la app, o que las pegue el usuario.
+- Ventana de 10 minutos sin escrituras (03:00 local).
+- No quitar la integración Vercel↔Neon hasta 7 días después del corte: el Neon
+  viejo es el rollback.
+
+### Nota
+
+`rabbitty-oracle` quedó en sleep mode (despierta si recibe una petición). IPFS e
+IPFS-API ya estaban en sleep. KDS, realtime, landing, admin, bot y Ollama siguen
+activos porque tienen tráfico o función.
