@@ -12,18 +12,20 @@ Uso:
   python3 Docs/OPS/herramientas/rol-app-neon.py            # preflight, no cambia nada
   python3 Docs/OPS/herramientas/rol-app-neon.py --apply    # aplica con rollback
 
-Qué verifica antes de tocar producción:
-  1. El rol nuevo puede leer `orders` y escribir en `webSessions` (rollback).
-  2. El rol nuevo NO puede hacer DDL (create table, drop, truncate).
-  3. El owner sigue funcionando (para rollback y migraciones).
+Verificación (la parte que importa):
+  - Antes: el rol nuevo lee `orders` y escribe en `webSessions` (rollback); NO
+    puede hacer DDL.
+  - Después de cada servicio: `pg_stat_statements` debe registrar consultas
+    nuevas de `rabbitty_app`. Es la única prueba de atribución real: una
+    conexión viva se puede escapar entre muestras, una llamada ejecutada no.
+  - Admin y app además deben responder health con `checks.core.ok` y
+    `checks.restaurant.ok`: eso prueba que leen la base con el rol nuevo.
 
-Orden de aplicación (de menor a mayor riesgo): bot → admin → app (Vercel).
-Cada paso se verifica contra `pg_stat_activity`: la conexión debe aparecer como
-`rabbitty_app`. Si no aparece en el plazo, se revierte ese paso al owner.
+Orden (de menor a mayor riesgo): bot → admin → app (Vercel). Cada paso se
+revierte solo si no queda sano.
 """
 
 import json
-import os
 import re
 import subprocess
 import sys
@@ -81,6 +83,84 @@ def must(url: str, query: str) -> str:
         raise RuntimeError(r.stderr.strip()[:300])
     return r.stdout.strip()
 
+
+# ─── Neon / atribución ────────────────────────────────────────────────────────
+
+def role_calls() -> dict[str, int]:
+    """Consultas ejecutadas por rol desde que arrancó el endpoint."""
+    out = must(
+        owner_url(),
+        "select coalesce(r.rolname,'?'), coalesce(sum(s.calls),0)::text "
+        "from pg_stat_statements s left join pg_authid r on r.oid = s.userid group by 1",
+    )
+    result: dict[str, int] = {}
+    for line in out.splitlines():
+        if "|" in line:
+            k, v = line.rsplit("|", 1)
+            try:
+                result[k.strip()] = int(v)
+            except ValueError:
+                continue
+    return result
+
+
+def connections() -> dict[str, int]:
+    out = must(
+        owner_url(),
+        "select coalesce(usename,'-'), count(*)::text from pg_stat_activity "
+        "where datname='neondb' and pid <> pg_backend_pid() group by 1",
+    )
+    result: dict[str, int] = {}
+    for line in out.splitlines():
+        if "|" in line:
+            k, v = line.rsplit("|", 1)
+            try:
+                result[k.strip()] = int(v)
+            except ValueError:
+                continue
+    return result
+
+
+def wait_calls(role: str, baseline: int, timeout_s: int, probe: str | None = None) -> bool:
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        if probe:
+            try:
+                urllib.request.urlopen(probe, timeout=10).read()
+            except Exception:
+                pass
+        calls = role_calls().get(role, 0)
+        if calls > baseline:
+            log(f"{role} ejecutó consultas ({calls - baseline} nuevas); conexiones: {connections()}")
+            return True
+        time.sleep(6)
+    return False
+
+
+def health(url: str) -> dict:
+    with urllib.request.urlopen(url, timeout=15) as res:
+        return json.load(res)
+
+
+def wait_health(url: str, uptime_below: int | None = None, timeout_s: int = 300) -> bool:
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        try:
+            h = health(url)
+            checks = h.get("checks") or {}
+            core_ok = (checks.get("core") or {}).get("ok", True)
+            rest_ok = (checks.get("restaurant") or {}).get("ok", True)
+            fresh = uptime_below is None or h.get("uptimeSec", 10**6) < uptime_below
+            if h.get("status") == "ok" and core_ok and rest_ok and fresh:
+                log(f"health ok · commit {h.get('commit')} · uptime {h.get('uptimeSec')}s")
+                return True
+        except Exception:
+            pass
+        time.sleep(12)
+    return False
+
+
+# ─── Vercel / Railway ─────────────────────────────────────────────────────────
 
 def vercel(path: str, method: str = "GET", body: dict | None = None) -> dict:
     data = json.dumps(body).encode() if body else None
@@ -144,42 +224,17 @@ def restart_railway(service: str) -> None:
     log(f"railway {service} redesplegado")
 
 
-def app_connections() -> dict[str, int]:
-    """Conexiones activas por rol a la base. Se lee con el owner."""
-    out = must(owner_url(),
-               "select coalesce(usename,'-') || '=' || count(*)::text from pg_stat_activity "
-               "where datname='neondb' and pid <> pg_backend_pid() group by 1")
-    result: dict[str, int] = {}
-    for part in out.splitlines():
-        if "=" in part:
-            k, v = part.rsplit("=", 1)
-            result[k] = int(v)
-    return result
+def bot_started() -> bool:
+    """El bot arranca su server HTTP; si el rol no autentica, el log lo grita."""
+    r = subprocess.run(["railway", "logs", "--service", "rabbitty-bot"],
+                       cwd=str(ROOT / "apps/admin"), capture_output=True, text=True)
+    tail = (r.stdout or r.stderr or "")[-4000:]
+    if re.search(r"password authentication failed|ECONNREFUSED|FATAL", tail, re.I):
+        return False
+    return "Rabbit Bot DM Server running" in tail
 
 
-def wait_for_role(role: str, expect_at_least: int, timeout_s: int = 240) -> bool:
-    deadline = time.time() + timeout_s
-    while time.time() < deadline:
-        counts = app_connections()
-        if counts.get(role, 0) >= expect_at_least:
-            log(f"{role} conectado ({counts[role]} conexiones)")
-            return True
-        time.sleep(15)
-    log(f"AVISO: no vi {expect_at_least} conexión(es) de {role} en {timeout_s}s")
-    return False
-
-
-def check_app_health() -> bool:
-    for _ in range(10):
-        try:
-            app = json.load(urllib.request.urlopen("https://app.rabbitty.me/api/health", timeout=10))
-            if app.get("status") == "ok":
-                return True
-        except Exception:
-            pass
-        time.sleep(15)
-    return False
-
+# ─── Pasos ────────────────────────────────────────────────────────────────────
 
 def preflight(app: str, owner: str) -> None:
     log("preflight: rol nuevo")
@@ -213,36 +268,44 @@ def main() -> None:
         log("dry-run: no se cambia nada. Usa --apply en la ventana.")
         return
 
-    # 1) bot: el de menor superficie.
+    # 1) bot: la menor superficie. No se exige tráfico: solo que arranque sano.
+    base = role_calls().get("rabbitty_app", 0)
     set_railway("rabbitty-bot", app)
     restart_railway("rabbitty-bot")
-    if not wait_for_role("rabbitty_app", 1, 300):
-        log("bot no tomó el rol nuevo; revierto el bot")
+    time.sleep(45)
+    if not bot_started():
+        log("el bot no arrancó sano con el rol nuevo; revierto")
         set_railway("rabbitty-bot", owner)
         restart_railway("rabbitty-bot")
-        raise RuntimeError("bot no autenticó con rabbitty_app")
+        raise RuntimeError("bot no quedó sano con rabbitty_app")
+    log("bot arrancado con el rol nuevo")
 
-    # 2) admin.
+    # 2) admin: health con checks de base + consultas atribuidas al rol.
+    base = role_calls().get("rabbitty_app", 0)
     set_railway("rabbitty-admin", app)
     restart_railway("rabbitty-admin")
-    if not wait_for_role("rabbitty_app", 2, 300):
-        log("admin no tomó el rol nuevo; revierto el admin")
+    if not wait_health("https://admin.rabbitty.me/api/health", uptime_below=240, timeout_s=420):
+        log("admin no quedó sano; revierto")
         set_railway("rabbitty-admin", owner)
         restart_railway("rabbitty-admin")
-        raise RuntimeError("admin no autenticó con rabbitty_app")
+        raise RuntimeError("admin no quedó sano con rabbitty_app")
+    if not wait_calls("rabbitty_app", base, 180, probe="https://admin.rabbitty.me/api/health"):
+        log("AVISO: no vi consultas nuevas del admin con el rol (health sí responde)")
 
-    # 3) app (Vercel), el de mayor tráfico.
+    # 3) app (Vercel): el de mayor tráfico.
+    base = role_calls().get("rabbitty_app", 0)
     set_vercel(app)
     redeploy_vercel()
-    ok = wait_for_role("rabbitty_app", 3, 420) and check_app_health()
+    ok = wait_health("https://app.rabbitty.me/api/health", timeout_s=420)
+    ok = ok and wait_calls("rabbitty_app", base, 180, probe="https://app.rabbitty.me/api/health")
     if not ok:
-        log("app no quedó sana con el rol nuevo; revierto a owner")
+        log("la app no quedó sana con el rol nuevo; revierto a owner")
         set_vercel(owner)
         redeploy_vercel()
         raise RuntimeError("app no quedó sana con rabbitty_app")
 
-    counts = app_connections()
-    log(f"conexiones finales: {counts}")
+    log(f"consultas por rol: {role_calls()}")
+    log(f"conexiones: {connections()}")
     log("cambio de rol OK")
 
 

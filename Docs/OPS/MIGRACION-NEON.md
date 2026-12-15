@@ -222,11 +222,18 @@ mínimo para operar:
 Verificado con transacción real: `insert into "webSessions" ... rollback` pasa;
 `create table`, `drop table` y `truncate` son rechazados.
 
-**Pendiente de ejecutar** (requiere ventana): `Docs/OPS/herramientas/rol-app-neon.py --apply`.
-Cambia, en orden bot → admin → app, `CORE_DATABASE_URL` y `RESTAURANT_DATABASE_URL`
-al rol nuevo; `MIGRATE_*` se queda con el owner porque es lo único que corre DDL.
-Cada paso se verifica en `pg_stat_activity` y se revierte solo si el rol no
-autentica.
+**Ejecutado** (15 dic 2026, 22:37–22:43 UTC) con `Docs/OPS/herramientas/rol-app-neon.py --apply`:
+
+| Servicio | Cambio | Verificación |
+|---|---|---|
+| `rabbitty-bot` | `CORE`, `RESTAURANT`, `DATABASE_URL` → rol nuevo | arrancó sin `password authentication failed` |
+| `rabbitty-admin` | `CORE`, `RESTAURANT` → rol nuevo (`MIGRATE_*` intactas) | health `ok` · instancia nueva (uptime 7 s) · consultas atribuidas al rol |
+| App (Vercel) | `CORE`, `RESTAURANT` → rol nuevo; redeploy | health `ok` · 50 consultas nuevas atribuidas · smoke OK |
+
+Atribución medida en `pg_stat_statements` (no en conexiones vivas, que se
+escapan entre muestras): `rabbitty_app` acumuló 82 consultas y 3 657 filas.
+`pg_stat_statements` quedó instalado en el proyecto nuevo como herramienta de
+diagnóstico (extensión aditiva, se puede quitar con `DROP EXTENSION`).
 
 Consecuencia esperada: las rutas legacy `/api/migrate` (admin) y
 `/api/admin/migrate` (miniapp) dejan de poder alterar tablas. Es correcto: el DDL
@@ -243,5 +250,6 @@ el mensaje.
 |---|---|---|
 | `vercel-neon-integration-2026-12-22` | 22 dic 2026, 09:00 CDMX | Retirar la integración Vercel ↔ Neon y borrar el proyecto viejo |
 
-Se envía por `@RabbittyOps_Bot` al chat del fundador. **Requiere desplegar el
-admin** para quedar activo; antes de eso no existe en producción.
+Se envía por `@RabbittyOps_Bot` al chat del fundador. **Desplegado el 15 dic 2026**
+en el admin (commit `13f909f`): el planificador arrancó en la instancia nueva y
+el aviso saldrá solo el 22.
