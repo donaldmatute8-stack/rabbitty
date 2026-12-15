@@ -136,7 +136,8 @@ def redeploy_vercel() -> None:
     token = env_value("VERCEL_ACCESS_TOKEN")
     log(f"redeploy {url}")
     r = subprocess.run(
-        ["npx", "vercel", "redeploy", url, "--yes", "--token", token],
+        ["npx", "vercel", "redeploy", url, "--non-interactive",
+         "--scope", "donaldmatute8-stacks-projects", "--token", token],
         cwd=str(ROOT / "telegram-miniapp"),
         capture_output=True,
         text=True,
@@ -215,9 +216,11 @@ def main() -> None:
         raise RuntimeError(f"pg_restore: {r.stderr[-400:]}")
 
     restored = count_orders(new_url)
-    if restored != old_orders:
-        raise RuntimeError(f"conteo distinto: vieja={old_orders} nueva={restored}")
-    log(f"restore verificado: {restored} órdenes")
+    # Releer la vieja: si entró una venta durante la copia, se aborta sin cambiar nada.
+    old_now = count_orders(old_url)
+    if restored != old_now:
+        raise RuntimeError(f"escritura durante el corte: vieja={old_now} nueva={restored}")
+    log(f"restore verificado: {restored} órdenes (sin escrituras durante la copia)")
 
     set_vercel_env(new_url)
     redeploy_vercel()

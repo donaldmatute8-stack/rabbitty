@@ -165,3 +165,38 @@ Opciones:
 `rabbitty-oracle` quedó en sleep mode (despierta si recibe una petición). IPFS e
 IPFS-API ya estaban en sleep. KDS, realtime, landing, admin, bot y Ollama siguen
 activos porque tienen tráfico o función.
+
+---
+
+## 9. Corte ejecutado (15 dic 2026, 21:37 UTC)
+
+| Paso | Resultado |
+|---|---|
+| Dump final + restore | 358 órdenes, 0 escrituras durante la copia |
+| Vercel | `CORE`, `RESTAURANT`, `VERCEL_DATABASE_URL` a la base nueva; redeploy de `app.rabbitty.me` |
+| Railway admin | `CORE`, `RESTAURANT`, `MIGRATE_CORE`, `MIGRATE_RESTAURANT` actualizadas; reinició |
+| Railway bot | `CORE`, `RESTAURANT`, `DATABASE_URL` actualizadas; reinició |
+| Verificación | app/admin/bot con conexiones en la nueva; la vieja solo `pgbouncer` interno |
+| Datos | 358 órdenes · 91 migraciones · health ok · smoke OK |
+| Notificación | Telegram al fundador (inicio, éxito) |
+
+**Estado final:** producción en el Neon nuevo (`sparkling-shadow-12782691`,
+org `Rabbitty's`, Launch, 0.25–1 CU, suspensión 300 s).
+
+### Depuración de Vercel
+
+- **29 proyectos eliminados** de la cuenta personal.
+- **Conservados**: `blockbunny`, `sofia-workspace`, `deploy-blockbunny`,
+  `landing-cocodrilos`, `rabbitty-presentation`, `rabbitty`, `telegram-miniapp`.
+- **Omitido**: `pandoras-media-co-dashboard` porque tiene el dominio
+  `media.pandoras.finance`. Se puede borrar cuando muevas ese dominio.
+
+### Pendientes
+
+1. No retirar la integración **Vercel ↔ Neon** hasta el **22 dic 2026**: el Neon
+   viejo es el rollback. Después, borrar el proyecto viejo y la org gestionada.
+2. Endurecer el rol de la base nueva: hoy la app usa `neondb_owner`; crear un rol
+   de aplicación con DML y dejar el owner para migraciones.
+3. Medir compute del ciclo nuevo; si pasa de ~150 h, revisar crons.
+4. La integración de Neon en Vercel puede reescribir `VERCEL_DATABASE_URL`; la app
+   usa `CORE`/`RESTAURANT`, así que no la afecta, pero conviene retirarla.

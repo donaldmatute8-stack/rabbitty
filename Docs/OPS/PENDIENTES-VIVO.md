@@ -232,4 +232,7 @@ Runbook completo: `Docs/OPS/MIGRACION-NEON.md`.
   Launch o recrear desde consola.
 - **Falta**: acceso a Vercel personal para cambiar las URLs de la app; ventana de
   corte; no quitar la integración hasta 7 días después.
-- No se tocó producción ni variables.
+- **Corte ejecutado el 15 dic 21:37 UTC**: app, admin y bot en el Neon nuevo.
+- 29 proyectos Vercel eliminados; `pandoras-media-co-dashboard` se conservó por
+  el dominio `media.pandoras.finance`.
+- No retirar la integración Vercel↔Neon hasta el 22 dic (rollback).
