@@ -253,3 +253,45 @@ el mensaje.
 Se envía por `@RabbittyOps_Bot` al chat del fundador. **Desplegado el 15 dic 2026**
 en el admin (commit `13f909f`): el planificador arrancó en la instancia nueva y
 el aviso saldrá solo el 22.
+
+## 12. Compute medido (15 dic 2026)
+
+Neon Launch **no** expone `consumption_history` por API (`/consumption_history/v1`
+y `/v2` responden 404, y el endpoint no tiene ruta de métricas), y la organización
+tampoco devuelve `quota` ni `usage`. Así que se midió el patrón real con
+`Docs/OPS/herramientas/neon-compute-sampler.py`: muestrea `current_state` cada
+20 s por el plano de control, que **no** despierta el cómputo.
+
+| Ventana | Activo | Lectura |
+|---|---|---|
+| 21:55–22:25 UTC (30 min) | 97.6% | contaminada: consultas propias del corte |
+| 22:44–22:59 UTC (15 min) | 83.7% | limpia, con tráfico real de tenants |
+
+En la ventana limpia hubo **una** suspensión: 22:49:28 → 22:51:50 (2.4 min).
+
+Trabajo real de la base en esa ventana (`pg_stat_statements`):
+
+| Rol | Llamadas | Ejecución acumulada |
+|---|---|---|
+| `rabbitty_app` | 56 | 97 ms |
+| `cloud_admin` (plano de control de Neon) | 13 200 | 883 ms |
+
+La base no está limitada por CPU: el endpoint se queda en el mínimo de **0.25 CU**.
+Ojo: `pg_stat_statements` se reinicia en cada reanudación, porque el proceso de
+Postgres arranca de nuevo (`pg_postmaster_start_time` = 22:51:38).
+
+Estimación diaria (modelo propio, **no** es la factura):
+
+| Bloque | Horas despierto |
+|---|---|
+| Operación 09:00–22:00 CDMX × 84% | 10.9 h |
+| Noche: 11 despertares del admin × 5 min de suspensión | ~1 h |
+| **Total** | **~12 h/día** |
+
+- A 0.25 CU: **~3.0 CU-h/día ≈ 90 CU-h/mes**.
+- Techo si todo corriera a 1 CU: ~360 CU-h/mes.
+- Cuota incluida en Launch: **UNKNOWN** (solo visible en la consola de Neon).
+
+Cada despertar cuesta 5 min de cómputo por `suspend_timeout_seconds = 300`.
+Bajarlo a 60 s recortaría el costo nocturno ~80% a cambio de algún arranque en
+frío; no se cambió porque no estaba autorizado.
