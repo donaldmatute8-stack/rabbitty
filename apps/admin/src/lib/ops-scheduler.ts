@@ -334,6 +334,7 @@ async function tick(reason: string) {
     const { getRestaurantDb, getCoreDb } = await import("@rabbitty/api/db");
     const { runOpsHealthCheck, backupAgeHours } = await import("./ops-health");
     const { runOpsActions } = await import("./ops-actions");
+    const { runDueReminders } = await import("./ops-reminders");
 
     const restaurantDb = getRestaurantDb();
     const coreDb = getCoreDb();
@@ -363,6 +364,16 @@ async function tick(reason: string) {
     // revisión corre en cada ciclo (1 consulta/hora de noche) y, si encoló
     // algo, empuja el worker de inmediato en vez de esperar al horario hábil.
     const notices = await notifyPosShiftExpiries(coreDb, restaurantDb);
+
+    // Recordatorios con fecha (p. ej. retirar la integración Vercel ↔ Neon).
+    // Corre en cada ciclo porque, si vence de madrugada, debe salir igual.
+    const reminders = await runDueReminders(coreDb);
+    if (reminders.sent.length || reminders.failed.length) {
+      console.log(
+        `[ops-scheduler] recordatorios: enviados=${reminders.sent.join(",") || "-"}` +
+          ` fallidos=${reminders.failed.join(",") || "-"}`,
+      );
+    }
 
     if (!inBusiness && !backupSlot) {
       if (notices && notices.notified > 0) await drainNotifications(coreDb, true);

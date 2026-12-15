@@ -200,3 +200,48 @@ org `Rabbitty's`, Launch, 0.25–1 CU, suspensión 300 s).
 3. Medir compute del ciclo nuevo; si pasa de ~150 h, revisar crons.
 4. La integración de Neon en Vercel puede reescribir `VERCEL_DATABASE_URL`; la app
    usa `CORE`/`RESTAURANT`, así que no la afecta, pero conviene retirarla.
+
+---
+
+## 10. Rol de aplicación endurecido (15 dic 2026)
+
+La app quedó en `neondb_owner` tras el corte. Se creó `rabbitty_app` con lo
+mínimo para operar:
+
+| Permiso | Estado |
+|---|---|
+| `LOGIN` | sí |
+| `SELECT/INSERT/UPDATE/DELETE` en todas las tablas de `public` | sí (0 tablas sin DML) |
+| `USAGE/SELECT` en secuencias | sí |
+| `ALTER DEFAULT PRIVILEGES` para tablas futuras del owner | sí |
+| DDL (`CREATE TABLE`, `DROP`) | **no** — `permission denied for schema public` |
+| `TRUNCATE` | **no** |
+| `CREATE ROLE` | **no** |
+| `SUPERUSER / CREATEDB / CREATEROLE` | no |
+
+Verificado con transacción real: `insert into "webSessions" ... rollback` pasa;
+`create table`, `drop table` y `truncate` son rechazados.
+
+**Pendiente de ejecutar** (requiere ventana): `Docs/OPS/herramientas/rol-app-neon.py --apply`.
+Cambia, en orden bot → admin → app, `CORE_DATABASE_URL` y `RESTAURANT_DATABASE_URL`
+al rol nuevo; `MIGRATE_*` se queda con el owner porque es lo único que corre DDL.
+Cada paso se verifica en `pg_stat_activity` y se revierte solo si el rol no
+autentica.
+
+Consecuencia esperada: las rutas legacy `/api/migrate` (admin) y
+`/api/admin/migrate` (miniapp) dejan de poder alterar tablas. Es correcto: el DDL
+va por `MIGRATE_*` o por `scripts/`.
+
+## 11. Recordatorio del 22 dic (automático)
+
+`apps/admin/src/lib/ops-reminders.ts` define fechas de operación y las evalúa en
+cada ciclo del planificador (`ops-scheduler`). Dedupe en `auditEntries`
+(`action = OPS_REMINDER_SENT`, `resourceId` = clave), así un reinicio no repite
+el mensaje.
+
+| Clave | Cuándo | Qué avisa |
+|---|---|---|
+| `vercel-neon-integration-2026-12-22` | 22 dic 2026, 09:00 CDMX | Retirar la integración Vercel ↔ Neon y borrar el proyecto viejo |
+
+Se envía por `@RabbittyOps_Bot` al chat del fundador. **Requiere desplegar el
+admin** para quedar activo; antes de eso no existe en producción.
