@@ -202,3 +202,17 @@ Resumen: no hay i18n, ni rutas `/en`, ni `hreflang`, ni contenido localizado.
 La landing y el legal son el primer alcance viable (3–4 semanas con abogado);
 miniapp 4–6 semanas; admin deferible. Antes de tocar código hay que decidir
 turista/expats vs mercado de EE. UU. y `/en` vs subdominio.
+
+## 16. ngrok (actualizado 15 dic 2026)
+
+- **No es parte de Rabbitty en producción.** Es un túnel de desarrollo local.
+- El proceso activo apuntaba a `http://localhost:3000` y pertenecía a **forge-os**
+  (cwd `~/orca/workspaces/ForgeFitnessExpoClean/driftfish/forge-os`). No había
+  nada escuchando en 3000: el túnel estaba muerto (`https://bbfc-189-177-25-236.ngrok-free.app`).
+- **Agente actualizado**: `3.18.4` (cask) → **`3.39.14`**, por la deprecación de
+  versiones ≤ 3.33.0 en cuentas free (corte 12 ene 2027).
+- **Túnel viejo detenido**. No hay procesos ngrok ni servicios launchd.
+- Para usarlo de nuevo: levantar el dev server en el puerto y ejecutar
+  `ngrok http 3000`. En free la URL cambia en cada arranque; si se necesita una
+  URL estable, hay que reservar un dominio en ngrok.
+- No hay referencias a ngrok en el código de Rabbitty, Vercel ni Railway.
