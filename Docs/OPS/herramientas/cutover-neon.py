@@ -10,7 +10,7 @@ Requisitos:
   - Dump validado en ~/.local/share/rabbitty-backups/
   - neon-new-uri.txt (línea 1 pooler, línea 2 directa)
   - railway-old-uri.txt (rollback)
-  - VERCEL_ACCESS_TOKEN y RABBITTYOPS_TELEGRAM_BOT_TOKEN en .env
+  - VERCEL_DELTOROS_ACCESS_TOKEN y RABBITTYOPS_TELEGRAM_BOT_TOKEN en .env
   - railway CLI autenticado (apps/admin enlazado)
 
 Qué hace:
@@ -40,6 +40,8 @@ PSQL = "/opt/homebrew/opt/postgresql@18/bin/psql"
 PG_RESTORE = "/opt/homebrew/opt/postgresql@18/bin/pg_restore"
 PG_DUMP = "/opt/homebrew/opt/postgresql@18/bin/pg_dump"
 VERCEL_PROJECT = "prj_g5I3L9SVpEFi9EghWg6ez9c9dZib"
+# Desde el 16 dic 2026 el proyecto vive en el equipo Pro (otra cuenta).
+VERCEL_TEAM = "team_IiQTmledcnDAtLzODeZ4eOSU"
 VERCEL_ENV_IDS = {
     "RESTAURANT_DATABASE_URL": "NlvCdgxDzDv7LTpL",
     "CORE_DATABASE_URL": "5t1HxyhUfcHIDO5j",
@@ -93,7 +95,7 @@ def count_orders(url: str) -> int:
 
 
 def vercel(path: str, method: str = "GET", body: dict | None = None) -> dict:
-    token = env_value("VERCEL_ACCESS_TOKEN")
+    token = env_value("VERCEL_DELTOROS_ACCESS_TOKEN")
     data = json.dumps(body).encode() if body else None
     req = urllib.request.Request(
         "https://api.vercel.com" + path,
@@ -108,7 +110,7 @@ def vercel(path: str, method: str = "GET", body: dict | None = None) -> dict:
 def set_vercel_env(value: str) -> None:
     for key, env_id in VERCEL_ENV_IDS.items():
         vercel(
-            f"/v9/projects/{VERCEL_PROJECT}/env/{env_id}",
+            f"/v9/projects/{VERCEL_PROJECT}/env/{env_id}?teamId={VERCEL_TEAM}",
             "PATCH",
             {"value": value, "target": ["production"]},
         )
@@ -119,7 +121,7 @@ def redeploy_vercel() -> None:
     # Preferir el deployment que sirve app.rabbitty.me (el alias real).
     target = None
     try:
-        aliases = vercel(f"/v4/aliases?projectId={VERCEL_PROJECT}&limit=100")
+        aliases = vercel(f"/v4/aliases?projectId={VERCEL_PROJECT}&limit=100&teamId={VERCEL_TEAM}")
         for a in aliases.get("aliases", []):
             if a.get("alias") == "app.rabbitty.me" and a.get("deploymentId"):
                 target = a["deploymentId"]
@@ -127,17 +129,17 @@ def redeploy_vercel() -> None:
     except Exception:
         target = None
     if not target:
-        deps = vercel(f"/v6/deployments?projectId={VERCEL_PROJECT}&target=production&state=READY&limit=1")
+        deps = vercel(f"/v6/deployments?projectId={VERCEL_PROJECT}&target=production&state=READY&limit=1&teamId={VERCEL_TEAM}")
         items = deps.get("deployments", [])
         if not items:
             raise RuntimeError("sin deployment READY de producción")
         target = items[0]["id"]
     url = target
-    token = env_value("VERCEL_ACCESS_TOKEN")
+    token = env_value("VERCEL_DELTOROS_ACCESS_TOKEN")
     log(f"redeploy {url}")
     r = subprocess.run(
         ["npx", "vercel", "redeploy", url, "--non-interactive",
-         "--scope", "donaldmatute8-stacks-projects", "--token", token],
+         "--scope", "deltoros-projects", "--token", token],
         cwd=str(ROOT / "telegram-miniapp"),
         capture_output=True,
         text=True,

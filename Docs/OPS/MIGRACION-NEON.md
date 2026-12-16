@@ -345,3 +345,57 @@ Efectos hoy:
 del rollback), no a `sparkling-shadow-12782691`. La guardia `neon_config` llevaba
 administrando el proyecto equivocado desde el corte. Se corrige en el mismo
 deploy: `railway variables --service rabbitty-admin --set NEON_PROJECT_ID=sparkling-shadow-12782691`.
+
+## 14. Migración de Vercel a Pro (16 dic 2026, 04:32–04:34 UTC)
+
+**Motivo:** el ToS de Vercel, sección 4, limita el plan Hobby a uso personal o
+no comercial y permite deshabilitar proyectos "sin aviso y por cualquier razón".
+Rabbitty con inquilinos que pagan no cabe ahí. No fue por cuota: el uso estaba
+holgado (1.67 GB de 100 GB, 54k invocaciones de 1M).
+
+**Equipo destino:** `deltoros-projects` (`team_IiQTmledcnDAtLzODeZ4eOSU`, plan
+**pro**), cuenta `deltoro`.
+
+**Método:** el destino es otra cuenta Vercel, así que se usó el flujo de claim,
+no la transferencia de dashboard:
+
+1. `POST /projects/{id}/transfer-request` (token del equipo origen) → código
+   válido 24 h.
+2. `PUT /projects/transfer-request/{code}?teamId=…` (token del destino).
+3. Poll de `transferCompletedAt`.
+
+Script: `Docs/OPS/herramientas/transfer-vercel-pro.py` (dry-run por defecto,
+log en `~/.local/share/rabbitty-backups/transfer-*.log`).
+
+**Resultado:**
+
+| Proyecto | Dominios movidos | Variables | Tiempo |
+|---|---|---|---|
+| `telegram-miniapp` | `app.rabbitty.me` (+ `*.vercel.app`) | 41 | ~20 s |
+| `rabbitty` | `rabbitty.me`, `www.rabbitty.me` | 3 | ~20 s |
+
+**Las URLs no cambiaron.** Los subdominios se delegan al equipo destino; no se
+renombran. `admin.rabbitty.me` no se tocó: vive en Railway
+(`c1y9k7op.up.railway.app`).
+
+**Verificación tras mover:**
+
+| Prueba | Resultado |
+|---|---|
+| `app.rabbitty.me` health | `ok` · core 102 ms · restaurant 101 ms |
+| Rutas `/`, `/referral`, `/chat`, `/business` | 200 |
+| `www.rabbitty.me` | 200 |
+| `rabbitty.me` | 308 → `https://www.rabbitty.me/` |
+| `admin.rabbitty.me` | 200 (Railway, sin cambios) |
+| Escritura real en la base | órdenes 358 → 359 durante la ventana |
+
+**No viajó:** integración Vercel ↔ Neon (se retira el 22), logs de runtime y
+build, monitoring, contadores de uso.
+
+**Nuevo requisito operativo:** los scripts que tocan el proyecto
+(`cutover-neon.py`, `rol-app-neon.py`) ahora usan
+`VERCEL_DELTOROS_ACCESS_TOKEN` y `teamId= team_IiQTmledcnDAtLzODeZ4eOSU`;
+el CLI necesita `--scope deltoros-projects`.
+
+**Observación:** ninguno de los dos proyectos tiene vínculo Git (`link: null`).
+Corresponde al flujo de despliegue manual con prebuilt, que es el que se usa.

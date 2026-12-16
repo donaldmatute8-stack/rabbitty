@@ -42,6 +42,8 @@ OWNER_URI = BACKUPS / "neon-new-uri.txt"
 APP_URI = BACKUPS / "neon-app-uri.txt"
 PSQL = "/opt/homebrew/opt/postgresql@18/bin/psql"
 VERCEL_PROJECT = "prj_g5I3L9SVpEFi9EghWg6ez9c9dZib"
+# Desde el 16 dic 2026 el proyecto vive en el equipo Pro (otra cuenta).
+VERCEL_TEAM = "team_IiQTmledcnDAtLzODeZ4eOSU"
 VERCEL_ENV_IDS = {
     "RESTAURANT_DATABASE_URL": "NlvCdgxDzDv7LTpL",
     "CORE_DATABASE_URL": "5t1HxyhUfcHIDO5j",
@@ -169,7 +171,7 @@ def vercel(path: str, method: str = "GET", body: dict | None = None) -> dict:
         data=data,
         method=method,
         headers={
-            "Authorization": f"Bearer {env_value('VERCEL_ACCESS_TOKEN')}",
+            "Authorization": f"Bearer {env_value('VERCEL_DELTOROS_ACCESS_TOKEN')}",
             "Content-Type": "application/json",
         },
     )
@@ -179,26 +181,26 @@ def vercel(path: str, method: str = "GET", body: dict | None = None) -> dict:
 
 def set_vercel(url: str) -> None:
     for key, env_id in VERCEL_ENV_IDS.items():
-        vercel(f"/v9/projects/{VERCEL_PROJECT}/env/{env_id}", "PATCH", {"value": url, "target": ["production"]})
+        vercel(f"/v9/projects/{VERCEL_PROJECT}/env/{env_id}?teamId={VERCEL_TEAM}", "PATCH", {"value": url, "target": ["production"]})
         log(f"vercel {key} actualizado")
 
 
 def redeploy_vercel() -> None:
     target = None
-    aliases = vercel(f"/v4/aliases?projectId={VERCEL_PROJECT}&limit=100").get("aliases", [])
+    aliases = vercel(f"/v4/aliases?projectId={VERCEL_PROJECT}&limit=100&teamId={VERCEL_TEAM}").get("aliases", [])
     for a in aliases:
         if a.get("alias") == "app.rabbitty.me" and a.get("deploymentId"):
             target = a["deploymentId"]
             break
     if not target:
-        deps = vercel(f"/v6/deployments?projectId={VERCEL_PROJECT}&target=production&state=READY&limit=1")
+        deps = vercel(f"/v6/deployments?projectId={VERCEL_PROJECT}&target=production&state=READY&limit=1&teamId={VERCEL_TEAM}")
         items = deps.get("deployments", [])
         if not items:
             raise RuntimeError("sin deployment READY de producción")
         target = items[0]["id"]
     r = subprocess.run(
         ["npx", "vercel", "redeploy", target, "--non-interactive",
-         "--scope", "donaldmatute8-stacks-projects", "--token", env_value("VERCEL_ACCESS_TOKEN")],
+         "--scope", "deltoros-projects", "--token", env_value("VERCEL_DELTOROS_ACCESS_TOKEN")],
         cwd=str(ROOT / "telegram-miniapp"), capture_output=True, text=True,
     )
     if r.returncode != 0:
