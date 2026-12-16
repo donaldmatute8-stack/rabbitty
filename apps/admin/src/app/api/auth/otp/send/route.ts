@@ -113,6 +113,24 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // Un correo @rabbitty.me es un buzón con catch-all (ImprovMX): el código
+    // termina en el buzón del fundador, no en el del administrador del tenant.
+    // Se bloquea antes de crear el token; las cuentas demo no necesitan correo.
+    const isInternalEmail = /@rabbitty\.me$/i.test(email);
+    if (isInternalEmail && !isReviewerDemo) {
+      console.warn(`[AUTH OTP] destino interno bloqueado: ${email}`);
+      return NextResponse.json(
+        {
+          success: false,
+          code: "internal_email",
+          error:
+            "Esta cuenta usa un correo interno de Rabbitty (@rabbitty.me): el código llegaría a otra persona. " +
+            "Pide que registren tu correo real en Personal & Roles.",
+        },
+        { status: 409 },
+      );
+    }
+
     // 1. Generar código OTP (123456 fijo para el revisor de Apple, aleatorio para usuarios reales)
     const otpCode = isReviewerDemo ? "123456" : crypto.randomInt(100000, 999999).toString();
     const expires = new Date(Date.now() + (isReviewerDemo ? 24 * 60 * 60 * 1000 : 15 * 60 * 1000)); // 24h para demo
@@ -153,7 +171,7 @@ export async function POST(req: NextRequest) {
 
     // 4. Intentar enviar correo con Resend si hay API key configurada
     const apiKey = process.env.RESEND_API_KEY || process.env.AUTH_RESEND_KEY || process.env.RESEND_KEY;
-    if (apiKey && email.includes("@") && !email.endsWith("@phone.rabbitty.me")) {
+    if (apiKey && email.includes("@") && !email.endsWith("@phone.rabbitty.me") && !isInternalEmail) {
       try {
         const mail = await fetch("https://api.resend.com/emails", {
           method: "POST",

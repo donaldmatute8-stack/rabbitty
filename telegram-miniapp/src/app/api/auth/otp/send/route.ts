@@ -177,7 +177,10 @@ export async function POST(req: NextRequest) {
 
     const isGenericPhoneEmail = email.endsWith('@phone.rabbitty.me');
     const isDev = process.env.NODE_ENV === 'development';
-    const hasEmail = !isGenericPhoneEmail && Boolean(email);
+    // @rabbitty.me tiene catch-all (ImprovMX): el código acabaría en el buzón del
+    // fundador. No se manda ahí; se intenta Telegram/SMS y, si no hay, se explica.
+    const isInternalEmail = /@rabbitty\.me$/i.test(email);
+    const hasEmail = !isGenericPhoneEmail && !isInternalEmail && !isTesterDemo && Boolean(email);
     const hasTelegramBot = Boolean(telegramId && process.env.TELEGRAM_BOT_TOKEN);
     const hasSms = Boolean(phone && isSmsConfiguredFor(phone));
     const hasGateway = Boolean(phone && isTelegramGatewayConfigured());
@@ -288,7 +291,10 @@ export async function POST(req: NextRequest) {
         )
       );
       const mexicoNoSms = mode === 'phone' && Boolean(phone?.startsWith('+52')) && !hasSms;
-      const errorMessage = mexicoNoSms
+      const internalEmailOnly = mode === 'email' && isInternalEmail && !hasTelegramBot && !hasGateway && !hasSms;
+      const errorMessage = internalEmailOnly
+        ? 'Esa cuenta usa un correo interno de Rabbitty (@rabbitty.me) y el código llegaría a otra persona. Pide que registren tu correo real.'
+        : mexicoNoSms
         ? 'El SMS a México aún no está disponible. Usa Telegram o tu correo electrónico.'
         : mode === 'phone' && otpChannel === 'telegram'
           ? 'Ese número no tiene Telegram vinculado. Elige SMS o correo.'
