@@ -13,7 +13,7 @@ scripts/deploy-app.sh
 
 | Paso | Por qué |
 |---|---|
-| 1. Compara `HEAD` con el commit que ya sirve producción | Un build de Next son minutos; repetirlo sin cambios es gasto puro |
+| 1. Compara `HEAD` con producción y, si hay commits nuevos, verifica que toquen `telegram-miniapp` o `packages` | Un build de Next son minutos; un commit de docs no debe reconstruir la app |
 | 2. Rechaza el árbol sucio | Código sin commitear viajaría en silencio |
 | 3. `vercel pull` | Trae las variables de producción a `.vercel/` (ignorado por git) |
 | 4. `vercel build --prod` | Construye **local**; la nube solo recibe artefactos |
@@ -26,8 +26,8 @@ scripts/deploy-app.sh
 
 | Comando | Efecto |
 |---|---|
-| `scripts/deploy-app.sh` | Deploy normal. Si el commit ya está en producción, sale con "sin cambios" |
-| `--force` | Despliega aunque el commit sea el mismo |
+| `scripts/deploy-app.sh` | Deploy normal. Sale con "sin cambios" si el commit ya está en producción **o** si los commits nuevos no tocan la app |
+| `--force` | Despliega aunque no haya cambios en la app |
 | `--dry-run` | Muestra qué haría, sin tocar nada |
 | `--allow-dirty` | Permite desplegar con cambios sin commitear |
 | `--no-verify` | No corre el smoke (no recomendado: es la red de seguridad) |
@@ -56,6 +56,7 @@ scripts/deploy-app.sh
 | Alias | `app.rabbitty.me` → deployment nuevo, health `ok` |
 | Smoke | OK |
 | Segunda corrida | "sin cambios: 60dd5c1 ya sirve producción" |
+| Commit de docs (sin tocar la app) | "sin cambios en telegram-miniapp ni packages entre 60dd5c1 y f7c069b: no se reconstruye" |
 | Rollback automático | probado por accidente en la primera corrida: revirtió y producción siguió sana |
 
 ## Nota para la landing
