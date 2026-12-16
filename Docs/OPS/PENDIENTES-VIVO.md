@@ -240,3 +240,7 @@ Runbook completo: `Docs/OPS/MIGRACION-NEON.md`.
 - Rol `rabbitty_app` **activo** en app, admin y bot desde el 15 dic 22:43 UTC
   (`Docs/OPS/herramientas/rol-app-neon.py --apply`). `MIGRATE_*` sigue con el owner.
 - `VERCEL_DATABASE_URL` ya no se lee en el código: sobra al retirar la integración.
+- **Pendiente de deploy**: política de suspensión por horario (`ops-neon-suspend.ts`)
+  y corrección de `NEON_PROJECT_ID` en Railway (apuntaba al proyecto viejo).
+- Launch tiene piso de suspensión de 300 s: el ahorro nocturno de 60 s solo aplica
+  si el proyecto sube a Pro; el código ya lo aprovecharía solo.

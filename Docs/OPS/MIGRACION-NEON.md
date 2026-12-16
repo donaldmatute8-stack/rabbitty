@@ -295,3 +295,53 @@ Estimación diaria (modelo propio, **no** es la factura):
 Cada despertar cuesta 5 min de cómputo por `suspend_timeout_seconds = 300`.
 Bajarlo a 60 s recortaría el costo nocturno ~80% a cambio de algún arranque en
 frío; no se cambió porque no estaba autorizado.
+
+## 13. Suspensión según región, giro y horario real (15 dic 2026)
+
+Objetivo: que el costo de cómputo siga al negocio, no al reloj de un servidor.
+
+### Hallazgo que cambia el plan
+
+En **Launch el mínimo de suspensión es 300 s**. La API rechaza 60/120/180/240,
+uno por uno, con `412 suspend interval is too short for your plan`. El ahorro de
+"60 s de noche" (~80% de la cola de cómputo) **no está disponible en Launch**; sí
+en Pro/Scale, donde la cuota extra costaría más de lo que ahorra.
+
+### Lo que sí hace la política
+
+`apps/admin/src/lib/ops-neon-suspend.ts` no adivina por ciudad ni por lista de
+horarios: deriva la ventana de cada negocio de sus propios datos.
+
+| Señal | Fuente | Efecto |
+|---|---|---|
+| Ventana del negocio | histograma de pedidos reales, 45 días, en su `timezone` | `rabbitty-main` (268 pedidos): 08–22 local |
+| Pocos datos (< 30 pedidos) | — | ventana comercial 07–23 (conservador) |
+| Giro nocturno | `businessType` (bar, club, antro, cantina, lounge…) | 17–06 locales, aunque aún no tenga pedidos |
+| Piso del plan | rechazo 412 de Neon | se aprende y no se reintenta |
+
+Efectos hoy:
+
+- `suspend_timeout_seconds` se queda en **300 s** (piso del plan) y el log dice
+  por qué; si el proyecto sube de plan, el mismo código aplica 60 s fuera de
+  ventana sin tocar nada.
+- La **cadencia del planificador** ya sigue la ventana real: 15 min con algún
+  negocio abierto, 60 min con todos cerrados. Un club que cierra a las 5 am
+  mantiene vigilancia; un café que cierra a las 21 no.
+- El planificador **despierta en el borde** (apertura/cierre), no hasta 60 min
+  después, para que el cambio de cadencia caiga a tiempo.
+
+### Verificación
+
+| Prueba | Resultado |
+|---|---|
+| Funciones puras (`Docs/OPS/herramientas/ops-suspend-check.ts`) | 18/18 ok |
+| Piso del plan con `fetch` y base falsos (`ops-suspend-floor-check.ts`) | 9/9 ok |
+| Vista previa con datos reales (`plan-suspension-preview.ts`) | ventanas y borde correctos |
+| `npx tsc --noEmit` en admin | 0 errores |
+
+### Bug encontrado
+
+`NEON_PROJECT_ID` en Railway apunta a `bold-bar-83064502` (**proyecto viejo**, el
+del rollback), no a `sparkling-shadow-12782691`. La guardia `neon_config` llevaba
+administrando el proyecto equivocado desde el corte. Se corrige en el mismo
+deploy: `railway variables --service rabbitty-admin --set NEON_PROJECT_ID=sparkling-shadow-12782691`.

@@ -30,6 +30,10 @@
 const CHECK_EVERY_MS = 15 * 60_000;
 const CHECK_EVERY_NIGHT_MS = 60 * 60_000;
 
+// Import estático: `nextDelayMs` necesita el borde de suspensión de forma
+// síncrona al programar el siguiente ciclo. El módulo no toca la base al cargar.
+import { isHotNow, nextSuspendBoundaryAtMs } from "./ops-neon-suspend";
+
 function businessHourLocal(): number {
   try {
     return Number(
@@ -44,13 +48,29 @@ function businessHourLocal(): number {
   }
 }
 
+/**
+ * Horario de operación: lo dicen los negocios, no una constante.
+ *
+ * `isHotNow()` sale de la ventana de cada negocio (histograma real de pedidos +
+ * giros nocturnos). Si todavía no hay plan, se cae al horario comercial fijo,
+ * que es lo que había antes.
+ */
 function isOperatingHours(): boolean {
+  const hot = isHotNow();
+  if (hot !== null) return hot;
   const h = businessHourLocal();
   return h >= 9 && h < 22;
 }
 
 function nextDelayMs(): number {
-  return isOperatingHours() ? CHECK_EVERY_MS : CHECK_EVERY_NIGHT_MS;
+  const base = isOperatingHours() ? CHECK_EVERY_MS : CHECK_EVERY_NIGHT_MS;
+  // Si la política de suspensión de Neon cambia de estado a una hora concreta
+  // (cierre de la última caja), despertar justo ahí: cada minuto extra cuesta
+  // cómputo, y el borde puede caer 50 min después del último ciclo nocturno.
+  const boundary = nextSuspendBoundaryAtMs();
+  if (!boundary) return base;
+  const untilBoundary = boundary - Date.now() + 5_000;
+  return Math.max(30_000, Math.min(base, untilBoundary));
 }
 const BACKUP_EVERY_HOURS = 6;
 const BACKUP_THRESHOLD_HOURS = 5.5;
@@ -374,6 +394,13 @@ async function tick(reason: string) {
           ` fallidos=${reminders.failed.join(",") || "-"}`,
       );
     }
+
+    // Política de suspensión de Neon: dentro de la ventana de cualquier negocio
+    // se queda en 300 s (respuesta caliente); fuera, 60 s. Solo cambia el
+    // endpoint cuando el valor deseado difiere del actual.
+    const { applySuspendPolicy } = await import("./ops-neon-suspend");
+    const suspend = await applySuspendPolicy(restaurantDb);
+    if (suspend) console.log(`[ops-scheduler] suspensión Neon: ${suspend}`);
 
     if (!inBusiness && !backupSlot) {
       if (notices && notices.notified > 0) await drainNotifications(coreDb, true);
