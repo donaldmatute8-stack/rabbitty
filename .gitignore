@@ -135,6 +135,9 @@ media/bunzy-originals/
 # Instrucciones locales de asistentes (no versionar)
 CLAUDE.md
 
+# Contrato de producción local (no versionar; visible en cada app)
+PRODUCTION-CONTRACT.local.md
+
 # ── Secretos y credenciales: NUNCA al repo ──────────────────────────────────
 # (17-nov-2026: un archivo de credenciales se coló con `git add -A` y disparó
 # alertas de GitGuardian; la credencial se rotó y el archivo se eliminó.)
@@ -160,3 +163,7 @@ xcuserdata/
 
 # Borradores de correo legal (se redactan aquí y NO se versionan)
 LEGAL-CORREO-AFILIADOS.md
+
+# Enlace local de Vercel (contiene ids de proyecto, no secretos)
+.vercel/
+.vercel
