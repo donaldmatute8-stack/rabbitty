@@ -395,6 +395,11 @@ async function tick(reason: string) {
       );
     }
 
+    // Higiene de sesiones vencidas. Estaba definida y nunca se llamaba, así que
+    // las sesiones de entre 1 y 7 días se acumulaban hasta que la acción
+    // cleanup_sessions las borraba al cruzar la semana.
+    await cleanupWebSessions(coreDb);
+
     // Política de suspensión de Neon: dentro de la ventana de cualquier negocio
     // se queda en 300 s (respuesta caliente); fuera, 60 s. Solo cambia el
     // endpoint cuando el valor deseado difiere del actual.

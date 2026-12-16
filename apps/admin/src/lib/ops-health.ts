@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { sendOpsTelegram, telegramCheck } from "./ops-telegram";
 import { getNeonEndpoint, neonConfigured } from "./ops-neon";
+import { isGodAdminIdentity } from "@rabbitty/api/services/god2fa";
 
 /**
  * ── Invariantes operativos ("¿el negocio se está moviendo?") ────────────────
@@ -335,12 +336,15 @@ export async function collectInvariants({
   }
 
   // ── 1c. Seguridad ──
-  const twoFa = process.env.ADMIN_2FA_ENFORCE === "1";
+  // El único gate de 2FA real es `godProcedure` (cookie god2faVerified), y aplica
+  // solo al God Admin. Un rol ADMIN de tenant no pasa por ahí y no existe
+  // variable que lo active: ADMIN_2FA_ENFORCE no la lee nadie más que este
+  // chequeo. Antes la alerta sugería encenderla y solo se apagaba a sí misma.
   out.push({
     metric: "admin_2fa",
-    value: twoFa ? 1 : 0,
-    status: twoFa ? "ok" : "warn",
-    detail: twoFa ? "obligatorio" : "flag ADMIN_2FA_ENFORCE apagado",
+    value: 0,
+    status: "warn",
+    detail: "admins de tenant sin gate de 2FA (solo God Admin tiene)",
   });
 
   const tg = await telegramCheck();
@@ -374,16 +378,24 @@ export async function collectInvariants({
       order by "email" nulls last
     `))) as { rows?: Array<Record<string, unknown>> } | Array<Record<string, unknown>>;
     const rows = Array.isArray(raw) ? raw : raw.rows ?? [];
-    const real = rows.map((r) => String(r.email ?? "")).filter(Boolean);
-    const ghosts = rows.length - real.length;
+    // El God Admin autentica contra GOD_ADMIN_TOTP_SECRET (env), no contra
+    // users.totpEnabled: no es un admin sin TOTP, es otro mecanismo.
+    const real = rows
+      .map((r) => String(r.email ?? ""))
+      .filter((email) => Boolean(email) && !isGodAdminIdentity(email));
+    const ghosts = rows.length - rows.map((r) => String(r.email ?? "")).filter(Boolean).length;
     out.push({
       metric: "admin_totp_missing",
       value: real.length,
-      status: real.length > 0 ? "warn" : "ok",
+      // La cuenta fantasma (ADMIN sin correo) sigue siendo un problema aunque no
+      // tenga email que listar: no puede recibir OTP ni verificar 2FA.
+      status: real.length > 0 || ghosts > 0 ? "warn" : "ok",
       detail:
         real.length > 0
           ? real.join(", ") + (ghosts > 0 ? ` (+${ghosts} cuenta sin correo)` : "")
-          : "todos con TOTP",
+          : ghosts > 0
+            ? `${ghosts} cuenta(s) ADMIN sin correo`
+            : "todos con TOTP",
     });
   } catch (e) {
     out.push({ metric: "admin_totp_missing", value: null, status: "warn", detail: e instanceof Error ? e.message.slice(0, 120) : "sin datos" });
@@ -732,8 +744,8 @@ export async function runOpsHealthCheck({
       ledger_gap_7d: "node --import tsx Docs/OPS/herramientas/audit-bunz-ledger.ts --business <id>",
       notifications_backlog: "POST /api/cron/notifications-worker?limit=40",
       backup_age_hours: "revisar ops-scheduler y el bucket S3",
-      sessions_old: "POST /api/cron/maintenance",
-      admin_2fa: "ADMIN_2FA_ENFORCE=1 en Railway",
+      sessions_old: "automático: cleanup_sessions borra las vencidas > 7 días; el planificador limpia > 1 día",
+      admin_2fa: "implementar gate 2FA para admins de tenant (no hay variable que lo active)",
       telegram_bot: "BotFather → token nuevo → Railway RABBITTYOPS_TELEGRAM_BOT_TOKEN",
       sales_recent: "revisar caja y cobros en 626",
       stale_cash_shifts: "cerrar turno abierto en el POS",

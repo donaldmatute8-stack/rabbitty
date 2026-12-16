@@ -29,7 +29,7 @@ Requisito: abrir el bot y presionar **Start** una vez. Sin eso, Telegram respond
 | `sessions_old` | Sesiones expiradas sin borrar | > 0 | — | **cleanup_sessions** |
 | `notifications_backlog` | Outbox atascado | > 500 o > 120 min | — | **drain_outbox** |
 | `backup_age_hours` | Frescura del respaldo S3 | > 8 h | > 12 h | respaldo en el scheduler |
-| `admin_2fa` | `ADMIN_2FA_ENFORCE` | apagado | — | — |
+| `admin_2fa` | Gate de 2FA para admins de tenant | no existe | — | — |
 | `telegram_bot` | Token del bot vivo | revocado | — | — |
 | `admin_totp_missing` | Admins sin TOTP | > 0 | — | — |
 | `admin_new_ips_24h` | IPs nuevas en sesiones de admin | > 2 | — | — |
@@ -65,12 +65,12 @@ Reglas:
 | `db_size_mb` | Revisar retención (sesiones, outbox) y el uso en Neon |
 | `db_connections` | `select count(*) from pg_stat_activity;` y buscar el proceso que no cierra |
 | `ledger_gap_7d` | `node --import tsx Docs/OPS/herramientas/audit-bunz-ledger.ts --business <id>` |
-| `sessions_old` | `POST /api/cron/maintenance` (o esperar la acción automática) |
+| `sessions_old` | Automático: `cleanup_sessions` (vencidas > 7 días) y el planificador (vencidas > 1 día) (o esperar la acción automática) |
 | `notifications_backlog` | `POST /api/cron/notifications-worker?limit=40` |
 | `backup_age_hours` | Revisar `ops-scheduler` y el bucket S3 |
-| `admin_2fa` | `ADMIN_2FA_ENFORCE=1` en Railway |
+| `admin_2fa` | Implementar gate 2FA para admins de tenant (`ADMIN_2FA_ENFORCE` no lo lee nadie; solo silenciaba la alerta) |
 | `telegram_bot` | BotFather → token nuevo → Railway `RABBITTYOPS_TELEGRAM_BOT_TOKEN` (solo admin) |
-| `admin_totp_missing` | Activar TOTP a los admins y luego `ADMIN_2FA_ENFORCE=1` |
+| `admin_totp_missing` | Activar TOTP a los admins de tenant (el God Admin usa `GOD_ADMIN_TOTP_SECRET` y no cuenta) |
 | `admin_new_ips_24h` | Revisar sesiones de admin en el panel; si no fuiste tú, revocar |
 | `app_health` | Revisar Vercel y `/api/health` de la app |
 | `maintenance_age_hours` | `POST /api/cron/maintenance` con el secreto |

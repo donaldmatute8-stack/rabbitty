@@ -9,7 +9,7 @@
 |----|-----------|------------|--------------------------|
 | **D1** | Cerrar la inversión del checkout en 626 | Poncho (operación) | 1 producto, para llevar, **efectivo** (no Bunz). Anotar total del cliente vs. total del POS. Con eso se retira el alta local. |
 | **D2** | Débito Bunz real controlado | Autorización de Marco | Monto mínimo + reembolso inmediato. Reversión disponible: `payments.refund` → `refundBunzPayment` (UI en Cuentas → Reembolsos). El camino de error ya está validado sin mover saldo. |
-| **D3** | 2FA Admin/Afiliado | Cuenta de afiliado | Probar TOTP y passkey. Encender `ADMIN_2FA_ENFORCE=1` solo después. Gate y cookie ya verificados en código. |
+| **D3** | 2FA Admin/Afiliado | Implementación | El gate de 2FA solo existe para God Admin (`godProcedure` → cookie `god2faVerified`). Los admins de tenant no tienen gate y `ADMIN_2FA_ENFORCE` no lo activa: falta middleware + cookie por usuario y plan de recuperación. |
 | **D4** | TLS con verificación en la app | Host real de `CORE_DATABASE_URL` (Vercel) | Confirmar que el certificado cubre ese nombre y activar `DATABASE_SSL_VERIFY=1`. Rollback: `DATABASE_SSL_VERIFY=0`. |
 | **D5** | Pruebas físicas | Dispositivo | Impresos (papel/troquel/carpa) y pase Wallet en iPhone. |
 | **D6** | KDS por eventos | Negocio con cocina | En pausa: 626 no tiene cocina. Hoy SSE + `refetchInterval` se quedan como están. |
