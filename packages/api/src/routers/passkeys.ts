@@ -10,10 +10,11 @@ import {
 } from "@simplewebauthn/server";
 import type { AuthenticatorTransportFuture } from "@simplewebauthn/server";
 import { router, protectedProcedure, publicLimitedProcedure, posProcedure } from "../trpc";
-import { auditEntries, passkeys, users, verificationTokens, ownedBusinesses } from "@rabbitty/database-core";
+import { auditEntries, passkeys, systemSettings, users, verificationTokens, ownedBusinesses } from "@rabbitty/database-core";
 import { branches, restaurants, staff as staffTable } from "@rabbitty/database-restaurant/schema";
 import { TRPCError } from "@trpc/server";
 import { decryptText } from "../services/crypto";
+import { isGodAdminIdentity } from "../services/god2fa";
 
 async function requireTotpIfEnabled(coreDb: any, userId: string, code?: string) {
   const [user] = await coreDb.select({ totpEnabled: users.totpEnabled, totpSecret: users.totpSecret }).from(users).where(eq(users.id, userId)).limit(1);
@@ -377,14 +378,39 @@ export const passkeysRouter = router({
    */
   businessBiometrics: protectedProcedure.query(async ({ ctx }) => {
     const identity = await resolvePosIdentities(ctx);
-    if (!identity || identity.userIds.length === 0) {
-      return { available: false, count: 0 };
+    const rows = identity && identity.userIds.length > 0
+      ? await ctx.coreDb
+          .select({ id: passkeys.id })
+          .from(passkeys)
+          .where(inArray(passkeys.userId, identity.userIds))
+      : [];
+
+    // El God Admin no registra en `passkeys`: sus llaves viven en
+    // systemSettings.god_admin_passkeys (el mismo almacén del 2FA del panel).
+    // Sin contarlas, el banner del home seguía pidiendo activar biometría
+    // después de activarla.
+    let godCount = 0;
+    if (isGodAdminIdentity(ctx.user?.email ?? "", ctx.user?.name ?? "")) {
+      const [row] = await ctx.coreDb
+        .select({ value: systemSettings.value })
+        .from(systemSettings)
+        .where(eq(systemSettings.key, "god_admin_passkeys"))
+        .limit(1);
+      try {
+        const parsed = JSON.parse(row?.value ?? "[]");
+        godCount = Array.isArray(parsed) ? parsed.length : 0;
+      } catch {
+        godCount = 0;
+      }
     }
-    const rows = await ctx.coreDb
-      .select({ id: passkeys.id })
-      .from(passkeys)
-      .where(inArray(passkeys.userId, identity.userIds));
-    return { available: rows.length > 0, count: rows.length };
+
+    const business = rows.length;
+    return {
+      available: business + godCount > 0,
+      count: business + godCount,
+      business,
+      god: godCount,
+    };
   }),
 
   list: protectedProcedure.query(async ({ ctx }) => {
