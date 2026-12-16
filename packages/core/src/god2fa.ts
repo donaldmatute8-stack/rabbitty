@@ -142,6 +142,13 @@ export interface StoredPasskey {
   signCount: number;
   label: string;
   createdAt: string;
+  /**
+   * Dominio (RP ID) donde se creó. Una passkey solo sirve en su dominio; sin
+   * este dato el navegador ofrece el QR "usa tu iPhone" en vez de explicarlo.
+   * Opcional: las registradas antes de dic-2026 no lo tienen.
+   */
+  rpId?: string;
+  origin?: string;
 }
 
 export function b64urlDecode(s: string): Buffer {

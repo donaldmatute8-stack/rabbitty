@@ -33,6 +33,7 @@
 set -euo pipefail
 
 PROJECT="telegram-miniapp"
+PROJECT_ID="prj_g5I3L9SVpEFi9EghWg6ez9c9dZib"
 SCOPE="deltoros-projects"
 TEAM_ID="team_IiQTmledcnDAtLzODeZ4eOSU"
 DOMAIN="app.rabbitty.me"
@@ -78,8 +79,16 @@ api() { # api <path>
   curl -sS -m 30 -H "Authorization: Bearer $TOKEN" "$API$1"
 }
 
-# ── 1. ¿Hay algo nuevo que desplegar? ───────────────────────────────────────
-PROD_DEPLOY="$(api "/v4/aliases?projectId=prj_g5I3L9SVpEFi9EghWg6ez9c9dZib&limit=100&teamId=$TEAM_ID" \
+# ── 1. Árbol limpio ─────────────────────────────────────────────────────────
+DIRTY="$(git status --porcelain -- "$DIR" packages 2>/dev/null || true)"
+if [ -n "$DIRTY" ] && [ "$ALLOW_DIRTY" -eq 0 ]; then
+  log "hay cambios sin commitear en $DIR o packages:"
+  printf '%s\n' "$DIRTY" | sed 's/^/    /' | tee -a "$LOG"
+  die "commitea primero, o usa --allow-dirty si de verdad quieres desplegar esto"
+fi
+
+# ── 2. ¿Hay algo nuevo que desplegar? ───────────────────────────────────────
+PROD_DEPLOY="$(api "/v4/aliases?projectId=$PROJECT_ID&limit=100&teamId=$TEAM_ID" \
   | python3 -c 'import json,sys
 d=json.load(sys.stdin)
 print(next((a.get("deploymentId","") for a in d.get("aliases",[]) if a.get("alias")=="app.rabbitty.me"),""))' 2>/dev/null || true)"
@@ -108,14 +117,6 @@ if [ "$FORCE" -eq 0 ] && [ -n "$LAST_COMMIT" ] && [ "$LAST_DEPLOY" = "$PROD_DEPL
   fi
 fi
 
-# ── 2. Árbol limpio ─────────────────────────────────────────────────────────
-DIRTY="$(git status --porcelain -- "$DIR" packages 2>/dev/null || true)"
-if [ -n "$DIRTY" ] && [ "$ALLOW_DIRTY" -eq 0 ]; then
-  log "hay cambios sin commitear en $DIR o packages:"
-  printf '%s\n' "$DIRTY" | sed 's/^/    /' | tee -a "$LOG"
-  die "commitea primero, o usa --allow-dirty si de verdad quieres desplegar esto"
-fi
-
 if [ "$DRY" -eq 1 ]; then
   log "dry-run: haría pull → build → deploy --prebuilt de $PROJECT ($SHORT)"
   log "dry-run: verificaría https://$DOMAIN/api/health y el smoke"
@@ -126,7 +127,12 @@ fi
 # Ojo: el proyecto tiene rootDirectory=telegram-miniapp, así que Vercel CLI debe
 # correr desde la RAÍZ del repo. Construir desde dentro de la carpeta duplica el
 # prefijo (busca telegram-miniapp/telegram-miniapp/package.json).
-if [ ! -f ".vercel/project.json" ]; then
+# El enlace (.vercel/project.json) es único por carpeta y lo comparten los dos
+# scripts (app y landing): si quedó apuntando al otro proyecto, se re-enlaza.
+LINKED="$(python3 -c 'import json
+try: print(json.load(open(".vercel/project.json")).get("projectId",""))
+except Exception: print("")' 2>/dev/null || true)"
+if [ "$LINKED" != "$PROJECT_ID" ]; then
   log "enlazando $PROJECT con el equipo $SCOPE"
   npx vercel link --yes --scope "$SCOPE" --project "$PROJECT" --token "$TOKEN" >>"$LOG" 2>&1 \
     || die "no pude enlazar el proyecto (revisa $LOG)"
@@ -160,7 +166,7 @@ if [ -n "$DEPLOY_URL" ]; then
     | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' 2>/dev/null || true)"
 fi
 if [ -z "$NEW_ID" ]; then
-  NEW_ID="$(api "/v6/deployments?projectId=prj_g5I3L9SVpEFi9EghWg6ez9c9dZib&target=production&limit=10&teamId=$TEAM_ID" \
+  NEW_ID="$(api "/v6/deployments?projectId=$PROJECT_ID&target=production&limit=10&teamId=$TEAM_ID" \
     | python3 -c 'import json,sys
 start=int(sys.argv[1])
 d=json.load(sys.stdin).get("deployments",[])
@@ -183,7 +189,7 @@ log "deployment: ${DEPLOY_URL:-?} · id: $NEW_ID"
 verify_ok() {
   local i alias_id health
   for i in $(seq 1 30); do
-    alias_id="$(api "/v4/aliases?projectId=prj_g5I3L9SVpEFi9EghWg6ez9c9dZib&limit=100&teamId=$TEAM_ID" \
+    alias_id="$(api "/v4/aliases?projectId=$PROJECT_ID&limit=100&teamId=$TEAM_ID" \
       | python3 -c 'import json,sys
 d=json.load(sys.stdin)
 print(next((a.get("deploymentId","") for a in d.get("aliases",[]) if a.get("alias")=="app.rabbitty.me"),""))' 2>/dev/null || true)"

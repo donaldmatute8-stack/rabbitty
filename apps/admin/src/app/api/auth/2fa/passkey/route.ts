@@ -135,6 +135,10 @@ export async function POST(req: NextRequest) {
         signCount: 0,
         label: String(body.label || `Passkey ${passkeys.length + 1}`),
         createdAt: new Date().toISOString(),
+        // Sin el dominio, una passkey de otro host se ofrece igual y el navegador
+        // responde con el QR de "usa tu iPhone". Se guarda para poder filtrar.
+        rpId,
+        origin,
       });
       await savePasskeys(passkeys);
       return NextResponse.json({ success: true, total: passkeys.length });

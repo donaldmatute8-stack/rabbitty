@@ -32,18 +32,57 @@ export async function POST(req: NextRequest) {
   const action = String(body.action || "");
   const rpId = (req.headers.get("x-forwarded-host") || req.headers.get("host") || "admin.rabbitty.me").split(":")[0];
 
+  // ── DIAGNÓSTICO: qué ve el servidor (sin exponer claves) ──
+  if (action === "diagnostics") {
+    const passkeys = await loadPasskeys();
+    return NextResponse.json({
+      success: true,
+      rpId,
+      total: passkeys.length,
+      matching: passkeys.filter((p) => !p.rpId || p.rpId === rpId).length,
+      hosts: Array.from(new Set(passkeys.map((p) => p.rpId ?? "sin registrar"))),
+      labels: passkeys.map((p) => ({ label: p.label, rpId: p.rpId ?? null, createdAt: p.createdAt })),
+    });
+  }
+
   // ── OPTIONS: genera el challenge desde las passkeys del god admin ──
   if (action === "options") {
     const passkeys = await loadPasskeys();
     if (passkeys.length === 0) {
       return NextResponse.json({ success: false, error: "Sin passkeys. Entra con OTP y registra en Configuración → Seguridad." }, { status: 404 });
     }
+
+    // Una passkey está ligada al dominio donde se creó (RP ID). Si se registró
+    // en otro host, el navegador no la encuentra y ofrece el QR "usa tu iPhone",
+    // que es justo lo que confundía. Se filtra y se explica.
+    const hosts = Array.from(new Set(passkeys.map((p) => p.rpId ?? "sin registrar")));
+    const usable = passkeys.filter((p) => !p.rpId || p.rpId === rpId);
+    if (usable.length === 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Tus passkeys están registradas para ${hosts.join(", ")}, no para ${rpId}. Entra con OTP y regístralas de nuevo en Configuración → Seguridad.`,
+          rpId,
+          hosts,
+        },
+        { status: 409 },
+      );
+    }
+
     const challenge = b64urlEncode(crypto.randomBytes(32));
     const loginId = crypto.randomBytes(16).toString("hex");
     // Challenge en memoria (single-instance Vercel — sobrevive hasta el próximo cold start)
     challenges.set(loginId, { challenge, expiresAt: Date.now() + 3 * 60 * 1000 });
     const toB64url = (b64s: string) => b64s.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    return NextResponse.json({ success: true, challenge, loginId, allowCredentialIds: passkeys.map(p => toB64url(p.credId)), rpId });
+    return NextResponse.json({
+      success: true,
+      challenge,
+      loginId,
+      allowCredentialIds: usable.map((p) => toB64url(p.credId)),
+      rpId,
+      matching: usable.length,
+      hosts,
+    });
   }
 
   // ── VERIFY: verifica la firma contra la JWK almacenada y crea la sesión ──

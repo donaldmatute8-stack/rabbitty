@@ -11,6 +11,7 @@ import {
   readDeviceTokenWithBiometrics,
   storeDeviceToken,
 } from "@/lib/native-biometrics";
+import { useBiometricLabel } from "@/lib/biometric-label";
 
 export default function Verify2FAPage() {
   const [code, setCode] = useState("");
@@ -18,6 +19,7 @@ export default function Verify2FAPage() {
   const [error, setError] = useState("");
   const [status, setStatus] = useState<{ required: boolean; verified: boolean; totpConfigured: boolean } | null>(null);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
+  const bioLabel = useBiometricLabel();
   // El WebView nativo de Mac (WKWebView) no expone WebAuthn. Touch ID del Mac
   // sólo funciona en Safari/Chrome o en el iPhone; aquí usamos TOTP.
   const [supportsWebAuthn, setSupportsWebAuthn] = useState(false);
@@ -132,7 +134,7 @@ export default function Verify2FAPage() {
           userVerification: 'required',
           timeout: 60000,
           rpId: window.location.hostname,
-          allowCredentials: (optData.allowCredentialIds || []).map((id: string) => ({ type: 'public-key', id: Uint8Array.from(atob(id.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)) })),
+          allowCredentials: (optData.allowCredentialIds || []).map((id: string) => ({ type: 'public-key', id: Uint8Array.from(atob(id.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)), transports: ['internal'] as AuthenticatorTransport[] })),
         },
       })) as PublicKeyCredential | null;
       if (!cred) throw new Error('Sin credencial');
@@ -249,7 +251,7 @@ export default function Verify2FAPage() {
               {bioLoading
                 ? "Esperando biometría…"
                 : nativeBio.biometryType === "face"
-                  ? "Entrar con Face ID"
+                  ? `Entrar con ${bioLabel}`
                   : "Entrar con Touch ID"}
             </Button>
           ) : supportsWebAuthn ? (
@@ -262,7 +264,7 @@ export default function Verify2FAPage() {
               )}
             >
               {passkeyLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Fingerprint className="h-4 w-4 mr-1 text-cyan-400" />}
-              {passkeyLoading ? "Esperando biometría..." : "Usar Face ID / Touch ID (passkey)"}
+              {passkeyLoading ? "Esperando biometría..." : `Usar ${bioLabel} (passkey)`}
             </Button>
           ) : (
             <div className="m-0 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-center text-[11px] font-bold text-amber-300">

@@ -59,8 +59,25 @@ scripts/deploy-app.sh
 | Commit de docs (sin tocar la app) | "sin cambios en telegram-miniapp ni packages entre 60dd5c1 y f7c069b: no se reconstruye" |
 | Rollback automático | probado por accidente en la primera corrida: revirtió y producción siguió sana |
 
-## Nota para la landing
+## Landing: `scripts/deploy-landing.sh`
 
-`rabbitty` (landing) se desplegó históricamente desde su propia carpeta. Este
-script está hecho para la app; si quieres el mismo flujo para la landing, se
-duplica cambiando `PROJECT`, `DIR` y `DOMAIN`.
+Mismo mecanismo con dos diferencias:
+
+- Solo despliega si cambian `landing-page` o `packages`. Un commit de la app, del
+  admin o de docs **no** reconstruye el sitio.
+- La verificación es alias + `200` en `/` y `/impresos` (la landing no tiene
+  `/api/health`).
+
+```bash
+scripts/deploy-landing.sh            # salta si no hay cambios en la landing
+scripts/deploy-landing.sh --force    # fuerza
+```
+
+Validado en `--dry-run`; el primer deploy real queda pendiente de ventana.
+
+## El enlace es compartido
+
+`.vercel/project.json` es por carpeta y **los dos scripts usan la misma raíz**
+(ambos proyectos tienen `rootDirectory`), así que se pisan. Por eso cada script
+lee el `projectId` enlazado y re-enlaza si no es el suyo. Alternar app y landing
+es seguro.

@@ -8,6 +8,7 @@ import { Mail, Phone, QrCode, Sparkles, UserCheck, Clock, ChevronDown, Check, Co
 import QRDiscovery from "@/components/QRDiscovery";
 import RabbittyLoader from "@/components/RabbittyLoader";
 import { resolveApiUrl } from "@/lib/api-config";
+import { useBiometricLabel } from "@/lib/biometric-label";
 
 interface CountryCode {
   code: string;
@@ -37,8 +38,13 @@ export default function LoginPage() {
 
   const [otpCode, setOtpCode] = useState("");
   const [passkeyBusy, setPasskeyBusy] = useState(false);
+  const [passkeyCrossDevice, setPasskeyCrossDevice] = useState(false);
+  const bioLabel = useBiometricLabel();
 
-  const handlePasskeyLogin = async () => {
+  // Passkey: primero el autenticador del equipo (Touch ID / Face ID / Hello).
+  // El QR de "usa tu iPhone" solo aparece si el usuario lo pide: Chrome lo abre
+  // cuando no encuentra credencial local, y eso confunde más que ayuda.
+  const handlePasskeyLogin = async (opts?: { allowCrossDevice?: boolean }) => {
     if (passkeyBusy) return;
     // WKWebView / Mac Catalyst pueden no exponer WebAuthn.
     if (
@@ -50,8 +56,14 @@ export default function LoginPage() {
       return;
     }
     setPasskeyBusy(true);
+    setPasskeyCrossDevice(false);
+    const crossDevice = opts?.allowCrossDevice === true;
     try {
-      const b64urlToBytes = (s2: string) => Uint8Array.from(atob(s2.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+      const b64urlToBytes = (s2: string) => {
+        const std = s2.replace(/-/g, '+').replace(/_/g, '/');
+        const padded = std + '='.repeat((4 - (std.length % 4)) % 4);
+        return Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
+      };
       const bytesToB64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
       const optRes = await fetch(resolveApiUrl("/api/auth/passkey-login"), {
@@ -62,15 +74,46 @@ export default function LoginPage() {
       const optData = await optRes.json();
       if (!optData?.success) throw new Error(optData?.error || "No options");
 
-      const cred = (await navigator.credentials.get({
-        publicKey: {
-          challenge: b64urlToBytes(optData.challenge),
-          userVerification: 'required',
-          timeout: 60000,
-          rpId: optData.rpId,
-          allowCredentials: (optData.allowCredentialIds || []).map((id: string) => ({ type: 'public-key', id: b64urlToBytes(id) })),
-        },
-      })) as PublicKeyCredential | null;
+      // Si las passkeys registradas son de otro dominio, no se lanza el diálogo:
+      // el navegador ofrecería un QR y el usuario no sabría por qué.
+      if (optData.matching === 0 && (optData.hosts?.length ?? 0) > 0) {
+        throw new Error(`Tu passkey está registrada para ${optData.hosts.join(", ")}, no para ${optData.rpId}. Regístrala de nuevo en Configuración → Seguridad.`);
+      }
+
+      const allowCredentials = (optData.allowCredentialIds || []).map((id: string) => ({
+        type: 'public-key' as const,
+        id: b64urlToBytes(id),
+        transports: ['internal'] as AuthenticatorTransport[],
+      }));
+
+      const challenge = b64urlToBytes(optData.challenge);
+      const request = async (useAllowList: boolean) =>
+        (await navigator.credentials.get({
+          publicKey: {
+            challenge,
+            rpId: optData.rpId,
+            userVerification: 'required',
+            timeout: 60000,
+            // `platform` = el sensor del equipo. Con crossDevice se omite para
+            // permitir el flujo por QR de Apple/Google.
+            ...(crossDevice ? {} : { authenticatorAttachment: 'platform' as AuthenticatorAttachment }),
+            ...(useAllowList && allowCredentials.length ? { allowCredentials } : {}),
+          },
+        })) as PublicKeyCredential | null;
+
+      let cred: PublicKeyCredential | null = null;
+      try {
+        cred = await request(true);
+      } catch (err) {
+        const name = (err as { name?: string })?.name;
+        // Segundo intento: passkeys descubribles (sin lista). Algunos llaveros
+        // no exponen la credencial por id pero sí en el selector del sistema.
+        if (name === 'NotAllowed' && !crossDevice) {
+          cred = await request(false);
+        } else {
+          throw err;
+        }
+      }
       if (!cred) throw new Error('Sin credencial');
       const resp = cred.response as unknown as AuthenticatorAssertionResponse;
 
@@ -96,8 +139,10 @@ export default function LoginPage() {
     } catch (err: unknown) {
       const errorObj = err as { message?: string; name?: string } | undefined;
       const m = errorObj?.message || errorObj?.name || 'Error';
-      if (m.includes('NotAllowed')) {
-        console.warn('[PasskeyLogin] cancelado');
+      if (m.includes('NotAllowed') || errorObj?.name === 'NotAllowedError') {
+        // Cancelado por el usuario o sin credencial local: se ofrece el QR como
+        // opción explícita, no como sorpresa.
+        if (!crossDevice) setPasskeyCrossDevice(true);
       } else if (m.includes('No passkey') || m.includes('Sin passkeys')) {
         alert('No hay passkeys registradas. Entra con OTP y registra en Configuración → Seguridad.');
       } else {
@@ -645,15 +690,29 @@ export default function LoginPage() {
             <div className="pt-4 border-t border-white/10 space-y-2.5">
               <button
                 type="button"
-                onClick={handlePasskeyLogin}
+                onClick={() => void handlePasskeyLogin()}
                 disabled={passkeyBusy}
                 className="w-full flex h-11 items-center justify-center gap-2.5 rounded-2xl border border-purple-500/25 bg-linear-to-r from-purple-500/10 via-purple-500/5 to-transparent hover:border-purple-500/40 hover:bg-purple-500/15 text-purple-200 font-bold text-xs transition-all duration-200 cursor-pointer disabled:opacity-50 shadow-sm active:scale-[0.99]"
               >
                 <div className="w-6 h-6 rounded-lg bg-purple-500/20 flex items-center justify-center">
                   <ScanFace className="w-3.5 h-3.5 text-purple-300" />
                 </div>
-                <span>{passkeyBusy ? "Verificando con Face ID…" : "Entrar con Face ID / Passkey"}</span>
+                <span>{passkeyBusy ? `Verificando con ${bioLabel}…` : `Entrar con ${bioLabel} / Passkey`}</span>
               </button>
+
+              {/* El QR de Apple/Google solo si el usuario lo elige: por defecto se
+                  usa el sensor del equipo. Aparece tras un intento fallido. */}
+              {passkeyCrossDevice && (
+                <button
+                  type="button"
+                  onClick={() => void handlePasskeyLogin({ allowCrossDevice: true })}
+                  disabled={passkeyBusy}
+                  className="w-full flex h-10 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/2 hover:bg-white/5 text-zinc-300 text-[11px] font-semibold transition-all cursor-pointer disabled:opacity-50"
+                >
+                  <QrCode className="w-3.5 h-3.5 text-zinc-400" />
+                  <span>No aparece {bioLabel}: usar un dispositivo con QR</span>
+                </button>
+              )}
 
               <Link
                 href="/demo"

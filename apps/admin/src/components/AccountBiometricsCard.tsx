@@ -13,6 +13,7 @@ import { useState } from "react";
 import { Fingerprint, Trash2, Loader2, ShieldCheck } from "lucide-react";
 import { Card, Button, toast } from "@rabbitty/ui";
 import { trpc } from "../lib/trpc-client";
+import { useBiometricLabel } from "../lib/biometric-label";
 
 const b64urlToBytes = (value: string): Uint8Array => {
   const pad = value.replace(/-/g, "+").replace(/_/g, "/");
@@ -28,6 +29,7 @@ const bytesToB64url = (buffer: ArrayBuffer): string => {
 };
 
 export function AccountBiometricsCard() {
+  const bioLabel = useBiometricLabel();
   const utils = trpc.useUtils();
   const { data: passkeys = [], isLoading } = trpc.passkeys.list.useQuery(undefined, { retry: false });
   const generateOptions = trpc.passkeys.generateRegistrationOptions.useMutation();
@@ -155,7 +157,7 @@ export function AccountBiometricsCard() {
         className="w-full rounded-xl py-2.5 text-xs font-black bg-linear-to-r from-emerald-500 to-teal-500 text-white cursor-pointer disabled:opacity-60"
       >
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Fingerprint className="h-4 w-4 mr-1.5" />}
-        {busy ? "Pidiendo biometría…" : "Activar Face ID / Huella"}
+        {busy ? "Pidiendo biometría…" : `Activar ${bioLabel}`}
       </Button>
 
       <p className="text-[10px] text-gray-500 m-0">

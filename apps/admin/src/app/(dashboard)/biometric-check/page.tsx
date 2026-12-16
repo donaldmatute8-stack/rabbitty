@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Card } from "@rabbitty/ui";
+import { detectBiometricKind, labelFor } from "@/lib/biometric-label";
 
 /**
  * ── Diagnóstico de biometría / WebAuthn ──
@@ -71,6 +72,36 @@ export default function BiometricCheckPage() {
         });
       } catch (err) {
         out.push({ label: "Consulta de autenticador", value: `error: ${String(err)}` });
+      }
+
+      out.push({
+        label: "Biométrico detectado",
+        value: labelFor(detectBiometricKind()),
+      });
+
+      // Diagnóstico del servidor: dominio de la passkey vs el que pide el navegador.
+      // Si no coinciden, el navegador ofrece el QR "usa tu iPhone" en vez de Touch ID.
+      try {
+        const res = await fetch("/api/auth/passkey-login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "diagnostics" }),
+        });
+        const d = await res.json();
+        if (d?.success) {
+          out.push({
+            label: "Passkeys registradas",
+            value: `${d.total} (${d.matching} válidas para ${d.rpId})`,
+            ok: d.matching > 0,
+          });
+          out.push({
+            label: "Dominio de las passkeys",
+            value: (d.hosts ?? []).join(", ") || "ninguna",
+            ok: (d.hosts ?? []).every((h: string) => h === d.rpId),
+          });
+        }
+      } catch {
+        out.push({ label: "Diagnóstico de passkeys", value: "no disponible (sin sesión)" });
       }
 
       out.push({

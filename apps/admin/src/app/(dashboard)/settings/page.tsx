@@ -1,5 +1,6 @@
 "use client";
 
+import { detectBiometricKind, labelFor } from "@/lib/biometric-label";
 import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -1331,7 +1332,7 @@ function God2FAPasskeysCard() {
       });
       const reg = await regRes.json();
       if (!reg?.success) throw new Error(reg?.error || "Registro fallido");
-      setMsg("✅ Passkey biométrica registrada. Ya puedes desbloquear con Face ID / Touch ID en /verify-2fa.");
+      setMsg(`✅ Passkey registrada. Ya puedes desbloquear con ${labelFor(detectBiometricKind())} en /verify-2fa.`);
       await loadState();
     } catch (err: unknown) {
       const m = err instanceof Error ? err.message : "Error";
@@ -1361,7 +1362,7 @@ function God2FAPasskeysCard() {
         <div>
           <h3 className="font-bold text-white text-lg">2FA God Admin + Biometría</h3>
           <p className="text-gray-400 text-xs mt-0.5">
-            TOTP obligatorio para tus operaciones sensibles · Passkey con Face ID / Touch ID para desbloquear sin teclear el código
+            TOTP obligatorio para tus operaciones sensibles · Passkey con el biométrico del equipo para desbloquear sin teclear el código
           </p>
         </div>
         <div className="ml-auto">

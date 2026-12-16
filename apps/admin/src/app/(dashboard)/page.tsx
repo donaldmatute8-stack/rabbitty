@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { trpc } from "../../lib/trpc-client";
+import { useBiometricLabel, useBiometricHint } from "../../lib/biometric-label";
 import { Card, Dialog, Button, Input, toast, cn } from "@rabbitty/ui";
 import { TrendingUp, DollarSign, ShoppingCart, UtensilsCrossed, ArrowUpRight, Activity, Building2, Lock, ArrowRight, ShieldAlert, Trash2, Fingerprint, Sparkles } from "lucide-react";
 import { motion, type Variants } from "framer-motion";
@@ -21,6 +22,8 @@ const itemVariants: Variants = {
 };
 
 export default function AdminPage() {
+  const bioLabel = useBiometricLabel();
+  const bioHint = useBiometricHint();
   const { branchId } = useBranch();
   const [currentDateStr, setCurrentDateStr] = useState<string>("");
 
@@ -157,7 +160,7 @@ export default function AdminPage() {
                   Activa biometría para entrar al panel sin PIN
                 </h3>
                 <p className="text-xs text-gray-300 mt-1 max-w-2xl leading-relaxed m-0">
-                  El POS pedirá biometría (Face ID, Touch ID o huella) o el PIN
+                  El POS pedirá {bioHint} o el PIN
                   cada vez que alguien quiera salir al panel. Con biometría no
                   tienes que teclear el PIN frente al personal.
                 </p>
@@ -168,7 +171,7 @@ export default function AdminPage() {
                 href="/settings?tab=security"
                 className="flex items-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black px-4 py-2.5 text-xs transition-all active:scale-95"
               >
-                Activar Face ID
+                Activar {bioLabel}
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
               <Link href="/biometric-check" className="text-[10px] font-bold text-cyan-300 underline">
