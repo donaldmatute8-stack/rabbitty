@@ -93,9 +93,19 @@ fi
 
 log "HEAD=$SHORT · producción=$PROD_DEPLOY · marcador=$LAST_DEPLOY ($LAST_COMMIT)"
 
-if [ "$FORCE" -eq 0 ] && [ -n "$LAST_COMMIT" ] && [ "$LAST_COMMIT" = "$COMMIT" ] && [ "$LAST_DEPLOY" = "$PROD_DEPLOY" ]; then
-  log "sin cambios: $SHORT ya sirve producción. Nada que desplegar (usa --force para forzar)."
-  exit 0
+if [ "$FORCE" -eq 0 ] && [ -n "$LAST_COMMIT" ] && [ "$LAST_DEPLOY" = "$PROD_DEPLOY" ]; then
+  if [ "$LAST_COMMIT" = "$COMMIT" ]; then
+    log "sin cambios: $SHORT ya sirve producción. Nada que desplegar (usa --force para forzar)."
+    exit 0
+  fi
+  # Commits nuevos que no tocan la app (docs, runbooks, otras apps) no merecen
+  # un build de Next. Es la misma idea que turbo-ignore, pero local y gratis.
+  if git cat-file -e "$LAST_COMMIT^{commit}" 2>/dev/null \
+     && git diff --quiet "$LAST_COMMIT" "$COMMIT" -- "$DIR" packages 2>/dev/null; then
+    log "sin cambios en $DIR ni packages entre ${LAST_COMMIT:0:7} y $SHORT: no se reconstruye."
+    log "(para desplegar de todas formas: --force)"
+    exit 0
+  fi
 fi
 
 # ── 2. Árbol limpio ─────────────────────────────────────────────────────────
