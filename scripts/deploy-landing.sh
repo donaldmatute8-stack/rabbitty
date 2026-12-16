@@ -118,14 +118,14 @@ fi
 
 if [ "$DRY" -eq 1 ]; then
   log "dry-run: haría pull → build → deploy --prebuilt de $PROJECT ($SHORT)"
-  log "dry-run: verificaría https://$DOMAIN/api/health y el smoke"
+  log "dry-run: verificaría el alias y que https://$DOMAIN responda 200"
   exit 0
 fi
 
 # ── 3. Enlace y variables ───────────────────────────────────────────────────
-# Ojo: el proyecto tiene rootDirectory=telegram-miniapp, así que Vercel CLI debe
+# Ojo: el proyecto tiene rootDirectory=landing-page, así que Vercel CLI debe
 # correr desde la RAÍZ del repo. Construir desde dentro de la carpeta duplica el
-# prefijo (busca telegram-miniapp/telegram-miniapp/package.json).
+# prefijo (busca landing-page/landing-page/package.json).
 # El enlace (.vercel/project.json) es único por carpeta y lo comparten los dos
 # scripts (app y landing): si quedó apuntando al otro proyecto, se re-enlaza.
 LINKED="$(python3 -c 'import json
