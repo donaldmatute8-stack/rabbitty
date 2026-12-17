@@ -110,7 +110,7 @@ export default function PosLinkPage() {
     !featureOff &&
     !!deviceKey &&
     name.trim().length >= 2 &&
-    (kind !== 'CASHIER' || !!registerCode) &&
+    ((kind !== 'CASHIER' && kind !== 'COMANDERO') || !!registerCode) &&
     !activate.isPending;
 
   return (
@@ -208,7 +208,7 @@ export default function PosLinkPage() {
                   </div>
                 </div>
 
-                {kind === 'CASHIER' && (
+                {(kind === 'CASHIER' || kind === 'COMANDERO') && (
                   <label className="block">
                     <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-400">
                       Caja
@@ -283,6 +283,13 @@ export default function PosLinkPage() {
                   </select>
                 </label>
 
+                <p className="m-0 text-[10px] leading-relaxed text-gray-500">
+                  Al vincular esta terminal aceptas los{" "}
+                  <a href="/settings/legal" className="text-cyan-300 underline">Términos de la Plataforma</a>{" "}
+                  y el <a href="/privacy" className="text-cyan-300 underline">Aviso de Privacidad</a>.
+                  Aplica a cualquier giro (restaurante, bar, café, comercio).
+                </p>
+
                 <Button
                   onClick={() =>
                     activate.mutate({
@@ -291,7 +298,7 @@ export default function PosLinkPage() {
                       platform: 'web',
                       hours,
                       kind,
-                      ...(kind === 'CASHIER' ? { registerId: registerCode } : {}),
+                      ...(kind === 'CASHIER' || kind === 'COMANDERO' ? { registerId: registerCode } : {}),
                       ...(kind === 'KDS' && stationId ? { stationId } : {}),
                     })
                   }

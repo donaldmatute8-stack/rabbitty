@@ -52,12 +52,17 @@ function noticeDedupe(sessionId: string, expiresAt: Date, kind: string): string 
 }
 
 /**
- * Selecciona el umbral más ajustado que aún no se haya cruzado. Los umbrales
- * están ordenados de mayor a menor, así que el primer `remaining <= umbral` es
- * el aviso que corresponde.
+ * Selecciona el umbral más ajustado (el más pequeño) que ya se cruzó.
  */
 function pickThreshold(remainingMs: number): Threshold | null {
-  return THRESHOLDS.find((t) => remainingMs <= t.hours * 3_600_000) ?? null;
+  // El aviso que toca es el umbral MÁS ESTRECHO que ya se cruzó: con 1.5 h
+  // restantes es "2h", no "8h". Antes se tomaba el primero de la lista (siempre
+  // 8h) y la dedupe por tipo bloqueaba 2h y 30m para siempre.
+  let chosen: Threshold | null = null;
+  for (const t of THRESHOLDS) {
+    if (remainingMs <= t.hours * 3_600_000 && (!chosen || t.hours < chosen.hours)) chosen = t;
+  }
+  return chosen;
 }
 
 export async function notifyExpiringPosShifts(

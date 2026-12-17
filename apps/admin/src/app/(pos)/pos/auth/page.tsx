@@ -102,6 +102,12 @@ function PosAuthInner() {
           <p className="m-0 mt-1 text-sm text-gray-400">
             Aprueba solo terminales que reconozcas. La sesión de tu teléfono no se comparte con el POS.
           </p>
+          <p className="m-0 mt-2 text-[11px] leading-relaxed text-gray-500">
+            Aplica a la terminal que elijas (caja, comandero o KDS) en cualquier giro del negocio.
+            Al aprobar aceptas los{" "}
+            <a href="/settings/legal" className="text-cyan-300 underline">Términos de la Plataforma</a>{" "}
+            y el <a href="/privacy" className="text-cyan-300 underline">Aviso de Privacidad</a>.
+          </p>
         </div>
 
         {code.length === 6 ? (
