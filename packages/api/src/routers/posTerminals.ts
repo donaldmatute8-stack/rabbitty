@@ -1,10 +1,10 @@
 import { z } from "zod";
 import crypto from "crypto";
-import { and, desc, eq, gt, inArray, isNotNull, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
 import { router, protectedProcedure, adminOnlyProcedure, publicProcedure, posPermissionsOf, resolvePosRole } from "../trpc";
 import { TRPCError } from "@trpc/server";
 import { stations } from "@rabbitty/database-restaurant/schema";
-import { branches, restaurants, staff as staffTable } from "@rabbitty/database-restaurant/schema";
+import { branches, registers, restaurants, staff as staffTable } from "@rabbitty/database-restaurant/schema";
 import {
   posTerminals,
   posTerminalSessions,
@@ -588,6 +588,88 @@ export const posTerminalsRouter = router({
    * Crea una solicitud de reautorización (la aprueba el admin desde el móvil).
    * Devuelve un código corto de un solo uso con expiración de minutos.
    */
+  /**
+   * ── Alta de un dispositivo nuevo desde su propia pantalla ──
+   * El móvil (p. ej. /comandero) pide ser terminal con su `deviceKey`; queda
+   * PENDING sin sucursal hasta que un admin/gerente aprueba el código o el QR
+   * en /pos/auth. Al aprobar se ata a SU sucursal y se asigna la caja.
+   */
+  requestEnrollment: publicProcedure
+    .input(z.object({
+      deviceKey: z.string().min(32).max(200),
+      name: z.string().min(2).max(60).default("Comandero"),
+      kind: z.enum(["CASHIER", "COMANDERO", "KDS"]).default("COMANDERO"),
+      platform: z.string().max(30).optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const deviceKeyHash = hashDeviceKey(input.deviceKey);
+      const [existing] = await ctx.coreDb
+        .select({ id: posTerminals.id, status: posTerminals.status, branchId: posTerminals.branchId })
+        .from(posTerminals)
+        .where(eq(posTerminals.deviceKeyHash, deviceKeyHash))
+        .limit(1);
+
+      if (existing && existing.status === "ACTIVE" && existing.branchId) {
+        return { alreadyActive: true as const, code: null as string | null, expiresAt: null as Date | null, reused: false };
+      }
+
+      let terminalId: string;
+      if (existing) {
+        await ctx.coreDb
+          .update(posTerminals)
+          .set({
+            name: input.name,
+            kind: input.kind,
+            platform: input.platform ?? null,
+            status: "PENDING",
+            branchId: null,
+            businessId: null,
+            revokedAt: null,
+            revokedBy: null,
+          })
+          .where(eq(posTerminals.id, existing.id));
+        terminalId = existing.id;
+      } else {
+        const [created] = await ctx.coreDb
+          .insert(posTerminals)
+          .values({
+            name: input.name,
+            kind: input.kind,
+            platform: input.platform ?? null,
+            deviceKeyHash,
+            status: "PENDING",
+          })
+          .returning({ id: posTerminals.id });
+        if (!created) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "No se pudo registrar la terminal" });
+        terminalId = created.id;
+      }
+
+      const [pending] = await ctx.coreDb
+        .select({ code: posAuthRequests.code, expiresAt: posAuthRequests.expiresAt })
+        .from(posAuthRequests)
+        .where(and(eq(posAuthRequests.terminalId, terminalId), eq(posAuthRequests.status, "PENDING")))
+        .orderBy(desc(posAuthRequests.requestedAt))
+        .limit(1);
+      if (pending && new Date(pending.expiresAt).getTime() > Date.now()) {
+        return { alreadyActive: false as const, code: pending.code, expiresAt: pending.expiresAt, reused: true };
+      }
+      if (!deviceCreateAllowed(terminalId)) {
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Demasiadas solicitudes seguidas. Espera un minuto." });
+      }
+
+      const code = String(crypto.randomInt(100000, 999999));
+      const expiresAt = new Date(Date.now() + AUTH_REQUEST_MINUTES * 60_000);
+      await ctx.coreDb.insert(posAuthRequests).values({
+        terminalId,
+        code,
+        requestedById: null,
+        requestedHours: TERMINAL_SESSION_HOURS,
+        expiresAt,
+      });
+      console.info("[POS_AUTH_REQUEST]", JSON.stringify({ event: "enrollment", terminalId, kind: input.kind }));
+      return { alreadyActive: false as const, code, expiresAt, reused: false };
+    }),
+
   createAuthRequest: publicProcedure
     .input(z.object({ deviceKey: z.string().min(32).max(200), hours: z.number().int().min(1).max(720).optional() }))
     .mutation(async ({ ctx, input }) => {
@@ -764,7 +846,7 @@ export const posTerminalsRouter = router({
       .innerJoin(posTerminals, eq(posAuthRequests.terminalId, posTerminals.id))
       .where(
         and(
-          eq(posTerminals.branchId, scope.branchId),
+          or(eq(posTerminals.branchId, scope.branchId), isNull(posTerminals.branchId)),
           eq(posAuthRequests.status, "PENDING"),
         ),
       )
@@ -1049,11 +1131,11 @@ export const posTerminalsRouter = router({
       }
 
       const [terminal] = await ctx.coreDb
-        .select({ id: posTerminals.id, branchId: posTerminals.branchId })
+        .select({ id: posTerminals.id, branchId: posTerminals.branchId, kind: posTerminals.kind })
         .from(posTerminals)
         .where(eq(posTerminals.id, req.terminalId))
         .limit(1);
-      if (!terminal || terminal.branchId !== scope.branchId) {
+      if (!terminal || (terminal.branchId && terminal.branchId !== scope.branchId)) {
         throw new TRPCError({ code: "FORBIDDEN", message: "Esa terminal no es de tu sucursal" });
       }
 
@@ -1063,9 +1145,31 @@ export const posTerminalsRouter = router({
         .where(eq(posAuthRequests.id, req.id));
 
       if (input.approve) {
+        // Terminal nueva (enrolada desde el móvil): se ata a la sucursal del
+        // que aprueba y se le asigna caja. COMANDERO prefiere la caja cuyo
+        // nombre/código hable de comandero (p. ej. C22); el resto, MAIN.
+        let registerCode: string | undefined;
+        if (!terminal.branchId) {
+          const regs = await ctx.restaurantDb
+            .select({ code: registers.code, name: registers.name })
+            .from(registers)
+            .where(and(eq(registers.branchId, scope.branchId), eq(registers.isActive, true)));
+          const pick =
+            terminal.kind === "COMANDERO"
+              ? regs.find((r) => /comandero/i.test(`${r.name} ${r.code}`)) ?? regs.find((r) => r.code === "MAIN") ?? regs[0]
+              : regs.find((r) => r.code === "MAIN") ?? regs[0];
+          registerCode = pick?.code;
+        }
         await ctx.coreDb
           .update(posTerminals)
-          .set({ status: "ACTIVE", expiresAt: new Date(Date.now() + req.hours * 3600_000), revokedAt: null, revokedBy: null })
+          .set({
+            status: "ACTIVE",
+            expiresAt: new Date(Date.now() + req.hours * 3600_000),
+            revokedAt: null,
+            revokedBy: null,
+            ...(terminal.branchId ? {} : { branchId: scope.branchId, businessId: scope.businessId ?? null }),
+            ...(registerCode ? { registerId: registerCode } : {}),
+          })
           .where(eq(posTerminals.id, terminal.id));
       }
 

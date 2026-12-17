@@ -16,7 +16,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { trpc } from "../../../lib/trpc-client";
-import { getPosTerminalToken, savePosOperator, clearPosOperator } from "../../../lib/pos-terminal";
+import { getPosTerminalToken, getOrCreateDeviceKey, savePosTerminal, savePosOperator, clearPosOperator } from "../../../lib/pos-terminal";
+import { QRCodeSVG } from "qrcode.react";
 import { flushQueue, listQueue, queueAdd, type QueuedAdd } from "../../../lib/comandero-queue";
 import { Badge, Button, Input, cn, toast, useWakeLock } from "@rabbitty/ui";
 import {
@@ -111,17 +112,95 @@ export default function ComanderoPage() {
 /* ─────────────────────────── Puertas de entrada ─────────────────────────── */
 
 function PairingGate() {
+  const deviceKey = useMemo(() => (typeof window === "undefined" ? "" : getOrCreateDeviceKey()), []);
+  const [code, setCode] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const utils = trpc.useUtils();
+
+  const enroll = trpc.posTerminals.requestEnrollment.useMutation({
+    onSuccess: (d) => {
+      if (d.alreadyActive) {
+        window.location.reload();
+        return;
+      }
+      if (d.code) setCode(d.code);
+    },
+    onError: (e) => setError(e.message || "No se pudo solicitar la activación"),
+  });
+
+  const statusQ = trpc.posTerminals.authRequestStatus.useQuery(
+    { code: code ?? "", deviceKey },
+    { enabled: Boolean(code), refetchInterval: 3000, retry: false },
+  );
+
+  const issue = trpc.posTerminals.issueSession.useMutation({
+    onSuccess: async (data) => {
+      let name = "Comandero";
+      let terminalId = "";
+      let branchId: string | null = null;
+      try {
+        const cur = await utils.posTerminals.status.fetch({ deviceKey });
+        if ("authorized" in cur && cur.authorized) {
+          name = cur.name;
+          terminalId = cur.terminalId;
+          branchId = cur.branchId ?? null;
+        }
+      } catch {
+        /* conservamos defaults */
+      }
+      savePosTerminal(data.sessionToken, {
+        terminalId,
+        name,
+        branchId,
+        expiresAt: new Date(data.expiresAt).toISOString(),
+      });
+      toast.success("Comandero activado");
+      window.location.reload();
+    },
+    onError: (e) => setError(e.message || "No se pudo activar la sesión"),
+  });
+
+  // Pide la activación en cuanto abre la pantalla.
+  useEffect(() => {
+    if (!deviceKey || code) return;
+    const timer = setTimeout(() => enroll.mutate({ deviceKey, name: "Comandero", kind: "COMANDERO" }), 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deviceKey]);
+
+  // Aprobada por el dueño → canjea por sesión de terminal.
+  useEffect(() => {
+    const st = statusQ.data?.status;
+    if (st === "APPROVED" && !issue.isPending) issue.mutate({ deviceKey });
+    if (st === "DENIED") setError("El administrador rechazó la activación.");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusQ.data?.status]);
+
+  const link = code ? `https://admin.rabbitty.me/pos/auth?code=${code}` : "";
+
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
       <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-pink-600 text-2xl font-black">R</div>
-      <h1 className="m-0 text-xl font-black">Comandero</h1>
-      <p className="m-0 max-w-sm text-sm text-gray-400">
-        Este dispositivo no está vinculado. Pide que lo enlacen desde
-        <span className="font-bold text-white"> Ajustes → Terminales</span> (tipo COMANDERO) y ábrelo
-        desde el enlace de vinculación.
-      </p>
-      <Link href="/pos/link" className="rounded-xl bg-pink-600 px-5 py-3 text-sm font-bold hover:bg-pink-700">
-        Vincular este dispositivo
+      <h1 className="m-0 text-xl font-black">Activar comandero</h1>
+      {error ? (
+        <p className="m-0 max-w-sm text-sm text-red-400">{error}</p>
+      ) : !code ? (
+        <p className="m-0 max-w-sm text-sm text-gray-400">Generando solicitud…</p>
+      ) : (
+        <>
+          <p className="m-0 max-w-sm text-sm text-gray-300">
+            Pide a <span className="font-bold text-white">Poncho</span> que apruebe este comandero: que escanee el QR
+            o abra <span className="font-mono text-white">/pos/auth</span> y escriba el código.
+          </p>
+          <div className="rounded-2xl bg-white p-3">
+            <QRCodeSVG value={link} size={168} />
+          </div>
+          <p className="m-0 text-3xl font-black tracking-[0.3em] text-pink-400">{code}</p>
+          <p className="m-0 text-[11px] text-gray-500">Esperando aprobación…</p>
+        </>
+      )}
+      <Link href="/pos/link" className="text-[11px] text-gray-500 underline">
+        Soy administrador: vincular manualmente
       </Link>
     </div>
   );

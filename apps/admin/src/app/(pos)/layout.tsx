@@ -160,7 +160,7 @@ export default function PosLayout({ children }: { children: React.ReactNode }) {
     // Terminal con token que el servidor ya no acepta (revocada/vencida):
     // no se borra sola; se ofrece re-vincular desde /pos/link tras login.
     if (hasTerminalToken && !terminalMode && !featureLoading) return;
-    if (error && isAuthError && !hasTerminalToken && !canReauth) {
+    if (error && isAuthError && !hasTerminalToken && !canReauth && !pathname.startsWith("/comandero")) {
       router.replace("/login");
     }
   }, [isLoading, error, isAuthError, hasTerminalToken, terminalMode, featureLoading, canReauth, router]);
@@ -350,7 +350,9 @@ export default function PosLayout({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!authorized) return null;
+  // El comandero en un móvil sin sesión muestra su propia pantalla de
+  // activación (código + QR aprobado por el dueño), no el login.
+  if (!authorized && !pathname.startsWith("/comandero")) return null;
 
   // La terminal está autorizada pero falta identificar al empleado.
   if (operatorGate && operatorStatus?.required === true && !operatorStatus.active) {

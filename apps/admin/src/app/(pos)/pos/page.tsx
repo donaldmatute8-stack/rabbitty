@@ -742,10 +742,16 @@ export default function PosPage() {
     setCorteModalOpen(true);
   };
   const endShiftMutation = trpc.posOperators.endShift.useMutation({
-    onSettled: () => {
+    onSuccess: () => {
+      // Terminar turno deja la terminal en la pantalla de PIN para el siguiente
+      // empleado. Nunca se cae a la sesión de admin: la única salida al admin
+      // es el PIN de administrador.
       clearPosOperator();
       toast.success("Turno cerrado. La terminal sigue autorizada.");
       window.location.assign("/pos");
+    },
+    onError: (err) => {
+      toast.error(err.message || "No se pudo cerrar el turno");
     },
   });
 
