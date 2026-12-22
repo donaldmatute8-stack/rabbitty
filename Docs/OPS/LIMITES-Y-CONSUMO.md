@@ -132,3 +132,11 @@ de negocios. Lo que crece con tenants es tráfico, conexiones y tamaño.
 - No se sube de plan para tapar un consumo que se puede bajar.
 - No se migra de base con el sistema en operación para "ganar cuota": el plan
   nuevo tiene la misma cuota y la migración sin dump pierde datos.
+
+
+## Decisión 22 dic 2026
+
+- **IPFS / IPFS-API en Railway**: pausados (0 réplicas, región `iad`). El código usa el nodo IPFS externo de Pandoras (`PANDORAS_IPFS_RPC_URL`), no estos servicios.
+- **rabbitty-oracle**: **se queda**. Se comprobó que `telegram-miniapp/src/lib/oracle-client.ts` lo llama (`ORACLE_URL`) desde `/api/business/scan/mint` (minteo on-chain).
+- **Auto-deploy eliminado** en los 5 servicios conectados a GitHub. Deploy manual con `scripts/deploy-railway.sh <servicio>`.
+- **Límites Railway**: workspace soft $20 / hard $30.
