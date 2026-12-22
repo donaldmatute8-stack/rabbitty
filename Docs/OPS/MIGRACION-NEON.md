@@ -399,3 +399,32 @@ el CLI necesita `--scope deltoros-projects`.
 
 **Observación:** ninguno de los dos proyectos tiene vínculo Git (`link: null`).
 Corresponde al flujo de despliegue manual con prebuilt, que es el que se usa.
+
+## 15. Retiro del Neon viejo e integración Vercel (22 dic 2026)
+
+**Verificado antes de borrar:** nueva con 389 órdenes y 4 conexiones `rabbitty_app`;
+vieja con 358 órdenes y 0 conexiones de apps. Respaldo fresco `pre-retiro-*.dump` (2.5 MB).
+
+**Servicios que todavía apuntaban al viejo** (corregido antes de borrar):
+- `rabbitty-kds` (`CORE`, `RESTAURANT`) → host directo nuevo, rol `rabbitty_app`.
+- `rabbitty-landing` (`CORE`) → host directo nuevo, rol `rabbitty_app`.
+- `rabbitty-admin`: se eliminó `VERCEL_DATABASE_URL` (residuo al pooler viejo).
+- Vercel app: se eliminó `VERCEL_DATABASE_URL` (sin uso en código).
+
+**Retiro:** 3 recursos de Neon en el equipo viejo eliminados
+(`rabbitty-main`, `neon-rabbitty-staging`, `neon-bisque-blanket`), integración
+`neon` desinstalada y configuración borrada. El proyecto `bold-bar-83064502`
+y la org gestionada por Vercel ya no existen; solo queda `Rabbitty's`
+(`sparkling-shadow-12782691`).
+
+## 16. Informe semanal automático (seguridad · eficiencia · sistema)
+
+`apps/admin/src/lib/ops-reports.ts`, enganchado al planificador. Cada **lunes
+09:00 America/Mexico_City** (o el primer ciclo de esa semana si el lunes no
+corrió) envía por `@RabbittyOps_Bot` un resumen con:
+- **SEGURIDAD:** 2FA de admins, admins sin TOTP, IPs nuevas, sesiones viejas, Telegram.
+- **EFICIENCIA:** tamaño y conexiones de la base, respaldo S3, configuración Neon.
+- **SISTEMA:** health de la app, ledger Bunz, turnos de caja, ventas, backlog, mantenimiento.
+
+Dedupe en `auditEntries` (`OPS_REPORT_SENT`, `weekly:<ISO-week>`). Los avisos
+inmediatos de `ops-health` siguen igual (solo cuando cambia un estado).

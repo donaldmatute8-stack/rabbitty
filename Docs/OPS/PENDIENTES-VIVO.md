@@ -235,8 +235,7 @@ Runbook completo: `Docs/OPS/MIGRACION-NEON.md`.
 - **Corte ejecutado el 15 dic 21:37 UTC**: app, admin y bot en el Neon nuevo.
 - 29 proyectos Vercel eliminados; `pandoras-media-co-dashboard` se conservó por
   el dominio `media.pandoras.finance`.
-- No retirar la integración Vercel↔Neon hasta el 22 dic (rollback). El aviso del
-  22 ya está desplegado en el admin (`ops-reminders.ts`, commit `13f909f`).
+- **22 dic 2026**: integración Vercel↔Neon desinstalada, 3 recursos eliminados y proyecto viejo `bold-bar-83064502` borrado junto con su org. KDS y landing migrados a la base nueva; `VERCEL_DATABASE_URL` eliminada. Informe semanal (seguridad/eficiencia/sistema) activo por Telegram.
 - Rol `rabbitty_app` **activo** en app, admin y bot desde el 15 dic 22:43 UTC
   (`Docs/OPS/herramientas/rol-app-neon.py --apply`). `MIGRATE_*` sigue con el owner.
 - `VERCEL_DATABASE_URL` ya no se lee en el código: sobra al retirar la integración.

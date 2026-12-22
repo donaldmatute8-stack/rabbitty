@@ -419,6 +419,12 @@ async function tick(reason: string) {
     const health = await runOpsHealthCheck({ restaurantDb, coreDb });
     const actions = await runOpsActions({ coreDb, restaurantDb, invariants: health.invariants });
     await maybeRollback(health.invariants);
+
+    // Informe semanal (seguridad · eficiencia · sistema). Solo se manda el lunes
+    // 09:00 MX (o catch-up esa semana) y con dedupe por semana ISO.
+    const { runWeeklyOpsReport } = await import("./ops-reports");
+    const weekly = await runWeeklyOpsReport(coreDb, health.invariants);
+    if (weekly.sent) console.log(`[ops-scheduler] informe semanal enviado (${weekly.period})`);
     console.log(
       `[ops-scheduler] ${reason}: ${health.status}` +
         (health.invariants.length
