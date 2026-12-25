@@ -1,0 +1,73 @@
+# Pedido en staging local: negocio de prueba → menú → carrito → pagar en caja → seguimiento.
+# Crea una orden PENDING_PAYMENT en la rama Neon staging. Requiere sesión iniciada.
+appId: com.rabbitty.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Don.t Allow|No permitir|No Permitir|bunz'in|Mapa|RABBITTY PASS|SALDO ACUMULADO|Saltar por ahora|Ahora no"
+    timeout: 20000
+- runFlow: subflows/dismiss_overlays.yaml
+- extendedWaitUntil:
+    visible: "Buscar negocio, café, corte.*|bunz'in"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      text: "Café Prueba"
+    direction: DOWN
+    timeout: 15000
+- scroll
+- tapOn:
+    text: "Abrir"
+    index: 0
+- extendedWaitUntil:
+    visible: "Volver atrás"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Buscar platillo, bebida o servicio.*"
+    timeout: 15000
+- scroll
+- scrollUntilVisible:
+    element:
+      text: "CAFÉ AMERICANO"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "CAFÉ AMERICANO"
+- extendedWaitUntil:
+    visible: "Agregar al pedido.*"
+    timeout: 10000
+- tapOn: "Agregar al pedido.*"
+- extendedWaitUntil:
+    visible: ".*Tu pedido.*|.*Continuar"
+    timeout: 10000
+- tapOn: ".*Tu pedido.*|.*Continuar"
+- extendedWaitUntil:
+    visible: "Tu Pedido"
+    timeout: 10000
+- assertVisible: "¿CÓMO PAGAS\\?|Pagar en caja"
+- assertVisible: "Confirmar y Enviar Pedido"
+- tapOn: "Confirmar y Enviar Pedido"
+- extendedWaitUntil:
+    visible: "CONFIRMA TU PEDIDO"
+    timeout: 10000
+- tapOn: "Confirmar pedido"
+- extendedWaitUntil:
+    visible: "Pedido para recoger enviado|PEDIDO PARA RECOGER ENVIADO|¡Orden Recibida!"
+    timeout: 20000
+- assertVisible: "Pedido #.*recibido\\."
+- tapOn:
+    text: "Ver seguimiento"
+    optional: true
+- extendedWaitUntil:
+    visible: "Seguimiento de pedido|Pedido recibido"
+    timeout: 10000
+- assertVisible: "Pedido recibido"
+- tapOn:
+    text: "Cerrar"
+    optional: true
+- tapOn:
+    text: "Cerrar"
+    optional: true
+- tapOn: "Volver atrás"
+- extendedWaitUntil:
+    visible: "Café Prueba|Restaurante Prueba|bunz'in|Mapa|Buscar negocio.*"
+    timeout: 15000

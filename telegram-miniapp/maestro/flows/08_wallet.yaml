@@ -1,0 +1,43 @@
+# Billetera Bunz: saldo, identificador, acciones y movimientos.
+# Requiere sesión iniciada (correr después de 01_login_rabbitter).
+appId: com.rabbitty.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Don.t Allow|No permitir|No Permitir|bunz'in|Mapa|RABBITTY PASS|SALDO ACUMULADO|Saltar por ahora|Ahora no"
+    timeout: 20000
+- runFlow: subflows/dismiss_overlays.yaml
+- extendedWaitUntil:
+    visible: "Buscar negocio, café, corte.*|bunz'in"
+    timeout: 15000
+- tapOn:
+    point: "82%,93%"
+- extendedWaitUntil:
+    visible: "Perfil y acceso|Configuración"
+    timeout: 15000
+- tapOn: "Mi Billetera Saldo y movimientos"
+- extendedWaitUntil:
+    visible: "Mi Billetera"
+    timeout: 15000
+- assertVisible: "BALANCE DISPONIBLE"
+- assertVisible: "TU IDENTIFICADOR BUNZ"
+- assertVisible: "@applereview|@.*"
+- assertVisible: "Copiar identificador|Recibir|Enviar"
+- assertVisible: "Recibir"
+- assertVisible: "Enviar"
+- assertVisible: "Últimas transacciones|Cashback en Negocio"
+- tapOn:
+    text: "Actualizar saldo"
+    optional: true
+- extendedWaitUntil:
+    visible: "BALANCE DISPONIBLE"
+    timeout: 10000
+- tapOn: "Volver"
+- extendedWaitUntil:
+    visible: "Perfil y acceso|Configuración"
+    timeout: 15000
+- tapOn:
+    point: "18%,93%"
+- extendedWaitUntil:
+    visible: "bunz'in|Mapa|Buscar negocio.*"
+    timeout: 15000

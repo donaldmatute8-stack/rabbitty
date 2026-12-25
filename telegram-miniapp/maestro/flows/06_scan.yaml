@@ -1,0 +1,39 @@
+# Escáner y Mi Código. En simulador no hay cámara: se valida el fallback y el QR propio.
+# Requiere sesión iniciada (correr después de 01_login_rabbitter).
+appId: com.rabbitty.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Don.t Allow|No permitir|No Permitir|bunz'in|Mapa|RABBITTY PASS|SALDO ACUMULADO|Saltar por ahora|Ahora no"
+    timeout: 20000
+- runFlow: subflows/dismiss_overlays.yaml
+- extendedWaitUntil:
+    visible: "Buscar negocio, café, corte.*|bunz'in"
+    timeout: 15000
+- tapOn:
+    point: "60%,93%"
+- extendedWaitUntil:
+    visible: "MI CÓDIGO|Código QR de Rabbitty"
+    timeout: 15000
+- assertVisible: "Código QR de Rabbitty"
+- assertVisible: "Apple Review|@applereview|@.*"
+- assertVisible: "Compartir"
+- tapOn: "Escanear"
+- extendedWaitUntil:
+    visible: "Apunta al código QR|No hay cámara trasera disponible"
+    timeout: 15000
+- assertVisible: "Usar código de 6 dígitos|Elegir una foto"
+- assertVisible: "No hay cámara trasera disponible|Apunta al código QR|Usar escáner básico"
+- tapOn:
+    text: "Cerrar"
+    optional: true
+- tapOn:
+    text: "Volver a Mi Código"
+    optional: true
+- extendedWaitUntil:
+    visible: "MI CÓDIGO|Código QR de Rabbitty"
+    timeout: 10000
+- tapOn: "Volver"
+- extendedWaitUntil:
+    visible: "bunz'in|Mapa|Buscar negocio.*"
+    timeout: 15000

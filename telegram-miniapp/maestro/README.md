@@ -5,9 +5,17 @@ Corren en **staging local** (no producción):
 1. Next en localhost con la rama Neon `staging` y Stripe test:
    `.env.staging.local` (ignorado por git) → `npx next build` y `npx next start -p 3100`.
 2. Admin local contra la misma rama Neon (`apps/admin`, `:3200`) para las lecturas
-   internas del feed Bunz (`PAY_INTERNAL_URL=http://localhost:3200/api/internal/pay`).
-   **Importante:** el admin local debe tener `RABBITTY_MINIAPP_URL=http://localhost:3100`
-   (nunca la URL de producción) y `OPS_SELF_SCHEDULE=off`.
+   internas del feed Bunz y para `/api/internal/pay`:
+   `PAY_INTERNAL_URL=http://localhost:3200/api/internal/pay`.
+   **Aislamiento obligatorio del admin local:**
+   - `RABBITTY_MINIAPP_URL=http://localhost:3100` (nunca `app.rabbitty.me`)
+   - `RABBITTY_API_SECRET` compartido con el app staging
+   - `OPS_SELF_SCHEDULE=off`, `RESEND_API_KEY` vacío, llaves Stripe test.
+   En el app staging, tras cambiar variables `NEXT_PUBLIC_*` hay que **rebuild**:
+   `NEXT_PUBLIC_API_URL` y `NEXT_PUBLIC_ADMIN_API_URL` →
+   `http://localhost:3200/api/trpc`, `NEXT_PUBLIC_ADMIN_URL=http://localhost:3200`,
+   `INTERNAL_RATING_URL=http://localhost:3200/api/internal/rating` y
+   `NEXT_PUBLIC_CENTRIFUGO_URL` vacío.
 3. App iOS del simulador apuntando a `http://localhost:3100`:
    `CAPACITOR_SERVER_URL=http://localhost:3100 npx cap sync ios` + `xcodebuild` (simulador).
 4. Ejecutar:
@@ -17,7 +25,12 @@ Corren en **staging local** (no producción):
    maestro -p ios --device <UDID> test maestro/flows/03_notifications.yaml
    maestro -p ios --device <UDID> test maestro/flows/04_business_menu.yaml
    maestro -p ios --device <UDID> test maestro/flows/05_profile.yaml
+   maestro -p ios --device <UDID> test maestro/flows/06_scan.yaml
+   maestro -p ios --device <UDID> test maestro/flows/07_order_checkout.yaml
+   maestro -p ios --device <UDID> test maestro/flows/08_wallet.yaml
    ```
+   Si el driver iOS no arranca a tiempo (`iOS driver not ready in time`), reintentar o
+   exportar `MAESTRO_DRIVER_STARTUP_TIMEOUT=180`.
 
 Cuentas demo (OTP fijo `123456`): `appreview@rabbitty.me` (Rabbitter) y `tester@rabbitty.me` (negocio).
 
@@ -28,12 +41,24 @@ Cuentas demo (OTP fijo `123456`): `appreview@rabbitty.me` (Rabbitter) y `tester@
 | `01_login_rabbitter` | Login completo con Rabbitter demo hasta `RABBITTY PASS` (clearState) | pasa |
 | `02_home_smoke` | Home logueado: `bunz'in`, Mapa, buscador | pasa |
 | `03_notifications` | Bandeja de notificaciones y regreso al home | pasa |
-| `04_business_menu` | Detalle de `Café Prueba`, estado, `% BUNZ` y menú | pasa |
+| `04_business_menu` | Detalle de negocio de prueba, estado, `% BUNZ` y menú | pasa |
 | `05_profile` | Perfil: progreso, billetera y accesos de cuenta | pasa |
+| `06_scan` | `Mi Código` (QR, `@applereview`), `Escanear` y fallback sin cámara en simulador | pasa |
+| `07_order_checkout` | Menú → producto → carrito → pagar en caja → pedido recibido → seguimiento | pasa |
+| `08_wallet` | Saldo Bunz, identificador, `Recibir`/`Enviar`, últimas transacciones | pasa |
 
 Los subflujos en `subflows/` descartan diálogos nativos de iOS (ubicación/notificaciones,
 cuyo prompt puede encolarse detrás de overlays web), el modal `Rabbitty Mood` y el aviso
 de email. `01` usa `clearState: true`; los demás asumen sesión iniciada.
 
-Los negocios `Café Prueba` y `Restaurante Prueba` se siembran solo en la rama Neon
-`staging` (APROBADOS, no sandbox, 10 % Bunz, catálogo clonado de 626 y horario abierto).
+`07_order_checkout` crea una orden `PENDING_PAYMENT` en la rama Neon `staging`; no cobra.
+
+## Datos de staging local
+
+- Negocios `Café Prueba` y `Restaurante Prueba` (APROBADOS, no sandbox, 10 % Bunz, catálogo
+  clonado de 626, horario `00:00–23:59`), con filas en `bunz_economic_limits` del piloto.
+- `Restaurante Prueba` tiene una `FLASH_OFFER` de prueba (25 %), cuenta MCCE activa y un
+  staff de caja local para abrir turno en el admin (`tester@rabbitty.me`, PIN de staging).
+- La validación POS administrativa se hizo con `cashShifts.open` + `pos.directCheckout`
+  (`settleExistingItems: true`) y snapshot con
+  `DOCS/OPS/herramientas/snapshot-bunz-cycle.ts` contra la URI de staging.
