@@ -1,0 +1,64 @@
+# Lista de deseos: agregar un deseo y quitarlo (deja staging limpio).
+# Requiere sesión iniciada (correr después de 01_login_rabbitter).
+appId: com.rabbitty.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Don.t Allow|No permitir|No Permitir|bunz'in|Mapa|RABBITTY PASS|SALDO ACUMULADO|Saltar por ahora|Ahora no"
+    timeout: 20000
+- runFlow: subflows/dismiss_overlays.yaml
+- extendedWaitUntil:
+    visible: "Buscar negocio, café, corte.*|bunz'in"
+    timeout: 15000
+- tapOn:
+    point: "82%,93%"
+- extendedWaitUntil:
+    visible: "Perfil y acceso|Configuración|Billetera|Membresías|Cupones|Mi lista de deseos|RECIBIDOS|SALDO DISPONIBLE"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      text: ".*Mi lista de deseos.*"
+    direction: DOWN
+    timeout: 15000
+- tapOn: ".*Mi lista de deseos.*"
+- extendedWaitUntil:
+    visible: "Mi lista de deseos"
+    timeout: 15000
+- tapOn:
+    text: "Agregar mi primer deseo|Agregar otro deseo"
+- extendedWaitUntil:
+    visible: "Nuevo deseo"
+    timeout: 10000
+- tapOn: "¿Qué se te antoja.*"
+- inputText: "Cafe de prueba Maestro"
+- tapOn: "Nuevo deseo"
+- extendedWaitUntil:
+    visible: "Agregar a mi lista"
+    timeout: 10000
+- tapOn: "Agregar a mi lista"
+- extendedWaitUntil:
+    visible: "Cafe de prueba Maestro"
+    timeout: 15000
+- assertVisible: "Cafe de prueba Maestro"
+- tapOn:
+    text: "Quitar deseo"
+    index: 0
+- extendedWaitUntil:
+    notVisible: "Cafe de prueba Maestro"
+    timeout: 15000
+- tapOn:
+    text: "Volver"
+    optional: true
+- extendedWaitUntil:
+    visible: "Perfil y acceso|Configuración|Billetera|Membresías|Cupones|Mi lista de deseos|RECIBIDOS|SALDO DISPONIBLE"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      text: "Perfil y acceso"
+    direction: UP
+    timeout: 10000
+- tapOn:
+    point: "18%,93%"
+- extendedWaitUntil:
+    visible: "bunz'in|Mapa|Buscar negocio.*"
+    timeout: 15000

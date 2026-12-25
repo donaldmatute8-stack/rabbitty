@@ -61,6 +61,9 @@ pasa. Aun así, el predeploy de `rabbitty-admin` debe correr `db:predeploy`
 5. Confirmar llaves live de Stripe/Connect, `STRIPE_WEBHOOK_SECRET` de
    producción y webhooks configurados (Your account + Connected accounts).
 6. Revisar límite Railway (soft $20/hard $30) y que no haya builds automáticos.
+7. **Agregar `OPS_READONLY_TOKEN`** en Railway `rabbitty-admin` (token dedicado
+   read-only para `/api/internal/ops-status` y el vigía 24/7; no reutilizar
+   `CRON_SECRET`). Ver `OPERACION-VIGIA-24-7-Y-CHECKS.md`.
 
 ## 4. Orden de despliegue (cuando se autorice)
 

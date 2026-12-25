@@ -33,6 +33,9 @@ Corren en **staging local** (no producción):
    maestro -p ios --device <UDID> test maestro/flows/11_map.yaml
    maestro -p ios --device <UDID> test maestro/flows/12_benefits.yaml
    maestro -p ios --device <UDID> test maestro/flows/13_pay_with_bunz.yaml
+   maestro -p ios --device <UDID> test maestro/flows/14_profile_sections.yaml
+   maestro -p ios --device <UDID> test maestro/flows/15_wishlist_add.yaml
+   maestro -p ios --device <UDID> test maestro/flows/16_chat_bunzy.yaml
    ```
    Si el driver iOS no arranca a tiempo (`iOS driver not ready in time`), reintentar o
    exportar `MAESTRO_DRIVER_STARTUP_TIMEOUT=180`.
@@ -56,6 +59,9 @@ Cuentas demo (OTP fijo `123456`): `appreview@rabbitty.me` (Rabbitter) y `tester@
 | `11_map` | Mapa / Freehands: carga, búsqueda, GPS/SPOTS y regreso al feed | pasa |
 | `12_benefits` | Membresías (pase activo, `Abrir pase`) y cupones (reservas/certificados) | pasa |
 | `13_pay_with_bunz` | Pedido pagado con Bunz: descuenta saldo y stock, deja pago `BUNZ` y orden `PAID` | pasa |
+| `14_profile_sections` | Referidos, Historial, Logros y Seguridad del perfil | pasa |
+| `15_wishlist_add` | Agregar un deseo a la lista y quitarlo (deja staging limpio) | pasa |
+| `16_chat_bunzy` | Abrir chat de Bunzy desde home y volver al listado de chats | pasa |
 
 Los subflujos en `subflows/` descartan diálogos nativos de iOS (ubicación/notificaciones,
 cuyo prompt puede encolarse detrás de overlays web), el modal `Rabbitty Mood` y el aviso

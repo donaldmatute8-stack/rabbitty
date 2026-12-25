@@ -1,0 +1,99 @@
+# Secciones del perfil: referidos, historial, logros y seguridad (solo lectura).
+# Requiere sesión iniciada (correr después de 01_login_rabbitter).
+appId: com.rabbitty.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Don.t Allow|No permitir|No Permitir|bunz'in|Mapa|RABBITTY PASS|SALDO ACUMULADO|Saltar por ahora|Ahora no"
+    timeout: 20000
+- runFlow: subflows/dismiss_overlays.yaml
+- extendedWaitUntil:
+    visible: "Buscar negocio, café, corte.*|bunz'in"
+    timeout: 15000
+- tapOn:
+    point: "82%,93%"
+- extendedWaitUntil:
+    visible: "Perfil y acceso|Configuración|Billetera|Membresías|Cupones|Mi lista de deseos|RECIBIDOS|SALDO DISPONIBLE"
+    timeout: 15000
+
+# Referidos
+- scrollUntilVisible:
+    element:
+      text: ".*Invitar amigos.*"
+    direction: DOWN
+    timeout: 15000
+- tapOn: ".*Invitar amigos.*"
+- extendedWaitUntil:
+    visible: "Programa de referidos|Invita y Gana"
+    timeout: 15000
+- assertVisible: "Invita y Gana"
+- tapOn:
+    text: "Volver"
+    optional: true
+- extendedWaitUntil:
+    visible: "Perfil y acceso|Configuración|Billetera|Membresías|Cupones|Mi lista de deseos|RECIBIDOS|SALDO DISPONIBLE"
+    timeout: 15000
+
+# Historial
+- scrollUntilVisible:
+    element:
+      text: ".*Historial.*Movimientos y tickets.*"
+    direction: DOWN
+    timeout: 15000
+- tapOn: ".*Historial.*Movimientos y tickets.*"
+- extendedWaitUntil:
+    visible: "Tu actividad|Sin actividad"
+    timeout: 15000
+- assertVisible: "Tu actividad|Sin actividad"
+- tapOn:
+    text: "Volver"
+    optional: true
+- extendedWaitUntil:
+    visible: "Perfil y acceso|Configuración|Billetera|Membresías|Cupones|Mi lista de deseos|RECIBIDOS|SALDO DISPONIBLE"
+    timeout: 15000
+
+# Logros y Misiones
+- scrollUntilVisible:
+    element:
+      text: ".*Logros y Misiones.*"
+    direction: DOWN
+    timeout: 15000
+- tapOn: ".*Logros y Misiones.*"
+- extendedWaitUntil:
+    visible: "Identidad y Logros|Nivel"
+    timeout: 15000
+- assertVisible: "Identidad y Logros|Nivel"
+- tapOn:
+    text: "Volver"
+    optional: true
+- extendedWaitUntil:
+    visible: "Perfil y acceso|Configuración|Billetera|Membresías|Cupones|Mi lista de deseos|RECIBIDOS|SALDO DISPONIBLE"
+    timeout: 15000
+
+# Seguridad y Privacidad
+- scrollUntilVisible:
+    element:
+      text: ".*Seguridad y Privacidad.*"
+    direction: DOWN
+    timeout: 15000
+- tapOn: ".*Seguridad y Privacidad.*"
+- extendedWaitUntil:
+    visible: "Tu cuenta protegida|Cerrar sesión en este dispositivo|Seguridad y Privacidad"
+    timeout: 15000
+- assertVisible: "Cerrar sesión en este dispositivo|Tu cuenta protegida"
+- tapOn:
+    text: "Volver"
+    optional: true
+- extendedWaitUntil:
+    visible: "Perfil y acceso|Configuración|Billetera|Membresías|Cupones|Mi lista de deseos|RECIBIDOS|SALDO DISPONIBLE"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      text: "Perfil y acceso"
+    direction: UP
+    timeout: 10000
+- tapOn:
+    point: "18%,93%"
+- extendedWaitUntil:
+    visible: "bunz'in|Mapa|Buscar negocio.*"
+    timeout: 15000

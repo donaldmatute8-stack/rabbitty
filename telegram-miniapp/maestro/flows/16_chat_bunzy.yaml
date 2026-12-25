@@ -1,0 +1,31 @@
+# Abrir el chat de Bunzy desde el home y regresar al listado de chats (sin enviar mensajes/LLM).
+# Requiere sesión iniciada (correr después de 01_login_rabbitter).
+appId: com.rabbitty.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Don.t Allow|No permitir|No Permitir|bunz'in|Mapa|RABBITTY PASS|SALDO ACUMULADO|Saltar por ahora|Ahora no"
+    timeout: 20000
+- runFlow: subflows/dismiss_overlays.yaml
+- extendedWaitUntil:
+    visible: "Buscar negocio, café, corte.*|bunz'in"
+    timeout: 15000
+- tapOn:
+    text: "Hablar con Bunzy"
+- extendedWaitUntil:
+    visible: "Entendido|Bunzy IA en línea|Mensaje para Bunzy.*|Abrir Bunzy|Chats"
+    timeout: 20000
+- tapOn:
+    text: "Entendido"
+    optional: true
+- extendedWaitUntil:
+    visible: "Bunzy IA en línea|Mensaje para Bunzy.*|Abrir Bunzy|Chats|Nuevo chat"
+    timeout: 15000
+- assertVisible: "Bunzy IA en línea|Mensaje para Bunzy.*|Abrir Bunzy|Chats|Nuevo chat"
+- tapOn:
+    text: "Volver"
+    optional: true
+- extendedWaitUntil:
+    visible: "Abrir Bunzy|Chats|Nuevo chat"
+    timeout: 15000
+- assertVisible: "Abrir Bunzy|Chats|Nuevo chat"
