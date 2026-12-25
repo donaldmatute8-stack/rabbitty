@@ -1,0 +1,50 @@
+# Membresías y cupones del Rabbitter (pases y certificados).
+# Requiere sesión iniciada (correr después de 01_login_rabbitter).
+appId: com.rabbitty.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Don.t Allow|No permitir|No Permitir|bunz'in|Mapa|RABBITTY PASS|SALDO ACUMULADO|Saltar por ahora|Ahora no"
+    timeout: 20000
+- runFlow: subflows/dismiss_overlays.yaml
+- extendedWaitUntil:
+    visible: "Buscar negocio, café, corte.*|bunz'in"
+    timeout: 15000
+- tapOn:
+    point: "82%,93%"
+- extendedWaitUntil:
+    visible: "Perfil y acceso|Configuración"
+    timeout: 15000
+- tapOn: "Mis Membresías Pases y beneficios"
+- extendedWaitUntil:
+    visible: "Mis Membresías"
+    timeout: 15000
+- assertVisible: "Mis pases"
+- assertVisible: "Demo App Review|Rabbitty"
+- assertVisible: ".*Abrir pase.*"
+- tapOn:
+    text: "Volver"
+    optional: true
+- extendedWaitUntil:
+    visible: "Perfil y acceso|Configuración"
+    timeout: 15000
+- tapOn:
+    text: "Cupones"
+    index: 0
+- extendedWaitUntil:
+    visible: "Tus beneficios|MIS CUPONES"
+    timeout: 15000
+- assertVisible: "Mis Cupones"
+- assertVisible: "RESERVAS|CERTIFICADOS"
+- assertVisible: "Sin Cupones|No tienes reservas activas.*"
+- tapOn:
+    text: "Volver"
+    optional: true
+- extendedWaitUntil:
+    visible: "Perfil y acceso|Configuración"
+    timeout: 15000
+- tapOn:
+    point: "18%,93%"
+- extendedWaitUntil:
+    visible: "bunz'in|Mapa|Buscar negocio.*"
+    timeout: 15000

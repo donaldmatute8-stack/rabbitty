@@ -31,6 +31,8 @@ Corren en **staging local** (no producción):
    maestro -p ios --device <UDID> test maestro/flows/09_wishlist.yaml
    maestro -p ios --device <UDID> test maestro/flows/10_settings.yaml
    maestro -p ios --device <UDID> test maestro/flows/11_map.yaml
+   maestro -p ios --device <UDID> test maestro/flows/12_benefits.yaml
+   maestro -p ios --device <UDID> test maestro/flows/13_pay_with_bunz.yaml
    ```
    Si el driver iOS no arranca a tiempo (`iOS driver not ready in time`), reintentar o
    exportar `MAESTRO_DRIVER_STARTUP_TIMEOUT=180`.
@@ -52,12 +54,25 @@ Cuentas demo (OTP fijo `123456`): `appreview@rabbitty.me` (Rabbitter) y `tester@
 | `09_wishlist` | Lista de deseos: estado vacío, `Compartir lista`, `Agregar mi primer deseo` | pasa |
 | `10_settings` | Configuración: push/email, campana y categorías de notificaciones | pasa |
 | `11_map` | Mapa / Freehands: carga, búsqueda, GPS/SPOTS y regreso al feed | pasa |
+| `12_benefits` | Membresías (pase activo, `Abrir pase`) y cupones (reservas/certificados) | pasa |
+| `13_pay_with_bunz` | Pedido pagado con Bunz: descuenta saldo y stock, deja pago `BUNZ` y orden `PAID` | pasa |
 
 Los subflujos en `subflows/` descartan diálogos nativos de iOS (ubicación/notificaciones,
 cuyo prompt puede encolarse detrás de overlays web), el modal `Rabbitty Mood` y el aviso
 de email. `01` usa `clearState: true`; los demás asumen sesión iniciada.
 
 `07_order_checkout` crea una orden `PENDING_PAYMENT` en la rama Neon `staging`; no cobra.
+`13_pay_with_bunz` sí cobra con Bunz en staging (descuenta saldo del Rabbiter demo y stock del
+negocio de prueba); deja orden `PAID`, pago `BUNZ` y asiento `SPEND` en `ledger_entries`.
+
+Cobertura de pagos en staging local:
+- Caja: `07` crea la orden y `pos.directCheckout` del admin la liquida (`CASH`).
+- Bunz: `13` paga dentro de la app (sin cashback, por diseño).
+- Tarjeta / Rabbitty Pay: no hay negocio de prueba con Stripe Connect onboardeado;
+  `/api/pay/capabilities` oculta la tarjeta y `/api/pay/setup` falla cerrado con
+  `409 TENANT_STRIPE_NOT_READY`. Para probar el flujo completo hay que onboardear una
+  cuenta Connect de prueba.
+- El portal de negocio no se muestra en la app nativa (`isNativeApp`); vive en web/TMA/admin.
 
 ## Datos de staging local
 
