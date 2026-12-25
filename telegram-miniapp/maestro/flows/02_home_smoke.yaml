@@ -1,0 +1,12 @@
+# Smoke del home ya logueado (sin clearState): secciones y campana visibles.
+appId: com.rabbitty.app
+---
+- launchApp
+- tapOn:
+    text: "Don.t Allow|No permitir|No Permitir"
+    optional: true
+- extendedWaitUntil:
+    visible: "bunz'in|Mapa|RABBITTY PASS|SALDO ACUMULADO"
+    timeout: 15000
+- assertVisible: "bunz'in|Mapa"
+- assertVisible: "Buscar negocio, café, corte.*"

@@ -1,0 +1,53 @@
+# Login del Rabbitter (cuenta demo App Review: código fijo 123456).
+# Solo lectura: no crea pedidos, no paga, no modifica datos.
+appId: com.rabbitty.app
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    text: "No permitir|No Permitir"
+    optional: true
+- tapOn:
+    text: "Don.t Allow"
+    optional: true
+- extendedWaitUntil:
+    visible: "Inicia sesión|Comenzar Ahora"
+    timeout: 30000
+- tapOn:
+    text: "Don.t Allow"
+    optional: true
+- tapOn:
+    text: "No permitir|No Permitir"
+    optional: true
+- tapOn: "Inicia sesión"
+- extendedWaitUntil:
+    visible: "Celular o correo.*"
+    timeout: 20000
+- tapOn: "Celular o correo.*"
+- inputText: "appreview@rabbitty.me"
+- hideKeyboard
+- tapOn: "Continuar con Código.*"
+- extendedWaitUntil:
+    visible: "No permitir|No Permitir|Don.t Allow|000000"
+    timeout: 20000
+- tapOn:
+    text: "No permitir|No Permitir"
+    optional: true
+- tapOn:
+    text: "Don.t Allow"
+    optional: true
+- extendedWaitUntil:
+    visible: "000000|VERIFICACIÓN OTP"
+    timeout: 20000
+- tapOn: "000000"
+- inputText: "123456"
+- tapOn:
+    text: "No permitir|No Permitir"
+    optional: true
+- tapOn:
+    text: "Don.t Allow"
+    optional: true
+- extendedWaitUntil:
+    visible: "RABBITTY PASS|SALDO ACUMULADO|bunz'in"
+    timeout: 25000
+- assertVisible: "RABBITTY PASS|SALDO ACUMULADO|bunz'in"

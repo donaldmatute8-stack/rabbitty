@@ -45,3 +45,5 @@ backend-oracle/
 ROADMAP.md
 
 /src/generated/prisma
+
+ios/DerivedData-Staging/
