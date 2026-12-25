@@ -230,7 +230,7 @@ export default function BusinessMarketplacePage() {
               href={uber.merchantUrl}
               target="_blank"
               rel="noreferrer"
-              className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700"
+              className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-[11px] font-bold text-emerald-700"
             >
               Abrir Uber Eats Manager <ExternalLink className="h-3 w-3" />
             </a>
@@ -261,7 +261,7 @@ export default function BusinessMarketplacePage() {
                 href="https://merchants.ubereats.com"
                 target="_blank"
                 rel="noreferrer"
-                className="font-bold text-emerald-700"
+                className="inline-flex min-h-11 items-center font-bold text-emerald-700"
               >
                 ¿Aún no tienes cuenta?
               </a>
@@ -353,7 +353,7 @@ export default function BusinessMarketplacePage() {
         </div>
         <a
           href="/move"
-          className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-black px-3.5 py-2.5 text-xs font-black text-white"
+          className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-black px-3.5 py-2.5 text-xs font-black text-white"
         >
           Abrir Uber <ExternalLink className="h-3 w-3" />
         </a>

@@ -2,25 +2,45 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Store, Users, Settings, ScanLine, Ticket, ClipboardCheck, CreditCard, BarChart3, ClipboardList, CalendarCheck, Bike } from 'lucide-react';
+import {
+  Store,
+  Users,
+  Settings,
+  ScanLine,
+  Ticket,
+  ClipboardCheck,
+  CreditCard,
+  BarChart3,
+  ClipboardList,
+  CalendarCheck,
+  Bike,
+  Megaphone,
+  BookOpen,
+  ShieldCheck,
+  LayoutDashboard,
+  Layers,
+  LogOut,
+} from 'lucide-react';
 import BusinessBottomNav from '@/components/business/BusinessBottomNav';
 import { PlatformBridge } from '@/lib/platform';
+
+type NavItemDef = {
+  id: string;
+  label: string;
+  icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
+  href: string;
+};
+
+type NavGroup = { title: string; items: NavItemDef[] };
 
 export default function BusinessLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  // Modelo del negocio y acceso desde app nativa.
-  // · Web/Telegram: el portal siempre está disponible.
-  // · App nativa: solo para quien tiene negocio (afiliado). Un consumidor vuelve
-  //   a la app. Así el afiliado LITE puede operar desde el teléfono.
   const [model, setModel] = useState<'POS' | 'LITE' | null>(null);
-  // Solo se ofrece "Cobrar con tarjeta" si el negocio puede cobrarla:
-  // capacidad rabbityPay + Stripe Connect. Si no, la opción no existe.
   const [cardAvailable, setCardAvailable] = useState(false);
-  // Citas/servicios: solo si el nicho los declara en sus capacidades.
   const [servicesEnabled, setServicesEnabled] = useState(false);
-  // Guard de rutas condicionales: espera a conocer modelo/capabilities.
   const [capsChecked, setCapsChecked] = useState(false);
+  const [businessName, setBusinessName] = useState('');
 
   useEffect(() => {
     let alive = true;
@@ -37,6 +57,7 @@ export default function BusinessLayout({ children }: { children: React.ReactNode
         if (data?.success && data.business) {
           const isLiteBiz = data.business.participationModel === 'LITE';
           setModel(isLiteBiz ? 'LITE' : 'POS');
+          setBusinessName(String(data.business.name || ''));
           const caps = (data.business.capabilities ?? {}) as Record<string, unknown>;
           setServicesEnabled(caps.services === true);
           if (isLiteBiz) {
@@ -44,9 +65,9 @@ export default function BusinessLayout({ children }: { children: React.ReactNode
               cache: 'no-store',
             })
               .then((r) => r.json())
-              .then((caps) => {
+              .then((c) => {
                 if (!alive) return;
-                setCardAvailable(caps?.methods?.card?.available === true);
+                setCardAvailable(c?.methods?.card?.available === true);
               })
               .catch(() => {})
               .finally(() => {
@@ -60,7 +81,7 @@ export default function BusinessLayout({ children }: { children: React.ReactNode
         if (PlatformBridge.isNative()) router.replace('/');
       })
       .catch(() => {
-        // Sin red no se bloquea la entrada: el portal mostrará el error.
+        /* sin red: la página muestra su error */
       });
     return () => {
       alive = false;
@@ -69,7 +90,7 @@ export default function BusinessLayout({ children }: { children: React.ReactNode
 
   const isLite = model === 'LITE';
 
-  // Rutas que dependen de modelo/capabilities: si no aplican, regresan al panel.
+  // Rutas condicionales por modelo/capabilities → regresan al panel.
   useEffect(() => {
     if (!model || !capsChecked) return;
     const needsCharge = pathname?.startsWith('/business/charge');
@@ -80,111 +101,163 @@ export default function BusinessLayout({ children }: { children: React.ReactNode
     }
   }, [pathname, model, capsChecked, isLite, cardAvailable, servicesEnabled, router]);
 
-  const NAV_ITEMS = [
-    { id: 'dashboard', label: 'Panel Principal', icon: Store, href: '/business' },
-    // Cobro de monto libre con tarjeta: propio de LITE (POS ya tiene su caja).
-    ...(isLite && cardAvailable
-      ? [{ id: 'charge', label: 'Cobrar', icon: CreditCard, href: '/business/charge' }]
-      : []),
-    // Citas/servicios: reutilizable por cualquier nicho que lo declare.
-    ...(servicesEnabled
-      ? [
-          { id: 'services', label: 'Servicios', icon: Ticket, href: '/business/services' },
-          { id: 'agenda', label: 'Agenda', icon: CalendarCheck, href: '/business/agenda' },
-        ]
-      : []),
-    // Módulos de LITE: pedidos (app + agregadores), contabilidad y marketplaces.
-    ...(isLite
-      ? [
-          { id: 'orders', label: 'Pedidos', icon: ClipboardList, href: '/business/orders' },
-          { id: 'ledger', label: 'Contabilidad', icon: BarChart3, href: '/business/accounting' },
-          { id: 'marketplace', label: 'Marketplace', icon: Bike, href: '/business/marketplace' },
-        ]
-      : []),
-    // LITE no tiene caja: el escáner es para dar/canjear puntos, no para cobrar.
+  const navGroups: NavGroup[] = [
     {
-      id: 'scan',
-      label: isLite ? 'Puntos y canjes' : 'Escáner (Caja)',
-      icon: ScanLine,
-      href: '/business/scan',
+      title: 'Principal',
+      items: [
+        { id: 'dashboard', label: 'Inicio', icon: LayoutDashboard, href: '/business' },
+        { id: 'campaigns', label: 'Motor de crecimiento', icon: Megaphone, href: '/business/campaigns' },
+      ],
     },
     {
-      id: 'offers',
-      label: isLite ? 'Ofertas' : 'Ofertas · Stock',
-      icon: Ticket,
-      href: '/business/offers',
+      title: 'Operación',
+      items: [
+        ...(isLite && cardAvailable
+          ? [{ id: 'charge', label: 'Cobrar con tarjeta', icon: CreditCard, href: '/business/charge' }]
+          : []),
+        {
+          id: 'scan',
+          label: isLite ? 'Puntos y canjes' : 'Escáner (Caja)',
+          icon: ScanLine,
+          href: '/business/scan',
+        },
+        { id: 'orders', label: 'Pedidos', icon: ClipboardList, href: '/business/orders' },
+        { id: 'redemptions', label: 'Canjes', icon: ClipboardCheck, href: '/business/redemptions' },
+        { id: 'clients', label: 'Clientes', icon: Users, href: '/business/clients' },
+        ...(servicesEnabled
+          ? [
+              { id: 'services', label: 'Servicios', icon: Ticket, href: '/business/services' },
+              { id: 'agenda', label: 'Agenda', icon: CalendarCheck, href: '/business/agenda' },
+            ]
+          : []),
+        { id: 'pos-shifts', label: 'Turnos POS', icon: ShieldCheck, href: '/business/pos-shifts' },
+        { id: 'marketplace', label: 'Marketplace', icon: Bike, href: '/business/marketplace' },
+      ],
     },
-    { id: 'redemptions', label: 'Canjes', icon: ClipboardCheck, href: '/business/redemptions' },
-    { id: 'clients', label: 'Mis Clientes', icon: Users, href: '/business/clients' },
-    { id: 'settings', label: 'Configuración', icon: Settings, href: '/business/settings' },
+    {
+      title: 'Crecimiento',
+      items: [
+        { id: 'offers', label: 'Ofertas y stock', icon: Layers, href: '/business/offers' },
+        { id: 'campaigns-2', label: 'Campañas', icon: Megaphone, href: '/business/campaigns' },
+      ],
+    },
+    {
+      title: 'Dinero',
+      items: [
+        { id: 'accounting', label: 'Contabilidad', icon: BarChart3, href: '/business/accounting' },
+        { id: 'reports', label: 'Cuadre y reportes', icon: BookOpen, href: '/business/reports' },
+        { id: 'ledger', label: 'Libro', icon: BookOpen, href: '/business/ledger' },
+      ],
+    },
+    {
+      title: 'Configuración',
+      items: [{ id: 'settings', label: 'Ajustes del negocio', icon: Settings, href: '/business/settings' }],
+    },
   ];
 
   return (
-    <div className="flex h-screen" style={{ background: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
-      {/* Sidebar for Desktop */}
+    <div className="bp-shell flex h-screen" style={{ background: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
+      {/* Sidebar escritorio agrupado */}
       <aside
-        className="hidden md:flex flex-col w-64 p-6 shrink-0"
-        style={{ background: 'var(--bg-elevated)', borderRight: '1px solid var(--border-subtle)' }}
+        className="hidden md:flex w-[272px] shrink-0 flex-col border-r"
+        style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
       >
-        <div className="flex items-center gap-3 mb-10">
-          <div className="w-10 h-10 bg-black rounded-xl flex items-center justify-center">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-              <polyline points="9 22 9 12 15 12 15 22"></polyline>
-            </svg>
+        <div className="flex items-center gap-3 px-5 pb-4 pt-5">
+          <div
+            className="flex h-11 w-11 items-center justify-center rounded-2xl"
+            style={{ background: 'var(--rabbitty-pink)', color: '#fff' }}
+          >
+            <Store size={22} />
           </div>
-          <div>
-            <h2 className="text-xl font-black text-(--text-primary) tracking-tight leading-none">Rabbitty</h2>
-            <p className="text-xs text-(--text-muted) font-bold tracking-wide uppercase mt-0.5">Business</p>
+          <div className="min-w-0">
+            <p className="m-0 text-lg font-black leading-none tracking-tight">Rabbitty</p>
+            <p className="m-0 mt-1 text-[12px] font-bold uppercase tracking-[0.14em]" style={{ color: 'var(--text-secondary)' }}>
+              Business
+            </p>
           </div>
         </div>
+        {businessName ? (
+          <div className="mx-5 mb-3 rounded-2xl px-3 py-2.5" style={{ background: 'var(--bg-subtle)' }}>
+            <p className="m-0 truncate text-sm font-black">{businessName}</p>
+            <p className="m-0 mt-0.5 text-[12px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
+              Portal de negocio
+            </p>
+          </div>
+        ) : null}
 
-        <nav className="flex flex-col gap-2 flex-1">
-          {NAV_ITEMS.map((item) => (
-            <NavItem 
-              key={item.id}
-              active={pathname === item.href} 
-              onClick={() => router.push(item.href)} 
-              icon={<item.icon size={20} />} 
-              label={item.label} 
-            />
+        <div className="flex-1 overflow-y-auto px-3 pb-4">
+          {navGroups.map((group) => (
+            <div key={group.title} className="mb-4">
+              <p
+                className="m-0 px-3 pb-1.5 pt-1 text-[11px] font-black uppercase tracking-[0.16em]"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                {group.title}
+              </p>
+              <nav className="flex flex-col gap-1">
+                {group.items.map((item) => (
+                  <NavItem
+                    key={item.id}
+                    active={
+                      item.href === '/business'
+                        ? pathname === '/business'
+                        : Boolean(pathname?.startsWith(item.href))
+                    }
+                    onClick={() => router.push(item.href)}
+                    icon={<item.icon size={19} />}
+                    label={item.label}
+                  />
+                ))}
+              </nav>
+            </div>
           ))}
-        </nav>
+        </div>
 
-        <div className="mt-auto">
-          <button 
+        <div className="border-t p-3" style={{ borderColor: 'var(--border-subtle)' }}>
+          <button
+            type="button"
             onClick={() => router.push('/')}
-            className="flex items-center gap-3 w-full p-3 rounded-xl text-left text-sm font-semibold text-(--text-muted) hover:bg-(--bg-pressed) hover:text-(--text-primary) transition-colors border-none cursor-pointer"
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-bold"
+            style={{ color: 'var(--text-secondary)' }}
           >
-            <span className="text-lg">↩️</span>
-            Modo Usuario
+            <LogOut size={18} /> Modo usuario
           </button>
         </div>
       </aside>
 
-      {/* Main Content Area */}
-      <main className="flex-1 overflow-y-auto relative pb-28 md:pb-0" style={{ background: 'var(--bg-primary)' }}>
+      <main className="relative flex-1 overflow-y-auto pb-28 md:pb-0" style={{ background: 'var(--bg-primary)' }}>
         {children}
       </main>
 
-      {/* Navegación móvil propia del portal (no la del consumidor) */}
       <BusinessBottomNav isLite={isLite} pathname={pathname} />
     </div>
   );
 }
 
-function NavItem({ active, onClick, icon, label }: { active: boolean, onClick: () => void, icon: React.ReactNode, label: string }) {
+function NavItem({
+  active,
+  onClick,
+  icon,
+  label,
+}: {
+  active: boolean;
+  onClick: () => void;
+  icon: React.ReactNode;
+  label: string;
+}) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3 rounded-xl p-3 text-left text-[15px] font-semibold transition-colors"
+      aria-current={active ? 'page' : undefined}
+      className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[15px] font-semibold transition-colors"
       style={{
-        background: active ? 'var(--rabbitty-pink)' : 'transparent',
-        color: active ? '#FFFFFF' : 'var(--text-secondary)',
+        background: active ? 'rgba(233,30,99,0.14)' : 'transparent',
+        color: active ? '#E91E63' : 'var(--text-secondary)',
       }}
     >
-      <span className="flex items-center justify-center w-6 h-6">{icon}</span>
-      {label}
+      <span className="flex items-center justify-center">{icon}</span>
+      <span className="truncate">{label}</span>
     </button>
   );
 }

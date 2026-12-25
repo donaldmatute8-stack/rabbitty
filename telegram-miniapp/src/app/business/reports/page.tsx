@@ -145,6 +145,7 @@ export default function MobileAuditReportPage() {
       >
         <button
           onClick={() => router.back()}
+          aria-label="Volver"
           className="absolute top-4 left-4 w-9 h-9 rounded-full flex items-center justify-center border border-(--border-subtle) bg-(--bg-elevated) text-(--text-primary)"
         >
           <ArrowLeft size={18} />
@@ -178,6 +179,7 @@ export default function MobileAuditReportPage() {
         }
       `}</style>
 
+      <h1 className="sr-only">Cuadre y reporte oficial</h1>
       {/* Top Header */}
       <div
         className="sticky top-0 z-40 flex items-center justify-between px-4 py-3 border-b no-print backdrop-blur-md"
@@ -191,6 +193,7 @@ export default function MobileAuditReportPage() {
             PlatformBridge.hapticFeedback('light');
             router.back();
           }}
+          aria-label="Volver"
           className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
           style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}
         >
@@ -205,6 +208,7 @@ export default function MobileAuditReportPage() {
           <button
             onClick={handleExportJSON}
             title="Descargar JSON"
+            aria-label="Descargar JSON"
             className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
             style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}
           >
@@ -213,6 +217,7 @@ export default function MobileAuditReportPage() {
           <button
             onClick={handlePrint}
             title="Imprimir / PDF"
+            aria-label="Imprimir o guardar PDF"
             className="w-9 h-9 rounded-full flex items-center justify-center bg-[#E91E63] text-white cursor-pointer active:scale-90 transition-transform border-none shadow-sm"
           >
             <Printer size={16} />

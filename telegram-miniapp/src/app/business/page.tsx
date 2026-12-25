@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef } from 'react';
 import { BusinessSignupUnavailable } from '@/features/business/BusinessSignupUnavailable';
-import MobileAffiliateDashboard from '@/features/business/MobileAffiliateDashboard';
+import BusinessDashboard from '@/features/business/BusinessDashboard';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { PlatformBridge } from '@/lib/platform';
 import { clearAffiliateIntent } from '@/lib/affiliateIntent';
@@ -146,6 +146,6 @@ export default function BusinessPage() {
     );
   }
 
-  // Flow 2: Active Business Dashboard (Airbnb-Style Mobile View)
-  return <MobileAffiliateDashboard business={business} telegramId={user?.telegramId || ''} />;
+  // Flow 2: Dashboard del negocio (sistema visual v2)
+  return <BusinessDashboard business={business} />;
 }

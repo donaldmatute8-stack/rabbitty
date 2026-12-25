@@ -1,13 +1,16 @@
 # Plan de rediseño UX/UI — Portal de Negocio y sistema visual
 
-> **Estado: PLANIFICACIÓN — Fase 0 ejecutada y Fase 1 iniciada; rediseño
-> visual completo pendiente (fase final).**
+> **Estado: Fases 0, 1 y 2 del PORTAL DE NEGOCIO ejecutadas (2026-12-25).
+> Rediseño visual de app consumidor/admin/landing queda como fase posterior.**
 > Fecha: 2026-12-25. Este plan aterriza el mapa/auditoría de
-> `Docs/OPS/MAPA-PORTAL-NEGOCIO-Y-REDISENO.md` y respeta la decisión de dejar
-> el proceso visual al último.
-> Avance: `BusinessBottomNav` propio, shell/guards, y pantallas Clientes y
-> Configuración ya usan bloques/tipografía grande; el resto de pantallas sigue
-> pendiente de la Fase 2. No se ha ejecutado el rediseño visual completo.
+> `Docs/OPS/MAPA-PORTAL-NEGOCIO-Y-REDISENO.md`.
+> Ejecutado: `business-portal.css` + `BusinessUI`, shell responsive con sidebar
+> agrupado y `BusinessBottomNav`, dashboard nuevo, hub `/business/more`,
+> `/business/campaigns`, `/business/ledger`, Clientes, Configuración y pase
+> visual global sobre Ofertas/Pedidos/Contabilidad/Reportes/Escáner/Turnos/
+> Marketplace/Canjes. Smoke reproducible: `scripts/portal-smoke.mjs`.
+> Pendiente: rediseño visual de la app consumidor/admin/landing (fuera de este
+> portal) y validación con usuarios reales.
 
 ## 1. Objetivo y principios
 

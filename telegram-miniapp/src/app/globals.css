@@ -1,6 +1,7 @@
 @import "../styles/tokens.css";
 @import "../styles/animations.css";
 @import "tailwindcss";
+@import "../styles/business-portal.css";
 @source "../";
 
 html {
