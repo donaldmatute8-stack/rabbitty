@@ -3,7 +3,6 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@rabbitty/auth";
 import { DashboardClientWrapper } from "../../components/DashboardClientWrapper";
-import { InAppNotificationsBanner } from "../../components/InAppNotificationsBanner";
 import { OnboardingGate } from "../../components/OnboardingGate";
 import { BusinessConsentGate } from "../../components/BusinessConsentGate";
 import { getEnv } from "@/env";
@@ -82,7 +81,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <DashboardClientWrapper>
-      <InAppNotificationsBanner />
       <OnboardingGate>{children}</OnboardingGate>
       {/* Aceptación del afiliado: bloquea hasta aceptar la versión vigente. */}
       <BusinessConsentGate />

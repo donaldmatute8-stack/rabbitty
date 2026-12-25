@@ -10,7 +10,7 @@ import { SandboxBanner } from "./SandboxBanner";
 import { trpc } from "../lib/trpc-client";
 import { toast } from "@rabbitty/ui";
 import Link from "next/link";
-import { TerminalSquare, TabletSmartphone, Smartphone, MessageSquare, X, Sparkles, RotateCw, CreditCard, Eye, Megaphone, LifeBuoy } from "lucide-react";
+import { TerminalSquare, TabletSmartphone, Smartphone, MessageSquare, X, Sparkles, RotateCw, CreditCard, Eye, Megaphone, LifeBuoy, Bell } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { ScannerPairModal } from "./ScannerPairModal";
 import ReadinessBar from "./ReadinessBar";
@@ -59,7 +59,7 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
   });
 
   const [chatDrawerOpen, setChatDrawerOpen] = useState(false);
-  const [drawerTab, setDrawerTab] = useState<"bunzy" | "official" | "customers" | "support">("bunzy");
+  const [drawerTab, setDrawerTab] = useState<"bunzy" | "official" | "customers" | "support" | "notices">("bunzy");
   // H-CHAT-TRUTH: la apertura ya NO escribe en localStorage — el visto bueno
   // vive en la DB (mutation markRead del server).
   const [activeCustomerChat, setActiveCustomerChat] = useState<string | null>(null);
@@ -93,6 +93,14 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
   const [isTablet, setIsTablet] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const utils = trpc.useUtils();
+  const { data: inAppNotifications, refetch: refetchInApp } = trpc.inAppNotifications.list.useQuery(undefined, {
+    refetchInterval: 60_000,
+    retry: false,
+  });
+  const markNotificationRead = trpc.inAppNotifications.markRead.useMutation({
+    onSuccess: () => void refetchInApp(),
+  });
+  const noticesUnread = (inAppNotifications ?? []).filter((n) => !n.isRead).length;
 
   // Detect breakpoint on mount and resize
   useEffect(() => {
@@ -455,12 +463,12 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
                 >
                   <span className="text-sm">🐰</span>
                   <span className="font-extrabold tracking-wide">Bunzy</span>
-                  {totalChatUnread > 0 && (
+                  {totalChatUnread + noticesUnread > 0 && (
                     <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-pink-500 px-1 text-[10px] font-black text-white shadow-lg z-10">
-                      {totalChatUnread}
+                      {totalChatUnread + noticesUnread}
                     </span>
                   )}
-                  {totalChatUnread > 0 && (
+                  {totalChatUnread + noticesUnread > 0 && (
                     <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
                       <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-pink-500"></span>
@@ -559,7 +567,7 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
                     </div>
 
                     {/* Sub-tabs Bunzy Co-Pilot vs Chats Clientes */}
-                    <div className="grid grid-cols-4 p-1 bg-black/60 rounded-xl border border-white/10 gap-1">
+                    <div className="grid grid-cols-5 p-1 bg-black/60 rounded-xl border border-white/10 gap-1">
                       <button
                         onClick={() => {
                           setDrawerTab("bunzy");
@@ -627,11 +635,77 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
                           </span>
                         )}
                       </button>
+                      <button
+                        onClick={() => {
+                          setDrawerTab("notices");
+                          setActiveCustomerChat(null);
+                        }}
+                        className={`relative py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
+                          drawerTab === "notices"
+                            ? "bg-amber-500 text-white shadow-md shadow-amber-500/25"
+                            : "text-gray-400 hover:text-white"
+                        }`}
+                      >
+                        <Bell size={12} /> Avisos
+                        {noticesUnread > 0 && (
+                          <span className="absolute -right-0.5 -top-1 rounded-full bg-amber-500 px-1.5 py-0.5 text-[8px] font-black text-white">
+                            {noticesUnread}
+                          </span>
+                        )}
+                      </button>
                     </div>
                   </div>
 
                   {/* Body Content */}
                   <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                    {drawerTab === "notices" && (
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <p className="m-0 text-xs font-black uppercase tracking-wider text-amber-300">Avisos para ti</p>
+                          {noticesUnread > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                for (const n of (inAppNotifications ?? []).filter((x) => !x.isRead)) {
+                                  markNotificationRead.mutate({ id: n.id });
+                                }
+                              }}
+                              className="border-0 bg-transparent p-0 text-[10px] font-bold text-amber-300 hover:text-amber-200 cursor-pointer"
+                            >
+                              Marcar todas leídas
+                            </button>
+                          )}
+                        </div>
+                        {(!inAppNotifications || inAppNotifications.length === 0) && (
+                          <p className="m-0 text-xs text-gray-500">Sin avisos por ahora.</p>
+                        )}
+                        {(inAppNotifications ?? []).map((n) => (
+                          <div
+                            key={n.id}
+                            className={`rounded-2xl border p-3 ${n.isRead ? "border-white/10 bg-white/[0.03]" : "border-amber-400/40 bg-amber-500/10"}`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <p className="m-0 text-xs font-black text-white">{n.title}</p>
+                                <p className="m-0 mt-1 whitespace-pre-line text-[11px] leading-relaxed text-gray-300">{n.message}</p>
+                                <p className="m-0 mt-1 text-[9px] text-gray-500">
+                                  {new Date(n.createdAt ?? Date.now()).toLocaleDateString("es-MX", { day: "2-digit", month: "short" })}
+                                </p>
+                              </div>
+                              {!n.isRead && (
+                                <button
+                                  type="button"
+                                  onClick={() => markNotificationRead.mutate({ id: n.id })}
+                                  className="shrink-0 rounded-lg bg-white/10 px-2 py-1 text-[9px] font-bold text-white hover:bg-white/20 cursor-pointer border-0"
+                                >
+                                  Entendido
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     {drawerTab === "bunzy" && (
                       <div className="flex flex-col h-full justify-between space-y-4">
                         <div className="flex justify-end">
