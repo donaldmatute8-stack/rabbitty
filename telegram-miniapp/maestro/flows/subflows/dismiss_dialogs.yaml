@@ -1,0 +1,15 @@
+# Descarta diálogos nativos de iOS si están presentes (ubicación/notificaciones).
+# Se invoca con `runFlow` después de cada transición que pueda dispararlos.
+appId: com.rabbitty.app
+---
+- runFlow:
+    when:
+      visible: "Don.t Allow"
+    commands:
+      - tapOn: "Don.t Allow"
+- runFlow:
+    when:
+      visible: "No permitir|No Permitir"
+    commands:
+      - tapOn:
+          text: "No permitir|No Permitir"

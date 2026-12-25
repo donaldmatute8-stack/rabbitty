@@ -1,0 +1,28 @@
+# Notificaciones in-app: desde el home hasta la bandeja y regreso.
+# Requiere sesión iniciada (correr después de 01_login_rabbitter).
+appId: com.rabbitty.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Don.t Allow|No permitir|No Permitir|bunz'in|Mapa|RABBITTY PASS|SALDO ACUMULADO|Saltar por ahora|Ahora no"
+    timeout: 20000
+- runFlow: subflows/dismiss_overlays.yaml
+- extendedWaitUntil:
+    visible: ".*notificaciones.*|Buscar negocio.*"
+    timeout: 15000
+- tapOn:
+    text: ".*notificaciones no le.das.*|Notificaciones"
+- runFlow: subflows/dismiss_dialogs.yaml
+- extendedWaitUntil:
+    visible: "Ajustes de notificaciones"
+    timeout: 15000
+- assertVisible: "Notificaciones"
+- assertVisible: "Ajustes de notificaciones"
+- assertVisible: "Todo al día|Ofertas, recompensas y actividad de tu cuenta"
+- assertVisible: "Bunzy.*deseos.*|.*lista de deseos.*"
+- tapOn:
+    text: "Volver"
+    optional: true
+- extendedWaitUntil:
+    visible: "bunz'in|Mapa|Buscar negocio.*"
+    timeout: 15000

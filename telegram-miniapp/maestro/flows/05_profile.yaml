@@ -1,0 +1,29 @@
+# Perfil del Rabbitter: progreso, billetera y accesos de cuenta.
+# Requiere sesión iniciada (correr después de 01_login_rabbitter).
+appId: com.rabbitty.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Don.t Allow|No permitir|No Permitir|bunz'in|Mapa|RABBITTY PASS|SALDO ACUMULADO|Saltar por ahora|Ahora no"
+    timeout: 20000
+- runFlow: subflows/dismiss_overlays.yaml
+- extendedWaitUntil:
+    visible: "Buscar negocio, café, corte.*|bunz'in"
+    timeout: 15000
+- tapOn:
+    point: "82%,93%"
+- runFlow: subflows/dismiss_dialogs.yaml
+- extendedWaitUntil:
+    visible: "Perfil y acceso|Configuración"
+    timeout: 15000
+- assertVisible: "Perfil"
+- assertVisible: "Perfil y acceso"
+- assertVisible: "Configuración"
+- assertVisible: "PROGRESO DE MADRIGUERA|SALDO DISPONIBLE"
+- assertVisible: "Ver billetera|Billetera"
+- assertVisible: "MI CUENTA|Mi Billetera|Mi lista de deseos"
+- tapOn:
+    point: "18%,93%"
+- extendedWaitUntil:
+    visible: "bunz'in|Mapa|Buscar negocio.*"
+    timeout: 15000

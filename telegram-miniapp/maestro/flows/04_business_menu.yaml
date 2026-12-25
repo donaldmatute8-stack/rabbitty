@@ -1,0 +1,35 @@
+# Detalle de negocio de prueba (Café Prueba) y su menú.
+# Requiere sesión iniciada (correr después de 01_login_rabbitter).
+appId: com.rabbitty.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Don.t Allow|No permitir|No Permitir|bunz'in|Mapa|RABBITTY PASS|SALDO ACUMULADO|Saltar por ahora|Ahora no"
+    timeout: 20000
+- runFlow: subflows/dismiss_overlays.yaml
+- extendedWaitUntil:
+    visible: "Buscar negocio, café, corte.*|bunz'in"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      text: "Café Prueba"
+    direction: DOWN
+    timeout: 15000
+- scroll
+- tapOn:
+    text: "Abrir"
+    index: 0
+- runFlow: subflows/dismiss_dialogs.yaml
+- extendedWaitUntil:
+    visible: "Volver atrás"
+    timeout: 15000
+- assertVisible: "Café Prueba|Restaurante Prueba|626 CAFE"
+- assertVisible: "ABIERTO|CERRADO"
+- assertVisible: "\\+.*% BUNZ|% BUNZ|Devuelve"
+- assertVisible: "Menú"
+- assertVisible: "Buscar platillo, bebida o servicio.*"
+- assertVisible: "BEBIDAS CALIENTES|Todos \\(\\d+\\)|Catálogo en sincronización"
+- tapOn: "Volver atrás"
+- extendedWaitUntil:
+    visible: "Café Prueba|bunz'in|Mapa|Buscar negocio, café, corte.*"
+    timeout: 15000

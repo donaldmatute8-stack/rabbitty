@@ -1,0 +1,23 @@
+# Descarta overlays de la app: diálogos nativos, Mood y aviso de email.
+# Los prompts nativos pueden encolarse detrás de los overlays web, por eso se
+# reintenta al final.
+appId: com.rabbitty.app
+---
+- runFlow: dismiss_dialogs.yaml
+- runFlow:
+    when:
+      visible: "Saltar por ahora"
+    commands:
+      - tapOn: "Saltar por ahora"
+- runFlow:
+    when:
+      visible: "Ahora no"
+    commands:
+      - tapOn: "Ahora no"
+- runFlow:
+    when:
+      visible: "Cerrar"
+    commands:
+      - tapOn: "Cerrar"
+- runFlow: dismiss_dialogs.yaml
+- runFlow: dismiss_dialogs.yaml

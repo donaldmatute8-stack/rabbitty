@@ -4,22 +4,21 @@ appId: com.rabbitty.app
 ---
 - launchApp:
     clearState: true
-- tapOn:
-    text: "No permitir|No Permitir"
-    optional: true
-- tapOn:
-    text: "Don.t Allow"
-    optional: true
+- extendedWaitUntil:
+    visible: "Don.t Allow|No permitir|No Permitir|Inicia sesión|Comenzar Ahora"
+    timeout: 30000
+- runFlow: subflows/dismiss_dialogs.yaml
 - extendedWaitUntil:
     visible: "Inicia sesión|Comenzar Ahora"
     timeout: 30000
-- tapOn:
-    text: "Don.t Allow"
-    optional: true
-- tapOn:
-    text: "No permitir|No Permitir"
-    optional: true
 - tapOn: "Inicia sesión"
+- runFlow: subflows/dismiss_dialogs.yaml
+- runFlow:
+    when:
+      visible: "Inicia sesión"
+    commands:
+      - tapOn: "Inicia sesión"
+- runFlow: subflows/dismiss_dialogs.yaml
 - extendedWaitUntil:
     visible: "Celular o correo.*"
     timeout: 20000
@@ -28,25 +27,18 @@ appId: com.rabbitty.app
 - hideKeyboard
 - tapOn: "Continuar con Código.*"
 - extendedWaitUntil:
-    visible: "No permitir|No Permitir|Don.t Allow|000000"
+    visible: "Don.t Allow|No permitir|No Permitir|000000|VERIFICACIÓN OTP"
     timeout: 20000
-- tapOn:
-    text: "No permitir|No Permitir"
-    optional: true
-- tapOn:
-    text: "Don.t Allow"
-    optional: true
+- runFlow: subflows/dismiss_dialogs.yaml
 - extendedWaitUntil:
     visible: "000000|VERIFICACIÓN OTP"
     timeout: 20000
 - tapOn: "000000"
 - inputText: "123456"
-- tapOn:
-    text: "No permitir|No Permitir"
-    optional: true
-- tapOn:
-    text: "Don.t Allow"
-    optional: true
+- extendedWaitUntil:
+    visible: "Don.t Allow|No permitir|No Permitir|RABBITTY PASS|SALDO ACUMULADO|bunz'in|Saltar por ahora|Ahora no"
+    timeout: 25000
+- runFlow: subflows/dismiss_overlays.yaml
 - extendedWaitUntil:
     visible: "RABBITTY PASS|SALDO ACUMULADO|bunz'in"
     timeout: 25000

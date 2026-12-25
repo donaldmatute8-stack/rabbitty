@@ -2,9 +2,10 @@
 appId: com.rabbitty.app
 ---
 - launchApp
-- tapOn:
-    text: "Don.t Allow|No permitir|No Permitir"
-    optional: true
+- extendedWaitUntil:
+    visible: "Don.t Allow|No permitir|No Permitir|bunz'in|Mapa|RABBITTY PASS|SALDO ACUMULADO|Saltar por ahora|Ahora no"
+    timeout: 20000
+- runFlow: subflows/dismiss_overlays.yaml
 - extendedWaitUntil:
     visible: "bunz'in|Mapa|RABBITTY PASS|SALDO ACUMULADO"
     timeout: 15000
