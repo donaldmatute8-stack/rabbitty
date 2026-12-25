@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { affiliateCampaigns, ownedBusinesses } from "@/db/schema";
 import { and, eq, desc } from "drizzle-orm";
 import { getAuthenticatedUser } from "@/lib/serverAuth";
+import { resolveBunzMaxPct } from "@rabbitty/api/services/bunzControls";
 import { z } from "zod";
 
 const createCampaignSchema = z.object({
@@ -96,6 +97,16 @@ export async function POST(req: NextRequest) {
 
     if (!business) {
       return NextResponse.json({ error: "Negocio no autorizado" }, { status: 403 });
+    }
+
+    // Tope económico global: una campaña no puede prometer más cashback del
+    // que el motor de emisión está dispuesto a reconocer.
+    const maxPct = resolveBunzMaxPct();
+    if (maxPct != null && rewardPercentage > maxPct) {
+      return NextResponse.json(
+        { error: `El porcentaje de recompensa no puede superar el tope actual (${maxPct}%).` },
+        { status: 400 },
+      );
     }
 
     const startsAt = new Date();

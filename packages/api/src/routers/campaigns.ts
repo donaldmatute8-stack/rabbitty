@@ -4,6 +4,7 @@ import { router, protectedProcedure, adminOnlyProcedure, resolveRestaurantId } f
 import { campaigns, customers, restaurants } from "@rabbitty/database-restaurant";
 import { TRPCError } from "@trpc/server";
 import { enqueueCampaignDelivery } from "../services/queue";
+import { resolveBunzMaxPct } from "../services/bunzControls";
 
 export const campaignsRouter = router({
   list: protectedProcedure.query(async ({ ctx }) => {
@@ -285,6 +286,19 @@ export const campaignsRouter = router({
           .set({ status: "EXPIRED", updatedAt: now })
           .where(eq(affiliateCampaigns.id, campaign.id));
         throw new TRPCError({ code: "BAD_REQUEST", message: "La campaña ha expirado" });
+      }
+
+      // Tope económico global: tampoco se puede activar/reanudar una campaña
+      // existente por encima del % máximo permitido.
+      const maxPct = resolveBunzMaxPct();
+      const activating =
+        (input.action === "APPROVE_AND_ACTIVATE" && campaign.status !== "ACTIVE") ||
+        (input.action === "RESUME" && campaign.status !== "ACTIVE");
+      if (activating && maxPct != null && campaign.rewardPercentage > maxPct) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: `La campaña supera el tope actual de recompensa (${maxPct}%). Ajusta el porcentaje antes de activarla.`,
+        });
       }
 
       let nextStatus = campaign.status;

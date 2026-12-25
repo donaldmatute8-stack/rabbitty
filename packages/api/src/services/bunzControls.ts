@@ -16,8 +16,45 @@ import { and, eq, gte, sql } from "drizzle-orm";
 export const PILOT_FLAG = "RABBITTY_BUNZ_PILOT";
 export const EMIT_FLAG = "RABBITTY_BUNZ_EMIT";
 export const REDEEM_FLAG = "RABBITTY_BUNZ_REDEEM";
+export const BUNZ_MAX_PCT_FLAG = "BUNZ_MAX_PCT";
+export const DEFAULT_BUNZ_MAX_PCT = 40;
 
 const DAY = 86_400_000;
+
+/**
+ * Tope global de recompensa (% del ticket) para cualquier combinación de
+ * nivel + campaña + bono. Se lee del mismo env en app y admin: si se cambia,
+ * debe quedar igual en ambos procesos.
+ * Devuelve `null` cuando el tope está desactivado explícitamente (valor no
+ * numérico o <= 0), conservando el comportamiento histórico.
+ */
+export function resolveBunzMaxPct(env: NodeJS.ProcessEnv = process.env): number | null {
+  const raw = env[BUNZ_MAX_PCT_FLAG];
+  if (raw === undefined) return DEFAULT_BUNZ_MAX_PCT;
+  const value = Number(raw);
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/**
+ * Bono efectivamente cobrable a una campaña Flash Offer: nunca consume más
+ * presupuesto del que se va a emitir como bono real tras aplicar el tope global.
+ */
+export function computeCappedBoostBonus(input: {
+  rawBonus: number;
+  remainingBudget: number;
+  perUserRemaining: number;
+  baseBunzPos: number;
+  maxTotalBunz: number | null;
+}): number {
+  const capRoom =
+    input.maxTotalBunz == null
+      ? Number.POSITIVE_INFINITY
+      : Math.max(0, input.maxTotalBunz - input.baseBunzPos);
+  return Math.max(
+    0,
+    Math.min(input.rawBonus, input.remainingBudget, input.perUserRemaining, capRoom),
+  );
+}
 
 function on(value: string | undefined): boolean {
   return value === "1" || value === "true" || value === "TRUE";

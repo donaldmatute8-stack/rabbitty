@@ -1,0 +1,40 @@
+# Configuración (ajustes): preferencias de notificaciones push/email y categorías.
+# Requiere sesión iniciada (correr después de 01_login_rabbitter).
+appId: com.rabbitty.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Don.t Allow|No permitir|No Permitir|bunz'in|Mapa|RABBITTY PASS|SALDO ACUMULADO|Saltar por ahora|Ahora no"
+    timeout: 20000
+- runFlow: subflows/dismiss_overlays.yaml
+- extendedWaitUntil:
+    visible: "Buscar negocio, café, corte.*|bunz'in"
+    timeout: 15000
+- tapOn:
+    point: "82%,93%"
+- extendedWaitUntil:
+    visible: "Perfil y acceso|Configuración"
+    timeout: 15000
+- tapOn: "Configuración"
+- extendedWaitUntil:
+    visible: "Notificaciones, privacidad y preferencias|NOTIFICACIONES · PUSH & EMAIL"
+    timeout: 15000
+- assertVisible: "Configuración"
+- assertVisible: "Notificaciones push.*"
+- assertVisible: "Campana en la app.*"
+- assertVisible: "Email.*"
+- assertVisible: "QUÉ NOTIFICACIONES QUIERES RECIBIR"
+- assertVisible: "Recompensas Bunz.*"
+- assertVisible: "Órdenes y cuentas.*"
+- assertVisible: "Marketing y ofertas.*"
+- tapOn:
+    text: "Volver"
+    optional: true
+- extendedWaitUntil:
+    visible: "Perfil y acceso|Configuración"
+    timeout: 15000
+- tapOn:
+    point: "18%,93%"
+- extendedWaitUntil:
+    visible: "bunz'in|Mapa|Buscar negocio.*"
+    timeout: 15000

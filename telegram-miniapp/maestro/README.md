@@ -28,6 +28,9 @@ Corren en **staging local** (no producción):
    maestro -p ios --device <UDID> test maestro/flows/06_scan.yaml
    maestro -p ios --device <UDID> test maestro/flows/07_order_checkout.yaml
    maestro -p ios --device <UDID> test maestro/flows/08_wallet.yaml
+   maestro -p ios --device <UDID> test maestro/flows/09_wishlist.yaml
+   maestro -p ios --device <UDID> test maestro/flows/10_settings.yaml
+   maestro -p ios --device <UDID> test maestro/flows/11_map.yaml
    ```
    Si el driver iOS no arranca a tiempo (`iOS driver not ready in time`), reintentar o
    exportar `MAESTRO_DRIVER_STARTUP_TIMEOUT=180`.
@@ -46,6 +49,9 @@ Cuentas demo (OTP fijo `123456`): `appreview@rabbitty.me` (Rabbitter) y `tester@
 | `06_scan` | `Mi Código` (QR, `@applereview`), `Escanear` y fallback sin cámara en simulador | pasa |
 | `07_order_checkout` | Menú → producto → carrito → pagar en caja → pedido recibido → seguimiento | pasa |
 | `08_wallet` | Saldo Bunz, identificador, `Recibir`/`Enviar`, últimas transacciones | pasa |
+| `09_wishlist` | Lista de deseos: estado vacío, `Compartir lista`, `Agregar mi primer deseo` | pasa |
+| `10_settings` | Configuración: push/email, campana y categorías de notificaciones | pasa |
+| `11_map` | Mapa / Freehands: carga, búsqueda, GPS/SPOTS y regreso al feed | pasa |
 
 Los subflujos en `subflows/` descartan diálogos nativos de iOS (ubicación/notificaciones,
 cuyo prompt puede encolarse detrás de overlays web), el modal `Rabbitty Mood` y el aviso
@@ -62,3 +68,8 @@ de email. `01` usa `clearState: true`; los demás asumen sesión iniciada.
 - La validación POS administrativa se hizo con `cashShifts.open` + `pos.directCheckout`
   (`settleExistingItems: true`) y snapshot con
   `DOCS/OPS/herramientas/snapshot-bunz-cycle.ts` contra la URI de staging.
+- Tope de recompensa: `BUNZ_MAX_PCT` (default 40) se lee igual en app y admin; las
+  campañas por encima del tope se rechazan al crear (400) y al aprobar/reanudar
+  (`BAD_REQUEST`). Si se cambia el tope, debe quedar en ambos procesos.
+- Ideas futuras de monetización (Flash Offer fee y Rabbitty Pay):
+  `Docs/OPS/IDEAS-MONETIZACION-BUNZ-Y-RABBITTY-PAY.md` (`SPECIFICATION ONLY`).

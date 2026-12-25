@@ -1,0 +1,23 @@
+# Mapa / Freehands: carga desde el home y regreso al feed.
+# Requiere sesión iniciada (correr después de 01_login_rabbitter).
+appId: com.rabbitty.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Don.t Allow|No permitir|No Permitir|bunz'in|Mapa|RABBITTY PASS|SALDO ACUMULADO|Saltar por ahora|Ahora no"
+    timeout: 20000
+- runFlow: subflows/dismiss_overlays.yaml
+- extendedWaitUntil:
+    visible: "Buscar negocio, café, corte.*|bunz'in"
+    timeout: 15000
+- tapOn: "Mapa"
+- extendedWaitUntil:
+    visible: "EXPLORAR MAPA|Freehands"
+    timeout: 15000
+- assertVisible: "EXPLORAR MAPA|Freehands"
+- assertVisible: "Buscar en el mapa"
+- assertVisible: "Activar GPS|SPOTS|Map, región"
+- tapOn: "Volver al feed"
+- extendedWaitUntil:
+    visible: "bunz'in|Mapa|Buscar negocio.*"
+    timeout: 15000

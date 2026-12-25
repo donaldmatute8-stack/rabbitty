@@ -8,7 +8,7 @@ import crypto from "crypto";
 import { resolveLoyaltyBonus } from "@/lib/membershipLoyalty";
 import { restaurantDb } from "@/db/restaurant";
 import { resolveLedgerSandbox } from "@/lib/ledgerSandbox";
-import { checkOperation } from "@rabbitty/api/services/bunzControls";
+import { checkOperation, computeCappedBoostBonus, resolveBunzMaxPct } from "@rabbitty/api/services/bunzControls";
 import {
   bunzControlState,
   bunzEconomicLimits,
@@ -92,6 +92,12 @@ export async function POST(request: Request) {
     }
     let bunzToMint = Math.floor(amount_usd * rewardRate);
 
+    // Tope global por cuenta (nivel + campaña + bono). Se calcula antes de
+    // consumir presupuesto de campaña para no cobrar bono que luego el tope
+    // recortaría (ver Docs/OPS y doc de monetización).
+    const maxPct = resolveBunzMaxPct();
+    const maxTotalBunz = maxPct == null ? null : Math.floor(amount_usd * (maxPct / 100));
+
     // Usuario existente (para tope por usuario del boost)
     const conditionsPos = [
       eq(users.phoneNumber, phone),
@@ -132,7 +138,18 @@ export async function POST(request: Request) {
             ? Math.max(0, lockedCampaign.maxRewardPerUser - Number(userRedeemed?.total ?? 0))
             : lockedCampaign.maxRewardPerUser;
           const rawBonus = bunzToMint - baseBunzPos;
-          cappedBonus = Math.max(0, Math.min(rawBonus, remainingBudget, perUserRemaining));
+          cappedBonus = computeCappedBoostBonus({
+            rawBonus,
+            remainingBudget,
+            perUserRemaining,
+            baseBunzPos,
+            maxTotalBunz,
+          });
+          if (rawBonus > cappedBonus) {
+            console.warn(
+              `[POS_REWARD] bono de campaña ajustado por tope ${maxPct ?? "off"}%: ${rawBonus} → ${cappedBonus} (order ${order_id})`,
+            );
+          }
 
           if (cappedBonus > 0) {
             const willExhaust = lockedCampaign.budgetSpent + cappedBonus >= lockedCampaign.budgetBunz;
@@ -202,13 +219,9 @@ export async function POST(request: Request) {
 
     // ── TOPE DE EMISIÓN POR CUENTA ────────────────────────────────────────
     // Ninguna combinación (nivel + campaña + bono) puede superar el % del ticket.
-    const maxPct = Number(process.env.BUNZ_MAX_PCT ?? 40);
-    if (Number.isFinite(maxPct) && maxPct > 0) {
-      const cap = Math.floor(amount_usd * (maxPct / 100));
-      if (bunzToMint > cap) {
-        console.warn(`[POS_REWARD] tope ${maxPct}% aplicado: ${bunzToMint} → ${cap} (order ${order_id})`);
-        bunzToMint = cap;
-      }
+    if (maxTotalBunz != null && bunzToMint > maxTotalBunz) {
+      console.warn(`[POS_REWARD] tope ${maxPct}% aplicado: ${bunzToMint} → ${maxTotalBunz} (order ${order_id})`);
+      bunzToMint = maxTotalBunz;
     }
 
     if (bunzToMint <= 0) {
