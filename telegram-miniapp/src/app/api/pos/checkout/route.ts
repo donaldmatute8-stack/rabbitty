@@ -937,9 +937,17 @@ export async function POST(req: Request) {
         const [orderAfter] = await restaurantDb.select().from(orders).where(eq(orders.id, targetOrderId));
         const allPayments = await restaurantDb.select().from(payments).where(eq(payments.orderId, targetOrderId));
         const sumPayments = allPayments.reduce((s, p) => s + p.amount, 0);
+        const bunzPaidTotal = allPayments
+          .filter((p) => p.method === 'BUNZ' && p.status === 'COMPLETED')
+          .reduce((s, p) => s + Number(p.amount || 0), 0);
 
+        // `bunzPaid` se deriva de los pagos BUNZ COMPLETED (idempotente): los
+        // reportes de consumo con Bunz leen este campo de la orden.
         if (sumPayments >= orderAfter.total) {
-          await restaurantDb.update(orders).set({ status: 'PAID' }).where(eq(orders.id, targetOrderId));
+          await restaurantDb
+            .update(orders)
+            .set({ status: 'PAID', bunzPaid: bunzPaidTotal })
+            .where(eq(orders.id, targetOrderId));
 
           // ── Inventario: la venta ya está cobrada ──
           // Mismo motor que usa el POS (servicio compartido). Un fallo aquí no
@@ -956,6 +964,13 @@ export async function POST(req: Request) {
           } catch (invErr) {
             console.error('[POS_CHECKOUT] no se pudo descontar inventario:', invErr);
           }
+        } else {
+          // Pago parcial con Bunz: la orden sigue pendiente pero el consumo
+          // con Bunz ya ocurrió y debe quedar reflejado.
+          await restaurantDb
+            .update(orders)
+            .set({ bunzPaid: bunzPaidTotal })
+            .where(eq(orders.id, targetOrderId));
         }
       } catch (paymentErr) {
         console.error('[POS_CHECKOUT_BUNZ] fallo al registrar el pago; compensando:', paymentErr);

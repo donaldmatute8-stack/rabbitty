@@ -54,8 +54,11 @@ export async function getBusinessOrdersPayload(input: {
       orderType: orders.orderType,
       total: orders.total,
       createdAt: orders.createdAt,
+      // Identificadores calificados a mano: en un `sql` correlacionado Drizzle
+      // emite columnas sin tabla y `"id"` resolvía al `order_items.id` interno
+      // (siempre 0 artículos). "orders"."id" es la correlación correcta.
       itemsCount: sql<number>`(
-        SELECT COUNT(*)::int FROM ${orderItems} WHERE ${orderItems.orderId} = ${orders.id}
+        SELECT COUNT(*)::int FROM "order_items" AS oi WHERE oi."orderId" = "orders"."id"
       )`,
     })
     .from(orders)

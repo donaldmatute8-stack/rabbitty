@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { ownedBusinesses, ledgerEntries } from "@/db/schema";
-import { eq, or, and, sql, desc } from "drizzle-orm";
+import { eq, or, and, sql, desc, inArray } from "drizzle-orm";
 import { getAuthenticatedUser } from "@/lib/serverAuth";
 
 export async function GET(req: Request) {
@@ -34,9 +34,12 @@ export async function GET(req: Request) {
     }
 
     const bId = business.id;
+    // Los asientos canónicos usan sujetos con prefijo (`biz_<id>`); se acepta
+    // también el UUID crudo por compatibilidad con filas históricas.
+    const bizSubjects = [bId, `biz_${bId}`];
 
     // 1. Immutable ledger aggregates for this business
-    // Outflows (rewards granted / mints): payerSubjectId === bId
+    // Outflows (rewards granted / mints): payerSubjectId === biz_<id>
     const [rewardedAgg] = await db
       .select({
         totalRewarded: sql<number>`COALESCE(SUM(${ledgerEntries.amount}), 0)`,
@@ -45,12 +48,12 @@ export async function GET(req: Request) {
       .from(ledgerEntries)
       .where(
         and(
-          eq(ledgerEntries.payerSubjectId, bId),
+          inArray(ledgerEntries.payerSubjectId, bizSubjects),
           eq(ledgerEntries.type, "EARN")
         )
       );
 
-    // Inflows (redemptions / payments received / stock returned): payeeSubjectId === bId
+    // Inflows (redemptions / payments received / stock returned): payeeSubjectId === biz_<id>
     const [redeemedAgg] = await db
       .select({
         totalRedeemed: sql<number>`COALESCE(SUM(${ledgerEntries.amount}), 0)`,
@@ -59,7 +62,7 @@ export async function GET(req: Request) {
       .from(ledgerEntries)
       .where(
         and(
-          eq(ledgerEntries.payeeSubjectId, bId),
+          inArray(ledgerEntries.payeeSubjectId, bizSubjects),
           or(
             eq(ledgerEntries.type, "SPEND"),
             eq(ledgerEntries.type, "TRANSFER")
@@ -94,8 +97,8 @@ export async function GET(req: Request) {
       .from(ledgerEntries)
       .where(
         or(
-          eq(ledgerEntries.payerSubjectId, bId),
-          eq(ledgerEntries.payeeSubjectId, bId)
+          inArray(ledgerEntries.payerSubjectId, bizSubjects),
+          inArray(ledgerEntries.payeeSubjectId, bizSubjects)
         )
       )
       .orderBy(desc(ledgerEntries.createdAt))
@@ -125,7 +128,7 @@ export async function GET(req: Request) {
 
     // Map into rich statement rows
     const statement = entries.map((e) => {
-      const isOutflow = e.payerSubjectId === bId;
+      const isOutflow = bizSubjects.includes(e.payerSubjectId);
       const counterSubject = isOutflow ? e.payeeSubjectId : e.payerSubjectId;
       let counterpartyName = "Usuario";
 

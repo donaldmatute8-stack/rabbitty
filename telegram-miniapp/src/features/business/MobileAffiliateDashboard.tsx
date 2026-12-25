@@ -14,6 +14,8 @@ interface BusinessProfile {
   ownerId?: string;
   status?: string;
   rewardPercentage?: number;
+  /** Tope global de recompensa configurado (BUNZ_MAX_PCT). */
+  rewardCapPct?: number;
   creditLimit?: number;
   creditUsed?: number;
   bunzBalance?: number;
@@ -83,7 +85,10 @@ export default function MobileAffiliateDashboard({ business }: MobileAffiliateDa
   const router = useRouter();
   const [showCodeModal, setShowCodeModal] = useState(false);
   const [activeSubTab, setActiveSubTab] = useState<'analytics' | 'clients' | 'settings' | 'ledger' | 'campaigns' | null>(null);
-  const [rewardRate, setRewardRate] = useState(business?.rewardPercentage || 21);
+  const rewardMaxPct = Math.max(2, business?.rewardCapPct ?? 50);
+  const [rewardRate, setRewardRate] = useState(
+    Math.min(business?.rewardPercentage || 21, rewardMaxPct),
+  );
   const [savingRate, setSavingRate] = useState(false);
   const [reservations, setReservations] = useState<ReservationItem[]>([]);
   const [loadingRes, setLoadingRes] = useState(true);
@@ -832,14 +837,14 @@ export default function MobileAffiliateDashboard({ business }: MobileAffiliateDa
             <input
               type="range"
               min="2"
-              max="50"
+              max={rewardMaxPct}
               value={rewardRate}
               onChange={(e) => setRewardRate(Number(e.target.value))}
               className="mt-3 w-full cursor-pointer accent-[#E91E63]"
             />
             <div className="mt-1 flex justify-between text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
               <span>2% mínimo</span>
-              <span>50% máximo</span>
+              <span>{rewardMaxPct}% máximo</span>
             </div>
 
             <button

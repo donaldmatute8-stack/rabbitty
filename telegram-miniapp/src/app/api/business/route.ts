@@ -8,6 +8,7 @@ import { parseTelegramUser, validateTelegramInitData } from '@/lib/telegramAuth'
 import { getAuthenticatedUser } from '@/lib/serverAuth';
 import { sendEcosystemNotification } from '@/lib/push/notify';
 import { hashContract } from '@/lib/mcceContract';
+import { resolveBunzMaxPct } from '@rabbitty/api/services/bunzControls';
 
 const ADMIN_TELEGRAM_IDS = (process.env.ADMIN_TELEGRAM_IDS || '798431743').split(',');
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
@@ -72,7 +73,17 @@ export async function PATCH(req: Request) {
       updatedAt: new Date(),
     };
 
-    if (rewardPercentage !== undefined) updateFields.rewardPercentage = parseInt(rewardPercentage);
+    if (rewardPercentage !== undefined) {
+      const rate = parseInt(rewardPercentage);
+      const maxPct = resolveBunzMaxPct();
+      if (!Number.isFinite(rate) || rate <= 0 || (maxPct != null && rate > maxPct)) {
+        return NextResponse.json(
+          { error: maxPct != null ? `La tasa de recompensa no puede superar el ${maxPct}%.` : 'Tasa de recompensa inválida.' },
+          { status: 400 },
+        );
+      }
+      updateFields.rewardPercentage = rate;
+    }
     if (name !== undefined) updateFields.name = String(name).trim();
     if (description !== undefined) updateFields.description = String(description).trim();
     if (address !== undefined) updateFields.address = String(address).trim();
@@ -183,7 +194,11 @@ export async function GET(req: Request) {
       business.scanCode = code;
     }
 
-    return NextResponse.json({ success: true, business });
+    const maxRewardPct = resolveBunzMaxPct() ?? 50;
+    return NextResponse.json({
+      success: true,
+      business: business ? { ...business, rewardCapPct: maxRewardPct } : business,
+    });
   } catch (error) {
     console.error('Business API GET Error:', error);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });

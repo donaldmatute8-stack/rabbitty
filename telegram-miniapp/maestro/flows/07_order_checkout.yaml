@@ -61,8 +61,27 @@ appId: com.rabbitty.app
     visible: "Seguimiento de pedido|Pedido recibido"
     timeout: 10000
 - assertVisible: "Pedido recibido"
+# El pedido de prueba no debe quedar colgado en PENDING_PAYMENT: se cancela
+# desde el mismo seguimiento (cancellable mientras no haya pago ni preparación).
+- scrollUntilVisible:
+    element:
+      text: "Cancelar pedido"
+    direction: DOWN
+    timeout: 8000
+- tapOn: "Cancelar pedido"
+- extendedWaitUntil:
+    visible: "Sí, cancelar"
+    timeout: 5000
+- tapOn: "Sí, cancelar"
+# Al cancelar se cierra el seguimiento y desaparece la orden pendiente.
+- extendedWaitUntil:
+    notVisible: "Seguimiento de pedido"
+    timeout: 15000
 - tapOn:
     text: "Cerrar"
+    optional: true
+- tapOn:
+    text: "Cerrar seguimiento"
     optional: true
 - tapOn:
     text: "Cerrar"
