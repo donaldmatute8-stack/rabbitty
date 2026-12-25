@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Store, Users, Settings, ScanLine, Ticket, ClipboardCheck, CreditCard, BarChart3, ClipboardList, CalendarCheck, Bike } from 'lucide-react';
-import BottomNav from '@/components/BottomNav';
+import BusinessBottomNav from '@/components/business/BusinessBottomNav';
 import { PlatformBridge } from '@/lib/platform';
 
 export default function BusinessLayout({ children }: { children: React.ReactNode }) {
@@ -19,6 +19,8 @@ export default function BusinessLayout({ children }: { children: React.ReactNode
   const [cardAvailable, setCardAvailable] = useState(false);
   // Citas/servicios: solo si el nicho los declara en sus capacidades.
   const [servicesEnabled, setServicesEnabled] = useState(false);
+  // Guard de rutas condicionales: espera a conocer modelo/capabilities.
+  const [capsChecked, setCapsChecked] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -46,7 +48,12 @@ export default function BusinessLayout({ children }: { children: React.ReactNode
                 if (!alive) return;
                 setCardAvailable(caps?.methods?.card?.available === true);
               })
-              .catch(() => {});
+              .catch(() => {})
+              .finally(() => {
+                if (alive) setCapsChecked(true);
+              });
+          } else {
+            setCapsChecked(true);
           }
           return;
         }
@@ -61,6 +68,17 @@ export default function BusinessLayout({ children }: { children: React.ReactNode
   }, [router]);
 
   const isLite = model === 'LITE';
+
+  // Rutas que dependen de modelo/capabilities: si no aplican, regresan al panel.
+  useEffect(() => {
+    if (!model || !capsChecked) return;
+    const needsCharge = pathname?.startsWith('/business/charge');
+    const needsServices =
+      pathname?.startsWith('/business/services') || pathname?.startsWith('/business/agenda');
+    if ((needsCharge && !(isLite && cardAvailable)) || (needsServices && !servicesEnabled)) {
+      router.replace('/business');
+    }
+  }, [pathname, model, capsChecked, isLite, cardAvailable, servicesEnabled, router]);
 
   const NAV_ITEMS = [
     { id: 'dashboard', label: 'Panel Principal', icon: Store, href: '/business' },
@@ -145,25 +163,25 @@ export default function BusinessLayout({ children }: { children: React.ReactNode
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 overflow-y-auto relative pb-24 md:pb-0" style={{ background: 'var(--bg-primary)' }}>
+      <main className="flex-1 overflow-y-auto relative pb-28 md:pb-0" style={{ background: 'var(--bg-primary)' }}>
         {children}
       </main>
 
-      {/* Bottom Nav for Mobile */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-50">
-        <BottomNav />
-      </div>
+      {/* Navegación móvil propia del portal (no la del consumidor) */}
+      <BusinessBottomNav isLite={isLite} pathname={pathname} />
     </div>
   );
 }
 
 function NavItem({ active, onClick, icon, label }: { active: boolean, onClick: () => void, icon: React.ReactNode, label: string }) {
   return (
-    <button 
+    <button
       onClick={onClick}
-      className={`flex items-center gap-3 w-full p-3 rounded-xl text-left text-sm font-semibold transition-colors ${
-        active ? 'bg-black text-white' : 'text-gray-500 hover:bg-gray-50 hover:text-black'
-      }`}
+      className="flex w-full items-center gap-3 rounded-xl p-3 text-left text-[15px] font-semibold transition-colors"
+      style={{
+        background: active ? 'var(--rabbitty-pink)' : 'transparent',
+        color: active ? '#FFFFFF' : 'var(--text-secondary)',
+      }}
     >
       <span className="flex items-center justify-center w-6 h-6">{icon}</span>
       {label}

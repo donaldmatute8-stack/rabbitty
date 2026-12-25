@@ -1,11 +1,10 @@
 import { NextResponse } from 'next/server';
-import { cleanupExpiredSessions } from '@rabbitty/api/services/maintenance';
+import { cleanupExpiredSessions, recordMaintenanceRun } from '@rabbitty/api/services/maintenance';
 import { checkBetaReadiness, getBetaOwner, markBetaNotified, wasBetaNotified } from '@rabbitty/api/services/betaReadiness';
 import { listIncompleteMarketplaceSetups } from '@rabbitty/api/services/marketplace';
 import { uberEatsConfigured } from '@rabbitty/api/services/uberEats';
 import { auditOrdersVsLedger } from '@rabbitty/api/services/bunzLedgerAudit';
 import { getRestaurantDb, getCoreDb } from '@rabbitty/api/db';
-import { auditEntries } from '@rabbitty/database-core/schema';
 
 export const runtime = 'nodejs';
 
@@ -131,13 +130,7 @@ async function run(req: Request) {
 
     // Marcador para que el monitor sepa que el mantenimiento corrió.
     try {
-      await getCoreDb().insert(auditEntries).values({
-        userId: null,
-        action: 'MAINTENANCE_RUN',
-        resource: 'cron',
-        resourceId: 'maintenance',
-        details: JSON.stringify({ sessionsRemoved: removed, beta, marketplace, ledger }),
-      });
+      await recordMaintenanceRun({ sessionsRemoved: removed, beta, marketplace, ledger });
     } catch (markerError) {
       console.warn('[MAINTENANCE_MARKER]', markerError);
     }

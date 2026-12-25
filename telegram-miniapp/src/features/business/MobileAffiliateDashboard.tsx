@@ -95,7 +95,7 @@ export default function MobileAffiliateDashboard({ business }: MobileAffiliateDa
   const [txCount, setTxCount] = useState(0);
   const [totalBunz, setTotalBunz] = useState(0);
   const [clientCount, setClientCount] = useState(0);
-  const [clientList] = useState<Array<{ user?: { firstName?: string; username?: string }; txs?: number; bunz?: number }>>([]);
+  const [clientList, setClientList] = useState<Array<{ user?: { firstName?: string; username?: string }; txs?: number; bunz?: number }>>([]);
   const [growthSignals, setGrowthSignals] = useState<Array<{ id: string; type: string; headline: string; explanation: string; targetCount: number; suggestedAction: { rewardPercentage: number; maxBudgetBunz: number; validityHours: number } }>>([]);
   const [affiliateCampaigns, setAffiliateCampaigns] = useState<Array<{ id: string; title: string; status: string; budgetSpent: number; budgetBunz: number; redemptionCount: number; message: string }>>([]);
   const [loadingCampaigns, setLoadingCampaigns] = useState(false);
@@ -133,17 +133,26 @@ export default function MobileAffiliateDashboard({ business }: MobileAffiliateDa
   useEffect(() => {
     if (business?.id) {
       PlatformBridge.getAuthHeaders()
-        .then(headers => fetch(`/api/business/transactions?businessId=${business.id}`, { headers }))
-        .then(r => r.json())
-        .then((data: { success?: boolean; transactions?: TransactionItem[]; currentTotals?: { delivered: number; redeemed: number; count: number; clients: number } }) => {
-          if (data.success && data.transactions) {
-            const uniqueClients = new Set(data.transactions.map((t) => t.userId));
-            const totals = data.currentTotals;
-            setTxCount(totals?.count ?? data.transactions.length);
-            setClientCount(totals?.clients ?? uniqueClients.size);
-            const total = data.transactions.reduce((sum: number, t) => sum + (t.bunzMinted || 0), 0);
-            setTotalBunz(totals?.delivered ?? total);
-          }
+        .then(headers => {
+          fetch(`/api/business/transactions?businessId=${business.id}`, { headers })
+            .then(r => r.json())
+            .then((data: { success?: boolean; transactions?: TransactionItem[]; currentTotals?: { delivered: number; redeemed: number; count: number; clients: number } }) => {
+              if (data.success && data.transactions) {
+                const uniqueClients = new Set(data.transactions.map((t) => t.userId));
+                const totals = data.currentTotals;
+                setTxCount(totals?.count ?? data.transactions.length);
+                setClientCount(totals?.clients ?? uniqueClients.size);
+                const total = data.transactions.reduce((sum: number, t) => sum + (t.bunzMinted || 0), 0);
+                setTotalBunz(totals?.delivered ?? total);
+              }
+            })
+            .catch(() => {});
+          fetch(`/api/business/clients?limit=20`, { headers })
+            .then(r => r.json())
+            .then((data: { success?: boolean; clients?: Array<{ user?: { firstName?: string; username?: string }; txs?: number; bunz?: number }> }) => {
+              if (data?.success && Array.isArray(data.clients)) setClientList(data.clients);
+            })
+            .catch(() => {});
         })
         .catch(() => {});
 
@@ -1440,6 +1449,14 @@ export default function MobileAffiliateDashboard({ business }: MobileAffiliateDa
                 {/* SUBTAB: CLIENTS */}
                 {activeSubTab === 'clients' && (
                   <div className="space-y-3">
+                    <button
+                      type="button"
+                      onClick={() => { setActiveSubTab(null); router.push('/business/clients'); }}
+                      className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3 text-sm font-black"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      Ver todos los clientes
+                    </button>
                     {clientList.length === 0 ? (
                       <p className="text-xs text-(--text-muted) m-0 py-8 text-center">Aún no hay registros de clientes en esta sucursal.</p>
                     ) : (

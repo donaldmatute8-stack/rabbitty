@@ -1,6 +1,6 @@
 import { lt } from "drizzle-orm";
 import { getCoreDb } from "../db";
-import { webSessions } from "@rabbitty/database-core/schema";
+import { auditEntries, webSessions } from "@rabbitty/database-core/schema";
 
 /**
  * Mantenimiento de bajo riesgo.
@@ -16,4 +16,16 @@ export async function cleanupExpiredSessions(days = 7): Promise<number> {
     .where(lt(webSessions.expiresAt, cutoff))
     .returning({ id: webSessions.id });
   return removed.length;
+}
+
+/** Marcador de auditoría para que el monitor sepa que el mantenimiento corrió. */
+export async function recordMaintenanceRun(details: Record<string, unknown>): Promise<void> {
+  const db = getCoreDb();
+  await db.insert(auditEntries).values({
+    userId: null,
+    action: 'MAINTENANCE_RUN',
+    resource: 'cron',
+    resourceId: 'maintenance',
+    details: JSON.stringify(details),
+  });
 }

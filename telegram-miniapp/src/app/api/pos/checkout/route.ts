@@ -964,13 +964,6 @@ export async function POST(req: Request) {
           } catch (invErr) {
             console.error('[POS_CHECKOUT] no se pudo descontar inventario:', invErr);
           }
-        } else {
-          // Pago parcial con Bunz: la orden sigue pendiente pero el consumo
-          // con Bunz ya ocurrió y debe quedar reflejado.
-          await restaurantDb
-            .update(orders)
-            .set({ bunzPaid: bunzPaidTotal })
-            .where(eq(orders.id, targetOrderId));
         }
       } catch (paymentErr) {
         console.error('[POS_CHECKOUT_BUNZ] fallo al registrar el pago; compensando:', paymentErr);

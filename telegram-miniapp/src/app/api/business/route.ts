@@ -33,6 +33,10 @@ export async function PATCH(req: Request) {
       creditUsed,
       bunzBalance,
       resetLowIncentiveAlert,
+      activeDays,
+      startTime,
+      endTime,
+      timezone,
     } = body;
 
     const ownerId = caller.id;
@@ -84,10 +88,59 @@ export async function PATCH(req: Request) {
       }
       updateFields.rewardPercentage = rate;
     }
-    if (name !== undefined) updateFields.name = String(name).trim();
-    if (description !== undefined) updateFields.description = String(description).trim();
-    if (address !== undefined) updateFields.address = String(address).trim();
-    if (category !== undefined) updateFields.category = String(category).trim();
+    if (name !== undefined) {
+      const nextName = String(name).trim();
+      if (nextName.length < 2 || nextName.length > 80) {
+        return NextResponse.json({ error: 'El nombre debe tener entre 2 y 80 caracteres.' }, { status: 400 });
+      }
+      updateFields.name = nextName;
+    }
+    if (description !== undefined) updateFields.description = String(description).trim().slice(0, 500);
+    if (address !== undefined) updateFields.address = String(address).trim().slice(0, 300);
+    if (category !== undefined) updateFields.category = String(category).trim().slice(0, 60);
+
+    // Horario de atención: días ISO 1=Lun … 7=Dom (se acepta 0=Dom como legacy).
+    if (activeDays !== undefined) {
+      let parsedDays: unknown = activeDays;
+      if (typeof activeDays === 'string') {
+        try { parsedDays = JSON.parse(activeDays); } catch { parsedDays = null; }
+      }
+      if (!Array.isArray(parsedDays)) {
+        return NextResponse.json({ error: 'Días de atención inválidos.' }, { status: 400 });
+      }
+      const days = Array.from(
+        new Set(
+          parsedDays
+            .map((d) => Number(d))
+            .map((d) => (d === 0 ? 7 : d))
+            .filter((d) => Number.isInteger(d) && d >= 1 && d <= 7),
+        ),
+      ).sort((a, b) => a - b);
+      if (days.length === 0) {
+        return NextResponse.json({ error: 'Elige al menos un día de atención.' }, { status: 400 });
+      }
+      updateFields.activeDays = JSON.stringify(days);
+    }
+    const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (startTime !== undefined) {
+      const value = String(startTime).trim();
+      if (!hhmm.test(value)) return NextResponse.json({ error: 'Hora de apertura inválida (HH:MM).' }, { status: 400 });
+      updateFields.startTime = value;
+    }
+    if (endTime !== undefined) {
+      const value = String(endTime).trim();
+      if (!hhmm.test(value)) return NextResponse.json({ error: 'Hora de cierre inválida (HH:MM).' }, { status: 400 });
+      updateFields.endTime = value;
+    }
+    if (timezone !== undefined && String(timezone).trim()) {
+      const tz = String(timezone).trim();
+      try {
+        new Intl.DateTimeFormat('en-US', { timeZone: tz });
+      } catch {
+        return NextResponse.json({ error: 'Zona horaria inválida.' }, { status: 400 });
+      }
+      updateFields.timezone = tz;
+    }
     if (body.niche !== undefined) {
       const nextNiche = String(body.niche || '').trim();
       if (nextNiche) {

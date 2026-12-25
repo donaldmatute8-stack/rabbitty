@@ -182,6 +182,31 @@
 
 ---
 
-**Clasificación:** mapa y auditoría `IMPLEMENTED + WIRED` en este documento;
-correcciones puntuales `IMPLEMENTED` (pendiente rebuild/validación final en la
-app); rediseño visual `SPECIFICATION ONLY`.
+## 6. Actualización Fase 0 ejecutada (2026-12-25)
+
+- **Navegación móvil propia:** `src/components/business/BusinessBottomNav.tsx`
+  reemplaza al `BottomNav` de consumidor en `/business` (Inicio, Escáner/Pedidos,
+  Ofertas, Canjes/Contabilidad, Ajustes) con targets ≥56 px.
+- **Guards de rutas condicionales:** `business/layout.tsx` redirige a `/business`
+  cuando `/business/charge` no corresponde (`LITE + cardAvailable`) o
+  `/business/services`/`/business/agenda` sin capability `services`.
+  Validado con Playwright en negocio POS.
+- **Clientes funcional:** servicio `packages/api/src/services/businessClients.ts`
+  + `GET /api/business/clients` + página `/business/clients` + modal del
+  dashboard alimentado con datos reales (cruza `transactions` y `orders`).
+  Validado con `appreview`: 1 cliente, 6+ visitas, Bunz y gasto reales.
+- **Configuración funcional:** `/business/settings` edita nombre/descripción/
+  dirección/giro y horario (días ISO 1–7, apertura/cierre) con validación en
+  `PATCH /api/business`; muestra estado de Rabbitty Pay y conserva PIN/Turnos POS.
+- **Validados tras rebuild:** `orders itemsCount=1`, Libro con `-55 B / 3
+  emisiones` y `+165 B / 3 canjes`, slider/validación de tasa a `40% máximo`.
+- **Arquitectura:** suite API completa en verde (383 passed / 4 skipped),
+  schema-guard staging OK, typecheck API/admin OK; `cron/maintenance` y
+  `businessClients` movidos a `packages/api` para respetar fronteras.
+- **Sigue pendiente:** rediseño visual completo de las pantallas restantes
+  (ver `PLAN-REDISENO-UX-UI.md`); onboarding Stripe UI en portal; módulos
+  Clientes/Settings ampliados si producto lo requiere.
+
+**Clasificación:** Fase 0 funcional del portal `IMPLEMENTED + WIRED`; mapa y
+auditoría `IMPLEMENTED + WIRED` en este documento; rediseño visual completo
+`SPECIFICATION ONLY` (Fase 1 iniciada con shell/nav y pantallas Clientes/Settings).
