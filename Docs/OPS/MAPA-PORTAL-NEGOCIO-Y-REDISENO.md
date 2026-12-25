@@ -4,6 +4,7 @@
 > Fecha: 2026-12-25. Probado en staging local (`localhost:3100`) con Playwright
 > usando una sesión temporal de `appreview` (dueño de `Café Prueba` y
 > `Restaurante Prueba`), viewport móvil 420×900 y escritorio 1440×900.
+> Plan de implementación del rediseño: `Docs/OPS/PLAN-REDISENO-UX-UI.md`.
 
 ## 1. Alcance y acceso
 

@@ -9,6 +9,8 @@ Contexto relacionado:
 - `telegram-miniapp/src/app/api/pos/reward/route.ts` (motor de emisión de cashback).
 - Tope global vigente: `BUNZ_MAX_PCT` (default 40 % del ticket), ya alineado con
   el consumo de presupuesto de campañas Flash Offer (cambio A+B).
+- Promos temporales ≥100 % con presupuesto acotado:
+  `Docs/OPS/IDEAS-PROMOS-TEMPORALES-100-PLUS.md`.
 
 ---
 
