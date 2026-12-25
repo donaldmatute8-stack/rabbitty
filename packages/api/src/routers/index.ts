@@ -12,6 +12,7 @@ import { customerRouter } from "./customer";
 import { reservationsRouter } from "./reservations";
 import { paymentsRouter } from "./payments";
 import { notificationsRouter } from "./notifications";
+import { inAppNotificationsRouter } from "./inAppNotifications";
 import { printingRouter } from "./printing";
 import { webhooksRouter } from "./webhooks";
 import { fastapiBridgeRouter } from "./fastapi-bridge";
@@ -71,6 +72,7 @@ export const appRouter = router({
   reservations: reservationsRouter,
   payments: paymentsRouter,
   notifications: notificationsRouter,
+  inAppNotifications: inAppNotificationsRouter,
   printing: printingRouter,
   webhooks: webhooksRouter,
   fastapi: fastapiBridgeRouter,
