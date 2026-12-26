@@ -1,5 +1,6 @@
 "use client";
 
+import { godQuery } from "../../../lib/god-trpc";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -28,16 +29,16 @@ export default function GodHubPage() {
   const fetchMetrics = async () => {
     setLoading(true);
     try {
-      const [ecoRes, reconRes, valRes] = await Promise.all([
-        fetch("/api/trpc/god.getEcosystemMetrics?batch=1&input=" + encodeURIComponent(JSON.stringify({ "0": { json: null } }))).then(r => r.json()),
-        fetch("/api/trpc/god.getLedgerReconciliation?batch=1&input=" + encodeURIComponent(JSON.stringify({ "0": { json: null } }))).then(r => r.json()).catch(() => null),
-        fetch("/api/trpc/god.getValidationSnapshots?batch=1&input=" + encodeURIComponent(JSON.stringify({ "0": { json: null } }))).then(r => r.json()).catch(() => null),
+      const [eco, recon, val] = await Promise.all([
+        godQuery<{
+          businesses?: { total?: number; active?: number };
+          rabbitters?: { total?: number; circulatingSupply?: number };
+          monthlyTxns?: number;
+        }>("god.getEcosystemMetrics"),
+        godQuery<{ status?: string }>("god.getLedgerReconciliation", { discrepanciesOnly: false, limit: 50 }).catch(() => null),
+        godQuery<{ enabled?: boolean }>("god.getValidationSnapshots").catch(() => null),
       ]);
-      setValidationEnabled(Boolean(valRes?.[0]?.result?.data?.json?.enabled));
-
-      const eco = ecoRes?.[0]?.result?.data?.json;
-      const recon = reconRes?.[0]?.result?.data?.json;
-
+      setValidationEnabled(Boolean(val?.enabled));
       if (eco) {
         setSummary({
           totalBusinesses: eco.businesses?.total ?? 0,
@@ -49,47 +50,15 @@ export default function GodHubPage() {
         });
       }
     } catch {
-      // Fallback gracioso
+      // Sin datos: el hub muestra — en lugar de inventar métricas.
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    let isMounted = true;
-    (async () => {
-      try {
-        const [ecoRes, reconRes, valRes] = await Promise.all([
-          fetch("/api/trpc/god.getEcosystemMetrics?batch=1&input=" + encodeURIComponent(JSON.stringify({ "0": { json: null } }))).then(r => r.json()),
-          fetch("/api/trpc/god.getLedgerReconciliation?batch=1&input=" + encodeURIComponent(JSON.stringify({ "0": { json: null } }))).then(r => r.json()).catch(() => null),
-          fetch("/api/trpc/god.getValidationSnapshots?batch=1&input=" + encodeURIComponent(JSON.stringify({ "0": { json: null } }))).then(r => r.json()).catch(() => null),
-        ]);
-
-        if (isMounted) setValidationEnabled(Boolean(valRes?.[0]?.result?.data?.json?.enabled));
-
-        const eco = ecoRes?.[0]?.result?.data?.json;
-        const recon = reconRes?.[0]?.result?.data?.json;
-
-        if (isMounted && eco) {
-          setSummary({
-            totalBusinesses: eco.businesses?.total ?? 0,
-            activeBusinesses: eco.businesses?.active ?? 0,
-            totalRabbitters: eco.rabbitters?.total ?? 0,
-            circulatingBunz: eco.rabbitters?.circulatingSupply ?? 0,
-            monthlyTxns: eco.monthlyTxns ?? 0,
-            ledgerBalanced: recon?.status === "HEALTHY",
-          });
-        }
-      } catch {
-        // Fallback gracioso
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    })();
-
-    return () => {
-      isMounted = false;
-    };
+    void fetchMetrics();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const validationModule = {

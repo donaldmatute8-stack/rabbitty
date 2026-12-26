@@ -1,5 +1,6 @@
 "use client";
 
+import { godQuery, godMutation } from "../../../../lib/god-trpc";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -38,33 +39,6 @@ const TABS: Array<{ id: Tab; label: string; icon: any }> = [
   { id: "historial", label: "Historial", icon: History },
 ];
 
-async function godQuery<T = any>(proc: string, input: unknown = null): Promise<T> {
-  const url =
-    `/api/trpc/${proc}?batch=1&input=` +
-    encodeURIComponent(JSON.stringify({ "0": { json: input } }));
-  const res = await fetch(url);
-  const payload = await res.json();
-  const data = payload?.[0]?.result?.data?.json;
-  if (!res.ok || data == null) {
-    throw new Error(payload?.[0]?.error?.json?.message ?? `Error en ${proc}`);
-  }
-  return data as T;
-}
-
-async function godMutation<T = any>(proc: string, input: unknown = null): Promise<T> {
-  const res = await fetch(`/api/trpc/${proc}?batch=1`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ "0": { json: input } }),
-  });
-  const payload = await res.json();
-  const data = payload?.[0]?.result?.data?.json;
-  if (!res.ok || data == null) {
-    throw new Error(payload?.[0]?.error?.json?.message ?? `Error en ${proc}`);
-  }
-  return data as T;
-}
-
 const fmt = (v: number | null | undefined) =>
   typeof v === "number" ? v.toLocaleString("es-MX") : "—";
 
@@ -90,11 +64,11 @@ export default function GodEconomyPage() {
     setError(null);
     try {
       const [l, c, r, k, rec] = await Promise.all([
-        godQuery("god.getLedgerReconciliation", { discrepanciesOnly: false, limit: 300 }),
-        godQuery("god.listCapacityAccounts"),
-        godQuery("god.getBunzReconciliation"),
-        godQuery("god.listContractAcceptances"),
-        godQuery("god.listRecoveryProposals", { limit: 100 }),
+        godQuery<any>("god.getLedgerReconciliation", { discrepanciesOnly: false, limit: 300 }),
+        godQuery<{ accounts: any[]; events: any[] }>("god.listCapacityAccounts"),
+        godQuery<{ lastRun: any; control: any }>("god.getBunzReconciliation"),
+        godQuery<any[]>("god.listContractAcceptances"),
+        godQuery<{ proposals: any[]; terms: any[]; mode: string; engineMode: string } | null>("god.listRecoveryProposals", { limit: 100 }),
       ]);
       setLedger(l);
       setCapacity(c);
@@ -154,7 +128,7 @@ export default function GodEconomyPage() {
     setBusy(true);
     setMessage(null);
     try {
-      const p = await godQuery("god.previewSandboxPurge", { affiliateId: account.affiliateId });
+      const p = await godQuery<Record<string, unknown>>("god.previewSandboxPurge", { affiliateId: account.affiliateId });
       setPreview({ account, ...p });
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "No se pudo previsualizar la purga");
@@ -168,7 +142,7 @@ export default function GodEconomyPage() {
     setBusy(true);
     setMessage(null);
     try {
-      const res = await godMutation("god.purgeSandbox", {
+      const res = await godMutation<{ usersReset: number }>("god.purgeSandbox", {
         affiliateId: preview.account.affiliateId,
         confirm: true,
       });
@@ -187,7 +161,7 @@ export default function GodEconomyPage() {
     setBusy(true);
     setMessage(null);
     try {
-      const r = await godMutation("god.runBunzReconciliation");
+      const r = await godMutation<{ status: string; alerts?: unknown[] }>("god.runBunzReconciliation");
       setMessage(r.status === "OK" ? "Conciliación OK: sin diferencias." : `Conciliación con ${r.alerts?.length ?? 0} alerta(s).`);
       await loadAll();
     } catch (e) {
@@ -686,7 +660,7 @@ function LoyaltyAccountingCard() {
     let alive = true;
     void (async () => {
       try {
-        const d = await godQuery("god.getLoyaltyAccounting");
+        const d = await godQuery<any>("god.getLoyaltyAccounting");
         if (alive) setData(d);
       } catch {
         /* silencioso: la tarjeta es informativa */

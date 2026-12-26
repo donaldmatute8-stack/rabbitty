@@ -242,6 +242,13 @@ y validaciones estén listos antes del cliente web.
    - limpiar reservas mock legacy en producción si existen:
      `DELETE FROM reservations WHERE "branchId" IS NULL AND "reservationTime" IS NULL;`
      (verificar conteo antes; en staging quedó en 0);
+   - predeploy aplica `0060_reservations_legacy_nullable.sql` (columnas legacy
+     `userId/businessId/title/bunzCost` de `reservations` pasan a nullable para
+     que el admin pueda crear reservas sin cupón Bunz); verificar ledger
+     `_sql_migrations` y `schema-guard` tras el deploy;
+   - rotar la llave `admin_key` histórica de impresos/GTM en `landing-page`
+     (se quitó del enlace de Campañas en admin; la constante sigue en landing)
+     y mover esa autorización a servidor/sesión firmada;
    - restore drill con el último dump S3 de producción en local (mismo script
      con `RESTORE_DUMP_FILE`);
    - smoke post-deploy y revisar logs 10–15 min.

@@ -1,5 +1,6 @@
 "use client";
 
+import { godQuery, godMutation } from "../../../../lib/god-trpc";
 /**
  * ── /god/insights ── Analíticas God-Admin (solo God, layout /god la protege):
  * 1. Cómo pagan los clientes (mix de métodos, funnel de intents, tips, abandono)
@@ -14,15 +15,6 @@ import { Card, Button, cn, Badge } from "@rabbitty/ui";
 import {
   BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Tooltip, ResponsiveContainer, AreaChart, Area, Legend,
 } from "recharts";
-
-// ── Helper tRPC por HTTP (mismo patrón que /god/ecosistema) ──
-async function godQuery<T>(proc: string, input?: unknown): Promise<T> {
-  const url = `/api/trpc/${proc}?batch=1&input=${encodeURIComponent(JSON.stringify({ "0": { json: input ?? null } }))}`;
-  const r = await fetch(url);
-  const data = await r.json();
-  if (data?.[0]?.error) throw new Error(data[0].error.message);
-  return data?.[0]?.result?.data?.json as T;
-}
 
 interface PaymentMetrics {
   windowDays: number;
@@ -126,7 +118,7 @@ export default function GodInsightsPage() {
   const provisionPro = async (tenantId: string, enabled: boolean) => {
     setProvisioning(tenantId);
     try {
-      await godQuery("god.setAnalyticsPro", { restaurantId: tenantId, enabled });
+      await godMutation("god.setAnalyticsPro", { restaurantId: tenantId, enabled });
       setTenants((prev) => (prev ?? []).map((t) => (t.id === tenantId ? { ...t, analyticsProEnabled: enabled } : t)));
     } catch { /* recarga fallará visible en botón */ }
     finally { setProvisioning(null); }

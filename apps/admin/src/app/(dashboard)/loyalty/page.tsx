@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { trpc } from "../../../lib/trpc-client";
 import { Button, cn, toast } from "@rabbitty/ui";
 import { Award, Users, Flame, Percent, Sparkles, Droplet, ArrowUpRight, Zap, Target, Hexagon, X, Plus } from "lucide-react";
 import { useState, useEffect } from "react";
+import { useGodAdmin } from "../../../lib/use-god-admin";
 
 const LEVEL_ICONS: Record<string, { emoji: string, color: string, glow: string }> = {
   "1": { emoji: "🥚", color: "from-gray-500 to-gray-400", glow: "shadow-[0_0_30px_rgba(156,163,175,0.4)]" },
@@ -40,9 +42,17 @@ interface DynamicRule {
 
 export default function LoyaltyPage() {
   const utils = trpc.useUtils();
-  const { data } = trpc.admin.getLoyaltyStats.useQuery(undefined, { retry: false });
+  const { isGod, impersonating } = useGodAdmin();
+  // Estadísticas globales y tesorería son solo God Admin (y no en impersonación).
+  const canSeeGlobal = isGod && !impersonating;
+  const { data } = trpc.admin.getLoyaltyStats.useQuery(undefined, { retry: false, enabled: canSeeGlobal });
   const { data: restaurants } = trpc.admin.getRestaurants.useQuery(undefined, { retry: false });
-  const { data: treasuryWelcome } = trpc.admin.getTreasuryWelcomeStatus.useQuery(undefined, { retry: false });
+  const { data: treasuryWelcome } = trpc.admin.getTreasuryWelcomeStatus.useQuery(undefined, {
+    retry: false,
+    enabled: canSeeGlobal,
+  });
+  // Niveles reales accesibles para cualquier tenant (sin conteos globales).
+  const { data: dbLevels } = trpc.loyalty.getLevels.useQuery(undefined, { retry: false });
   const [isSettleModalOpen, setIsSettleModalOpen] = useState(false);
   const [settleMode, setSettleMode] = useState<"FROM_AVAILABLE_FEES" | "FULL_BALANCE_RESET">("FROM_AVAILABLE_FEES");
   const [capDraft, setCapDraft] = useState<{ default: string; overrides: Record<string, string> }>({ default: "200", overrides: {} });
@@ -100,12 +110,8 @@ export default function LoyaltyPage() {
   const [simulatedTicket, setSimulatedTicket] = useState<number>(500);
   const [activeLevelId, setActiveLevelId] = useState<string>("");
 
-  // Reglas Dinámicas con estado interactivo y simulación en vivo
-  const [dynamicRules, setDynamicRules] = useState<DynamicRule[]>([
-    { id: "r1", name: "Martes Locos", type: "MULTIPLIER", value: 2.0, active: true },
-    { id: "r2", name: "Cumpleañeros", type: "BONUS_FIXED", value: 500, active: false },
-    { id: "r3", name: "Happy Hour Bucerías", type: "PERCENTAGE_BOOST", value: 10, active: false },
-  ]);
+  // Reglas del simulador: solo viven en esta pantalla (no se persisten).
+  const [dynamicRules, setDynamicRules] = useState<DynamicRule[]>([]);
 
   const [isCreateRuleOpen, setIsCreateRuleOpen] = useState(false);
   const [newRuleName, setNewRuleName] = useState("");
@@ -133,7 +139,7 @@ export default function LoyaltyPage() {
     setIsCreateRuleOpen(false);
     setNewRuleName("");
     setNewRuleValue(1.5);
-    toast.success(`Regla "${newRule.name}" creada y activada.`);
+    toast.success(`Regla "${newRule.name}" agregada al simulador (no guardada).`);
   };
 
   useEffect(() => {
@@ -147,16 +153,19 @@ export default function LoyaltyPage() {
     }
   }, [restaurants]);
 
-  const totalUsers = data?.totalUsers ?? 1542; // Fallback mock for showcase
-  const totalBunzEarned = data?.totalBunzEarned ?? 245000;
-  
-  // Deduplicar niveles por nombre o ID base si vienen duplicados de la DB
-  const rawLevels = (data?.levels && data.levels.length > 0) ? data.levels : [
-    { id: "lvl_1", name: "Rabbitter Novato", requiredHops: 0, bunzMultiplier: 1.0, userCount: 840 },
-    { id: "lvl_2", name: "Explorador Urbano", requiredHops: 50, bunzMultiplier: 1.1, userCount: 420 },
-    { id: "lvl_3", name: "Guía de la Madriguera", requiredHops: 200, bunzMultiplier: 1.25, userCount: 210 },
-    { id: "lvl_4", name: "Conejo Legendario", requiredHops: 500, bunzMultiplier: 1.5, userCount: 50 },
-  ];
+  const totalUsers = data?.totalUsers;
+  const totalBunzEarned = data?.totalBunzEarned;
+
+  // Niveles reales: con conteo por nivel solo para God; para tenant, catálogo real sin conteos.
+  const rawLevels = data?.levels?.length
+    ? data.levels
+    : (dbLevels ?? []).map((l) => ({
+        id: l.id,
+        name: l.name,
+        requiredHops: l.requiredHops,
+        bunzMultiplier: l.bunzMultiplier,
+        userCount: 0,
+      }));
 
   // Limpiar niveles únicos para evitar dobles botones idénticos
   const seenNames = new Set<string>();
@@ -174,8 +183,8 @@ export default function LoyaltyPage() {
   }, [levels, activeLevelId]);
 
   const activeLevel = levels.find(l => l.id === activeLevelId) || levels[0] || {
-    id: "lvl_1",
-    name: "Rabbitter Novato",
+    id: "base",
+    name: "Nivel base",
     requiredHops: 0,
     bunzMultiplier: 1.0,
     userCount: 0,
@@ -216,23 +225,44 @@ export default function LoyaltyPage() {
           <p>Sistema de recompensas para tus clientes. Ajusta la tasa de emisión y entiende el crecimiento de tu comunidad.</p>
         </div>
         <div className="adm-hero-side">
-          <div className="adm-mini-stat" style={{ minWidth: 150 }}>
-            <span>Total usuarios</span>
-            <strong className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-indigo-400" /> {totalUsers.toLocaleString()}
-            </strong>
-          </div>
-          <div className="adm-mini-stat" style={{ minWidth: 150 }}>
-            <span>Bunz emitidos</span>
-            <strong className="flex items-center gap-2">
-              <Hexagon className="h-4 w-4 text-pink-400" /> {totalBunzEarned.toLocaleString()}
-            </strong>
-          </div>
+          {canSeeGlobal ? (
+            <>
+              <div className="adm-mini-stat" style={{ minWidth: 150 }}>
+                <span>Total usuarios</span>
+                <strong className="flex items-center gap-2">
+                  <Users className="h-4 w-4 text-indigo-400" />
+                  {totalUsers == null ? "—" : totalUsers.toLocaleString()}
+                </strong>
+              </div>
+              <div className="adm-mini-stat" style={{ minWidth: 150 }}>
+                <span>Bunz emitidos</span>
+                <strong className="flex items-center gap-2">
+                  <Hexagon className="h-4 w-4 text-pink-400" />
+                  {totalBunzEarned == null ? "—" : totalBunzEarned.toLocaleString()}
+                </strong>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="adm-mini-stat" style={{ minWidth: 150 }}>
+                <span>Cashback actual</span>
+                <strong className="flex items-center gap-2">
+                  <Percent className="h-4 w-4 text-pink-400" /> {rewardPercentage}%
+                </strong>
+              </div>
+              <div className="adm-mini-stat" style={{ minWidth: 150 }}>
+                <span>Niveles configurados</span>
+                <strong className="flex items-center gap-2">
+                  <Award className="h-4 w-4 text-indigo-400" /> {levels.length}
+                </strong>
+              </div>
+            </>
+          )}
         </div>
       </section>
 
       {/* ── God Admin: Tesorería Rabbitty & Split Triangular de Bienvenida ── */}
-      {treasuryWelcome && (
+      {canSeeGlobal && treasuryWelcome && (
         <div className="adm-card adm-card-pad space-y-4">
           <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-5">
             <div className="space-y-1.5 max-w-2xl min-w-0">
@@ -468,14 +498,27 @@ export default function LoyaltyPage() {
           <div className="adm-card adm-card-pad">
             <div className="flex items-center justify-between mb-4 gap-2">
               <h3 className="text-base font-black text-white flex items-center gap-2 m-0">
-                <Zap className="h-5 w-5 text-yellow-400" /> Reglas Dinámicas
+                <Zap className="h-5 w-5 text-yellow-400" /> Reglas del simulador
               </h3>
               <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-white/5 text-gray-400 border border-white/10">
-                {dynamicRules.filter(r => r.active).length} activas
+                Solo simulación
               </span>
             </div>
+            <p className="m-0 mb-4 text-[11.5px] leading-relaxed" style={{ color: "var(--adm-text-3)" }}>
+              Herramienta de simulación: estas reglas no se guardan ni afectan cobros reales. Para campañas
+              reales usa{" "}
+              <Link href="/marketing/campaigns" className="font-bold text-pink-300 underline">
+                Marketing → Campañas
+              </Link>
+              .
+            </p>
             
             <div className="space-y-4">
+              {dynamicRules.length === 0 && (
+                <p className="m-0 text-[12px]" style={{ color: "var(--adm-text-3)" }}>
+                  Sin reglas añadidas al simulador.
+                </p>
+              )}
               {dynamicRules.map((rule) => (
                 <div 
                   key={rule.id}
@@ -517,7 +560,7 @@ export default function LoyaltyPage() {
                 onClick={() => setIsCreateRuleOpen(true)}
                 className="w-full rounded-xl border border-dashed border-white/20 py-3 text-sm font-bold text-gray-400 hover:text-white hover:border-pink-500/50 hover:bg-pink-500/10 transition-all cursor-pointer flex items-center justify-center gap-2"
               >
-                + Crear Nueva Regla
+                + Agregar regla al simulador
               </button>
             </div>
           </div>
@@ -630,16 +673,17 @@ export default function LoyaltyPage() {
             </div>
           </div>
 
-          {/* User Distribution Bar */}
+          {/* User Distribution Bar (conteos globales solo God) */}
+          {canSeeGlobal && (
           <div className="adm-card adm-card-pad">
             <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
               <h3 className="text-base font-black text-white m-0">Distribución de usuarios por nivel</h3>
-              <div className="text-sm font-bold text-gray-400">Total: {totalUsers}</div>
+              <div className="text-sm font-bold text-gray-400">Total: {totalUsers == null ? "—" : totalUsers}</div>
             </div>
             
             <div className="flex h-12 w-full rounded-2xl overflow-hidden shadow-inner border border-white/5 bg-black">
               {levels.map((l, index) => {
-                const percent = totalUsers > 0 ? (l.userCount / totalUsers) * 100 : 0;
+                const percent = totalUsers && totalUsers > 0 ? (l.userCount / totalUsers) * 100 : 0;
                 if (percent === 0) return null;
                 const colors = [
                   "bg-gray-500", "bg-yellow-500", "bg-pink-500", 
@@ -669,6 +713,7 @@ export default function LoyaltyPage() {
               ))}
             </div>
           </div>
+          )}
 
         </div>
       </div>
@@ -683,8 +728,8 @@ export default function LoyaltyPage() {
                   <Zap size={18} />
                 </div>
                 <div>
-                  <h3 className="text-lg font-black text-white m-0">Nueva Regla Dinámica</h3>
-                  <p className="text-xs text-gray-400 m-0">Incentiva visitas y consumo con beneficios especiales</p>
+                  <h3 className="text-lg font-black text-white m-0">Nueva regla del simulador</h3>
+                  <p className="text-xs text-gray-400 m-0">Solo para simular; no se guarda ni aplica a cobros</p>
                 </div>
               </div>
               <button
@@ -760,7 +805,7 @@ export default function LoyaltyPage() {
                   type="submit"
                   className="px-5 py-2.5 rounded-xl bg-linear-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white text-xs font-black shadow-lg shadow-pink-500/25 transition-all cursor-pointer flex items-center gap-1.5"
                 >
-                  <Plus size={14} /> Guardar y Activar Regla
+                  <Plus size={14} /> Agregar al simulador
                 </button>
               </div>
             </form>

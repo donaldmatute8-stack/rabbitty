@@ -134,13 +134,16 @@ export default function KioskPage() {
     const poll = setInterval(async () => {
       try {
         const inputStr = encodeURIComponent(JSON.stringify({ "0": { intentId: intent.intentId } }));
-        const res = await fetch(`/api/trpc/payments.getPaymentIntent?batch=1&input=${inputStr}`);
+        const res = await fetch(`/api/trpc/payments.getPaymentIntent?batch=1&input=${inputStr}`, {
+          cache: "no-store",
+        });
         const data = await res.json();
-        const st = data?.[0]?.result?.data?.json?.status;
-        if (st === "SUCCEEDED") {
+        // tRPC sin transformer: el intent llega en result.data (no en .data.json).
+        const st = data?.[0]?.result?.data?.status;
+        if (st === "SUCCEEDED" || st === "SETTLED") {
           clearInterval(poll);
           setView("success");
-        } else if (st === "CANCELED" || st === "FAILED") {
+        } else if (st === "CANCELLED" || st === "CANCELED" || st === "EXPIRED" || st === "FAILED") {
           clearInterval(poll);
           setPayError("El pago fue cancelado. Vuelve a intentar.");
           setView("checkout");

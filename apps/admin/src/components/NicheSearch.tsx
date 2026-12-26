@@ -27,7 +27,7 @@ export function NicheSearch({
   value,
   onChange,
   loading = false,
-  supportHref = '/support',
+  supportHref = '/?chat=support',
   supportLabel = 'Escríbenos',
 }: {
   niches: NicheOption[];

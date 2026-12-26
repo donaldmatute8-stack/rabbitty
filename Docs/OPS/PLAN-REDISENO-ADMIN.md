@@ -62,6 +62,27 @@
 > con márgenes `adm-page`. Validación: auditoría 80 páginas × 3 viewports
 > (1280/1024/820) 0 issues, build admin rc=0, API 388 passed / 4 skipped,
 > `admin-nav-check` y `guides-check` rc=0.
+> **Pasada QA funcional (2026-12-26, sin deploy):** corregidos los bloqueantes
+> detectados en la revisión de runtime: kiosko QR ahora lee `result.data.status`
+> y contempla `CANCELLED/EXPIRED/FAILED`; helper `god-trpc` sin `superjson`
+> aplicado a las 10 páginas God (lecturas y mutaciones con input volvieron a
+> funcionar); SQL God corregido (`"creditLimit"/"creditUsed"/
+> "totalBunzEarned"/"totalBunzSpent"` citados, `ledger_entries`, fecha ISO en
+> `getGrowthFundFundingPreview`, `dbSize` real de 36 MB); `/loyalty` ya no llama
+> endpoints God-only como tenant ni pinta mocks (1,542/245,000/reglas demo): usa
+> `loyalty.getLevels` real, oculta tesorería/distribución global sin God y las
+> reglas quedan etiquetadas como simulador no persistente; Reservaciones
+> desktop ahora crea/confirma/completa/cancela (migración
+> `0060_reservations_legacy_nullable.sql` para columnas legacy `NOT NULL` de la
+> tabla compartida); enlaces `/support` corregidos a `/?chat=support`; iframe de
+> Menú TV desbloqueado con `X-Frame-Options: SAMEORIGIN` + `frame-ancestors
+> 'self'`; `/invoices` y `/waitlist` enlazados en sidebar/CommandMenu (renombrado
+> “Configuración CFDI (PAC)” vs “Facturas emitidas”); `/strategy` retirada del
+> nav mientras siga “Próximamente”; CommandMenu sincronizado (categoría Dinero &
+> Contabilidad); títulos del topbar en español; `admin_key` eliminado del enlace
+> de Campañas (queda pendiente rotar la llave en landing-page); estados de carga
+> en Membresías y Reportes; aria-labels en Menú TV. Validado con Playwright
+> (tenant + God), typecheck, tests API y build.
 
 ---
 

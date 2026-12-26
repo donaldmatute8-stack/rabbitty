@@ -57,6 +57,8 @@ export default function MenuBoardsPage() {
             <code className="flex-1 text-xs text-gray-300 truncate">{boardUrl}</code>
             <button
               onClick={() => copyUrl(boardUrl, "URL de TV")}
+              aria-label="Copiar URL de TV"
+              title="Copiar URL de TV"
               className="rounded-lg border border-white/5 bg-white/5 p-2 text-gray-400 hover:text-white hover:bg-white/10 transition-all"
             >
               <Copy className="h-4 w-4" />
@@ -65,6 +67,8 @@ export default function MenuBoardsPage() {
               href={boardUrl}
               target="_blank"
               rel="noreferrer"
+              aria-label="Abrir vista TV en nueva pestaña"
+              title="Abrir vista TV en nueva pestaña"
               className="rounded-lg border border-white/5 bg-white/5 p-2 text-gray-400 hover:text-white hover:bg-white/10 transition-all"
             >
               <ExternalLink className="h-4 w-4" />
@@ -94,6 +98,8 @@ export default function MenuBoardsPage() {
             <code className="flex-1 text-xs text-gray-300 truncate">{apiUrl}</code>
             <button
               onClick={() => copyUrl(apiUrl, "URL de API")}
+              aria-label="Copiar URL de API"
+              title="Copiar URL de API"
               className="rounded-lg border border-white/5 bg-white/5 p-2 text-gray-400 hover:text-white hover:bg-white/10 transition-all"
             >
               <Copy className="h-4 w-4" />
@@ -102,6 +108,8 @@ export default function MenuBoardsPage() {
               href={apiUrl}
               target="_blank"
               rel="noreferrer"
+              aria-label="Abrir API JSON en nueva pestaña"
+              title="Abrir API JSON en nueva pestaña"
               className="rounded-lg border border-white/5 bg-white/5 p-2 text-gray-400 hover:text-white hover:bg-white/10 transition-all"
             >
               <ExternalLink className="h-4 w-4" />

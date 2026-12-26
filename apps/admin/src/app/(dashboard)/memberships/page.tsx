@@ -99,7 +99,7 @@ export default function MembershipsPage() {
 
   const enabled = !!businessId;
   const businessName = (businesses ?? []).find((b) => b.id === businessId)?.name ?? "Tu negocio";
-  const { data: plans } = trpc.memberships.listPlansAdmin.useQuery({ businessId }, { enabled });
+  const { data: plans, isLoading: plansLoading } = trpc.memberships.listPlansAdmin.useQuery({ businessId }, { enabled });
   const { data: analytics } = trpc.memberships.businessAnalytics.useQuery({ businessId }, { enabled });
   const { data: loyalty } = trpc.memberships.loyaltyAnalytics.useQuery({ businessId }, { enabled });
   const { data: members } = trpc.memberships.listMembers.useQuery({ businessId }, { enabled: enabled && tab === "members" });
@@ -471,9 +471,9 @@ export default function MembershipsPage() {
                 Cada plan define precio, periodicidad y beneficios. Publícalo para venderlo en caja o desde la app.
               </p>
             </div>
-            <span className="adm-chip">{plans?.length ?? 0} planes</span>
+            <span className="adm-chip">{plansLoading ? "Cargando planes…" : `${plans?.length ?? 0} planes`}</span>
           </div>
-          {plans?.length === 0 && (
+          {!plansLoading && plans?.length === 0 && (
             <div className="adm-card adm-empty">
               <Ticket className="h-7 w-7" />
               <p className="m-0 font-semibold" style={{ color: "var(--adm-text)" }}>Aún no hay planes</p>

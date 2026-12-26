@@ -1,19 +1,12 @@
 "use client";
 
+import { godQuery } from "../../../../lib/god-trpc";
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Rocket, RefreshCw } from "lucide-react";
 import { Card, Button, cn } from "@rabbitty/ui";
 
 interface ScalingMetric { key: string; label: string; icon: string; value: number; pct: number; max: number }
-async function godQuery<T>(proc: string): Promise<T> {
-  const url = `/api/trpc/${proc}?batch=1&input=${encodeURIComponent(JSON.stringify({ "0": { json: null } }))}`;
-  const r = await fetch(url);
-  const data = await r.json();
-  if (data?.[0]?.error) throw new Error(data[0].error.message);
-  return data?.[0]?.result?.data?.json as T;
-}
-
 export default function GodEscaladoPage() {
   const [metrics, setMetrics] = useState<ScalingMetric[] | null>(null);
   const [over80, setOver80] = useState<string[]>([]);

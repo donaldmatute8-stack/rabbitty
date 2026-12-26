@@ -1,5 +1,6 @@
 "use client";
 
+import { godQuery, godMutation } from "../../../../lib/god-trpc";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
@@ -129,24 +130,20 @@ export default function GodValidationPage() {
   const [comparing, setComparing] = useState(false);
 
   const fetchList = useCallback(async () => {
-    const res = await fetch(
-      "/api/trpc/god.getValidationSnapshots?batch=1&input=" + encodeURIComponent(JSON.stringify({ "0": { json: null } }))
-    ).then((r) => r.json());
-    const data = res?.[0]?.result?.data?.json;
+    const data = await godQuery<{ enabled: boolean; snapshots: Summary[]; dir?: string | null }>(
+      "god.getValidationSnapshots"
+    );
     if (!data) throw new Error("respuesta inválida del servidor");
     setEnabled(Boolean(data.enabled));
     setList(data.snapshots ?? []);
     setDir(data.dir ?? null);
     if (!selected && data.snapshots?.length) setSelected(data.snapshots[0].id);
-    return data as { enabled: boolean; snapshots: Summary[] };
+    return data;
   }, [selected]);
 
   const fetchSnapshot = useCallback(async (id: string) => {
-    const input = { "0": { json: { id } } };
-    const res = await fetch(
-      "/api/trpc/god.getValidationSnapshot?batch=1&input=" + encodeURIComponent(JSON.stringify(input))
-    ).then((r) => r.json());
-    return (res?.[0]?.result?.data?.json?.snapshot ?? null) as Snapshot | null;
+    const data = await godQuery<{ snapshot?: Snapshot | null }>("god.getValidationSnapshot", { id });
+    return (data?.snapshot ?? null) as Snapshot | null;
   }, []);
 
   const load = useCallback(async () => {
@@ -184,17 +181,11 @@ export default function GodValidationPage() {
     setCaptureError(null);
     setCaptureLines([]);
     try {
-      const res = await fetch("/api/trpc/god.runValidationCapture?batch=1", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ "0": { json: null } }),
-      });
-      const payload = await res.json();
-      const data = payload?.[0]?.result?.data?.json;
-      if (!res.ok || !data?.ok) {
-        throw new Error(payload?.[0]?.error?.json?.message ?? "la captura falló");
-      }
-      setCaptureLines(Array.isArray(data.output) ? data.output : []);
+      const data = await godMutation<{ ok?: boolean; output?: unknown; label?: string }>(
+        "god.runValidationCapture"
+      );
+      if (!data?.ok) throw new Error("la captura falló");
+      setCaptureLines(Array.isArray(data.output) ? (data.output as string[]) : []);
       const fresh = await fetchList();
       const id = data.label ?? fresh.snapshots?.[0]?.id;
       if (id) {

@@ -140,6 +140,7 @@ const menuPillars: MenuPillar[] = [
       { href: "/kitchen", label: "Cocina / KDS", icon: ChefHat },
       { href: "/table-layout", label: "Mapa de mesas", icon: Table2 },
       { href: "/reservations", label: "Reservaciones", icon: BookUser },
+      { href: "/waitlist", label: "Lista de espera", icon: Clock },
       { href: "/ratings", label: "Reputación de servicio", icon: Star },
     ],
   },
@@ -168,7 +169,8 @@ const menuPillars: MenuPillar[] = [
       { href: "/expenses", label: "Gastos Operativos", icon: Receipt },
       { href: "/conciliaciones", label: "Conciliaciones", icon: Scale },
       { href: "/payments", label: "Rieles de cobro", icon: CreditCard },
-      { href: "/settings/billing", label: "Facturación CFDI", icon: Receipt },
+      { href: "/settings/billing", label: "Configuración CFDI (PAC)", icon: Receipt },
+      { href: "/invoices", label: "Facturas emitidas", icon: ReceiptText },
     ],
   },
   {
@@ -229,7 +231,6 @@ const marketingPillars: MenuPillar[] = [
     title: "Content & Mood Studio",
     icon: Sparkles,
     items: [
-      { href: "/strategy", label: "Estrategia Bunzy", icon: Brain, badge: "IA" },
       { href: "/marketing/mood", label: "Rabbitty Mood & Telemetría", icon: Sparkles, badge: "IA" },
       { href: "/marketing/atmosphere", label: "Atmósfera & PoA", icon: Compass, badge: "V2.0" },
       { href: "/marketing/rabbit-chair", label: "Rabbit Chair", icon: Sparkles, badge: "Invite" },

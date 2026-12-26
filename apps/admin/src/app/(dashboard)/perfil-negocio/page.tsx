@@ -715,7 +715,7 @@ export default function BusinessProfilePage() {
                   <p className="text-[11px] text-gray-500 m-0">No hay sucursales registradas.</p>
                 )}
               </div>
-              <Link href="/support" className="text-[11px] font-bold text-cyan-300 underline">
+              <Link href="/?chat=support" className="text-[11px] font-bold text-cyan-300 underline">
                 ¿Necesitas ayuda con una sucursal? Escríbenos
               </Link>
             </Card>

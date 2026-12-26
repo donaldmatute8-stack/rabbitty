@@ -9,7 +9,7 @@ import { ADMIN_GUIDE_INDEX } from "@rabbitty/api/services/bunzySystemDirectory";
 type CommandItem = {
   id: string;
   label: string;
-  category: "Operación en vivo" | "Carta & productos" | "Lealtad & membresías" | "Marketing Studio" | "Configuración del negocio" | "Guías y ayuda";
+  category: "Operación en vivo" | "Carta & productos" | "Dinero & Contabilidad" | "Lealtad & membresías" | "Marketing Studio" | "Configuración del negocio" | "Guías y ayuda";
   href: string;
   icon: any;
   keywords?: string[];
@@ -19,15 +19,16 @@ const commands: CommandItem[] = [
   // ⚡ Operación En Vivo
   { id: "dashboard", label: "Dashboard Principal", category: "Operación en vivo", href: "/", icon: LayoutDashboard, keywords: ["inicio", "resumen", "ventas", "métricas"] },
   { id: "cash-shifts", label: "Turnos de Caja & Arqueos", category: "Operación en vivo", href: "/cash-shifts", icon: Banknote, keywords: ["caja", "corte", "arqueo", "corte x", "corte z", "gaveta", "efectivo", "retiro", "sangría"] },
-  { id: "audit-reports", label: "Cuadre & Auditoría de Turnos", category: "Operación en vivo", href: "/reports/audit", icon: TrendingUp, keywords: ["auditoría", "pdf", "corte", "diferencias", "cajero"] },
+  { id: "audit-reports", label: "Cuadre & Auditoría de Turnos", category: "Dinero & Contabilidad", href: "/reports/audit", icon: TrendingUp, keywords: ["auditoría", "pdf", "corte", "diferencias", "cajero"] },
   { id: "operations-manual", label: "Manual Operativo & Caja", category: "Operación en vivo", href: "/operations-manual", icon: BookOpen, keywords: ["manual", "guía", "corte x", "corte z", "procedimientos", "instrucciones"] },
   { id: "academy", label: "Rabbitty Academy & Guías", category: "Operación en vivo", href: "/academy", icon: BookOpen, keywords: ["capacitación", "academia", "entrenamiento", "tutoriales"] },
   { id: "sandbox", label: "Modo Sandbox (Entrenamiento)", category: "Operación en vivo", href: "/sandbox", icon: FlaskConical, keywords: ["pruebas", "simulación", "entrenamiento", "test"] },
-  { id: "strategy", label: "Estrategia de Precios Bunzy", category: "Operación en vivo", href: "/strategy", icon: Brain, keywords: ["inteligencia", "ia", "estrategia", "metas"] },
   { id: "kitchen", label: "Cocina / KDS", category: "Operación en vivo", href: "/kitchen", icon: ChefHat, keywords: ["comandas", "pedidos", "preparación"] },
   { id: "shifts", label: "Turnos y Asistencia", category: "Operación en vivo", href: "/staff/shifts", icon: Clock, keywords: ["horarios", "reloj", "asistencia", "checkin"] },
   { id: "tables", label: "Mapa de Mesas", category: "Operación en vivo", href: "/table-layout", icon: Table2, keywords: ["salón", "distribución", "mesas"] },
   { id: "reservations", label: "Reservaciones", category: "Operación en vivo", href: "/reservations", icon: BookUser, keywords: ["citas", "reservas", "clientes"] },
+  { id: "waitlist", label: "Lista de Espera", category: "Operación en vivo", href: "/waitlist", icon: Clock, keywords: ["fila", "espera", "walk-in", "mesas"] },
+  { id: "ratings", label: "Reputación de Servicio", category: "Operación en vivo", href: "/ratings", icon: Award, keywords: ["reseñas", "estrellas", "moderación", "calificaciones"] },
   { id: "refunds", label: "Reembolsos", category: "Operación en vivo", href: "/refunds", icon: Repeat, keywords: ["devolución", "cancelación"] },
 
   // 🍔 Carta & Productos
@@ -35,9 +36,20 @@ const commands: CommandItem[] = [
   { id: "recipes", label: "Recetas y Escandallos", category: "Carta & productos", href: "/recipes", icon: Salad, keywords: ["ingredientes", "costos", "escandallo"] },
   { id: "inventory", label: "Inventario y Stock", category: "Carta & productos", href: "/inventory", icon: Package, keywords: ["insumos", "almacén", "existencias"] },
   { id: "suppliers", label: "Proveedores", category: "Carta & productos", href: "/suppliers", icon: Truck, keywords: ["compras", "proveedor", "contactos"] },
-  { id: "expenses", label: "Gastos Operativos", category: "Carta & productos", href: "/expenses", icon: Receipt, keywords: ["egresos", "compras", "pagos"] },
+  { id: "store", label: "Tienda & Envíos", category: "Carta & productos", href: "/store", icon: Store, keywords: ["tienda", "envíos", "delivery", "productos"] },
+  { id: "purchases", label: "Órdenes de Compra", category: "Carta & productos", href: "/purchases", icon: ClipboardList, keywords: ["compras", "proveedores", "inventario"] },
   { id: "pricing", label: "Precios Dinámicos", category: "Carta & productos", href: "/pricing", icon: DollarSign, keywords: ["descuentos", "happy hour", "tarifas"] },
   { id: "menu-boards", label: "Menú Digital TV", category: "Carta & productos", href: "/menu-boards", icon: Monitor, keywords: ["pantalla", "tv", "cartelera"] },
+
+  // 💰 Dinero & Contabilidad
+  { id: "money", label: "Resumen de Dinero", category: "Dinero & Contabilidad", href: "/money", icon: Banknote, keywords: ["dinero", "contabilidad", "hub", "finanzas"] },
+  { id: "payments", label: "Rieles de Cobro", category: "Dinero & Contabilidad", href: "/payments", icon: CreditCard, keywords: ["cobro", "stripe", "comisiones", "tarifas", "rabbitty"] },
+  { id: "reports", label: "Reportes & Ingresos", category: "Dinero & Contabilidad", href: "/reports", icon: TrendingUp, keywords: ["reportes", "ventas", "inteligencia financiera", "csv"] },
+  { id: "products-report", label: "Reporte por Producto", category: "Dinero & Contabilidad", href: "/reports/products", icon: ClipboardList, keywords: ["productos", "margen", "canal", "iva"] },
+  { id: "reconciliation", label: "Conciliaciones Bunz", category: "Dinero & Contabilidad", href: "/conciliaciones", icon: Repeat, keywords: ["conciliación", "bunz", "cuadre"] },
+  { id: "expenses", label: "Gastos Operativos", category: "Dinero & Contabilidad", href: "/expenses", icon: Receipt, keywords: ["egresos", "compras", "pagos", "gastos"] },
+  { id: "invoices", label: "Facturas Emitidas", category: "Dinero & Contabilidad", href: "/invoices", icon: FileText, keywords: ["cfdi", "facturas", "timbrado", "xml", "pdf"] },
+  { id: "billing", label: "Configuración CFDI (PAC)", category: "Dinero & Contabilidad", href: "/settings/billing", icon: FileText, keywords: ["pac", "facturama", "finkok", "cfdi", "impuestos"] },
 
   // 🎟️ Lealtad & Membresías (Operación)
   { id: "loyalty", label: "Cashback Bunz & Lealtad", category: "Lealtad & membresías", href: "/loyalty", icon: Award, keywords: ["puntos", "recompensas", "regalos"] },
@@ -53,6 +65,7 @@ const commands: CommandItem[] = [
   { id: "customers", label: "Audiencias & Rabbitters", category: "Marketing Studio", href: "/marketing/audiences", icon: UserRound, keywords: ["rabbitters", "usuarios", "crm", "audiencias", "segmentos"] },
   { id: "referrals", label: "Red de Referidos & Hops", category: "Marketing Studio", href: "/marketing/referrals", icon: Gift, keywords: ["invitaciones", "comisiones", "hops"] },
   { id: "birthdays", label: "Cumpleaños Automáticos", category: "Marketing Studio", href: "/marketing/automations/birthdays", icon: Cake, keywords: ["festejos", "promos", "cumpleaños"] },
+  { id: "behavior", label: "Reglas de Comportamiento", category: "Marketing Studio", href: "/marketing/behavior", icon: Brain, keywords: ["reglas", "automatización", "comportamiento", "ia"] },
   { id: "qr-generator", label: "Códigos QR & Presencia Digital", category: "Marketing Studio", href: "/marketing/qr", icon: QrCode, keywords: ["mesa qr", "escaneo", "impresos"] },
 
   // ⚙️ Configuración del Negocio
@@ -60,6 +73,8 @@ const commands: CommandItem[] = [
   { id: "kiosk", label: "Kiosko de autoservicio", category: "Operación en vivo", href: "/kiosk", icon: Monitor, keywords: ["autoservicio", "tablet", "pantalla"] },
   { id: "comandero", label: "Comandero digital", category: "Operación en vivo", href: "/comandero", icon: Smartphone, keywords: ["mesero", "pedidos", "checador"] },
   { id: "terminales", label: "Terminales POS", category: "Configuración del negocio", href: "/settings/terminals", icon: TabletSmartphone, keywords: ["dispositivos", "caja", "comandero", "kds", "vincular"] },
+  { id: "checkin", label: "Reloj Checador", category: "Configuración del negocio", href: "/settings/checkin", icon: Clock, keywords: ["checkin", "asistencia", "reloj", "empleados"] },
+  { id: "novedades", label: "Novedades del Negocio", category: "Configuración del negocio", href: "/novedades", icon: Megaphone, keywords: ["novedades", "actualizaciones", "noticias"] },
   { id: "printers", label: "Impresoras & estaciones", category: "Configuración del negocio", href: "/printers", icon: Printer, keywords: ["tickets", "impresora", "estaciones"] },
   { id: "rabbit-chair-mkt", label: "Rabbit Chair", category: "Marketing Studio", href: "/marketing/rabbit-chair", icon: Sparkles, keywords: ["silla", "experiencia", "invite"] },
   { id: "stripe", label: "Pasarela de Pagos & Stripe Connect", category: "Configuración del negocio", href: "/settings?tab=payments", icon: CreditCard, keywords: ["stripe", "tarjeta", "pagos", "banco", "clabe", "apple pay"] },

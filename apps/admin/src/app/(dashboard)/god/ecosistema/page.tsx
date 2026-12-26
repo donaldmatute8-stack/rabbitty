@@ -1,5 +1,6 @@
 "use client";
 
+import { godQuery } from "../../../../lib/god-trpc";
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Activity, Users, Coins, ArrowLeftRight, Building2, RefreshCw } from "lucide-react";
@@ -12,14 +13,6 @@ interface EcoData {
   monthlyTxns: number;
   businessesBreakdown: { id: string; name: string; category: string | null; status: string; creditLimit: number; creditUsed: number }[];
   recentLedger: { id: string; payer: string; payee: string; amount: number; type: string; createdAt: string | null }[];
-}
-
-async function godQuery<T>(proc: string, input?: unknown): Promise<T> {
-  const url = `/api/trpc/${proc}?batch=1&input=${encodeURIComponent(JSON.stringify({ "0": { json: input ?? null } }))}`;
-  const r = await fetch(url);
-  const data = await r.json();
-  if (data?.[0]?.error) throw new Error(data[0].error.message);
-  return data?.[0]?.result?.data?.json as T;
 }
 
 export default function GodEcosistemaPage() {

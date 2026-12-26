@@ -942,16 +942,16 @@ export const godRouter = router({
         totalBusinesses: sql<number>`COUNT(*)`,
         activeBusinesses: sql<number>`COUNT(*) FILTER (WHERE status = 'ACTIVE' OR status = 'APPROVED')`,
         pendingBusinesses: sql<number>`COUNT(*) FILTER (WHERE status = 'PENDING' OR status = 'PENDING_VERIFICATION')`,
-        totalCreditLimit: sql<number>`COALESCE(SUM(creditLimit), 0)`,
-        totalCreditUsed: sql<number>`COALESCE(SUM(creditUsed), 0)`,
+        totalCreditLimit: sql<number>`COALESCE(SUM("creditLimit"), 0)`,
+        totalCreditUsed: sql<number>`COALESCE(SUM("creditUsed"), 0)`,
       })
       .from(ownedBusinesses);
 
     const [userStats] = await ctx.coreDb
       .select({
         totalUsers: sql<number>`COUNT(*)`,
-        totalBunzEarned: sql<number>`COALESCE(SUM(totalBunzEarned), 0)`,
-        totalBunzSpent: sql<number>`COALESCE(SUM(totalBunzSpent), 0)`,
+        totalBunzEarned: sql<number>`COALESCE(SUM("totalBunzEarned"), 0)`,
+        totalBunzSpent: sql<number>`COALESCE(SUM("totalBunzSpent"), 0)`,
       })
       .from(users);
 
@@ -1266,7 +1266,7 @@ export const godRouter = router({
     // e) Reciben en la MISMA wallet TON (hard signal de misma persona)
     const walletClusters = await ctx.coreDb.execute(sql`
       SELECT l."payeeSubjectId" AS subject, COUNT(*) AS n
-      FROM "ledgerEntries" l
+      FROM "ledger_entries" l
       WHERE l."type" = 'TRANSFER'
       GROUP BY subject
       HAVING COUNT(*) >= 10 LIMIT 5`);
@@ -1793,7 +1793,7 @@ export const godRouter = router({
       .select({ count: sql<number>`COUNT(*)` })
       .from(transactions)
       .where(gte(transactions.createdAt, sql`NOW() - INTERVAL '30 days'`));
-    const [dbSize] = await ctx.coreDb.execute(
+    const dbSizeRows = await ctx.coreDb.execute(
       sql`SELECT pg_database_size(current_database())::int / (1024 * 1024) as size_mb`
     );
     const [orderCount] = await ctx.restaurantDb
@@ -1801,7 +1801,8 @@ export const godRouter = router({
       .from(orders)
       .where(gte(orders.createdAt, sql`NOW() - INTERVAL '30 days'`));
 
-    const dbSizeMb = Number((dbSize as unknown as { rows?: { size_mb: number }[] })?.rows?.[0]?.size_mb ?? 0);
+    const dbSizeRow = sqlRows(dbSizeRows)[0] as { size_mb?: number } | undefined;
+    const dbSizeMb = Number(dbSizeRow?.size_mb ?? 0);
     const metrics = [
       { key: "users", ...THRESHOLDS.users, value: Number(userCount?.count || 0), pct: Math.min(100, (Number(userCount?.count || 0) / THRESHOLDS.users.max) * 100) },
       { key: "businesses", ...THRESHOLDS.businesses, value: Number(bizCount?.count || 0), pct: Math.min(100, (Number(bizCount?.count || 0) / THRESHOLDS.businesses.max) * 100) },
@@ -2160,7 +2161,7 @@ export const godRouter = router({
       await ctx.coreDb.execute(sql`
         SELECT "source", "subjectId", COALESCE(SUM("amount"), 0)::int AS "amount"
           FROM "fund_contributions"
-         WHERE "periodStart" = ${period.start}
+         WHERE "periodStart" = ${period.start.toISOString()}::timestamp
          GROUP BY "source", "subjectId"
       `),
     ) as Array<{ source: string; subjectId: string; amount: number }>;

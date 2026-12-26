@@ -1,5 +1,6 @@
 "use client";
 
+import { godQuery, godMutation } from "../../../../lib/god-trpc";
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Gamepad2, RefreshCw, Plus, Sparkles, Trash2, Power, Pencil, Award } from "lucide-react";
@@ -14,26 +15,6 @@ interface Achievement {
   iconUrl: string;
   conditionType: string;
   conditionTarget: number;
-}
-
-async function godQuery<T>(proc: string, input?: unknown, isMutation = false): Promise<T> {
-  const url = `/api/trpc/${proc}?batch=1`;
-  if (!isMutation) {
-    const u = new URL(url);
-    u.searchParams.set("input", JSON.stringify({ "0": { json: input ?? null } }));
-    const r = await fetch(u.toString());
-    const data = await r.json();
-    if (data?.[0]?.error) throw new Error(data[0].error.message);
-    return data?.[0]?.result?.data?.json as T;
-  }
-  const r = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ "0": { json: input } }),
-  });
-  const data = await r.json();
-  if (data?.[0]?.error) throw new Error(data[0].error.message);
-  return data?.[0]?.result?.data?.json as T;
 }
 
 export default function GodGamificacionPage() {
@@ -55,7 +36,7 @@ export default function GodGamificacionPage() {
   const toggleFlag = async (key: "vibe_passport_enabled", enabled: boolean) => {
     setSavingFlag(key);
     try {
-      await godQuery("god.setAppFlag", { key, enabled }, true);
+      await godMutation("god.setAppFlag", { key, enabled });
       setFlags((f) => ({ ...f, [key]: enabled }));
       toast.success(enabled ? "✅ Activado — visible en la app" : "Oculto en la app");
     } catch (err) {
@@ -78,14 +59,14 @@ export default function GodGamificacionPage() {
     if (!form.title.trim()) { toast.error("Título requerido"); return; }
     setSaving(true);
     try {
-      await godQuery("god.createHatTrick", {
+      await godMutation("god.createHatTrick", {
         title: form.title.trim(),
         description: form.description.trim() || "Truco especial",
         rewardHops: Number(form.rewardHops) || 0,
         rewardBunz: Number(form.rewardBunz) || 0,
         conditionType: "TOTAL_VISITS",
         conditionTarget: Number(form.conditionTarget) || 1,
-      }, true);
+      });
       toast.success("🪄 Truco creado");
       setShowForm(false);
       setForm({ title: "", description: "", rewardHops: "100", rewardBunz: "50", conditionTarget: "1" });
@@ -95,7 +76,7 @@ export default function GodGamificacionPage() {
 
   const toggleTrick = async (t: Trick) => {
     try {
-      await godQuery("god.updateHatTrick", { id: t.id, isActive: !t.isActive }, true);
+      await godMutation("god.updateHatTrick", { id: t.id, isActive: !t.isActive });
       toast.success(t.isActive ? "Misión desactivada" : "Misión activada");
       await load();
     } catch { toast.error("No se pudo cambiar el estado"); }
@@ -104,7 +85,7 @@ export default function GodGamificacionPage() {
   const deleteTrick = async (t: Trick) => {
     if (!window.confirm(`¿Borrar la misión "${t.title}"?`)) return;
     try {
-      await godQuery("god.deleteHatTrick", { id: t.id }, true);
+      await godMutation("god.deleteHatTrick", { id: t.id });
       toast.success("Misión borrada");
       await load();
     } catch { toast.error("No se pudo borrar"); }
@@ -112,13 +93,13 @@ export default function GodGamificacionPage() {
 
   const saveTrick = async (t: Trick) => {
     try {
-      await godQuery("god.updateHatTrick", {
+      await godMutation("god.updateHatTrick", {
         id: t.id,
         title: trickDraft.title.trim() || t.title,
         rewardHops: Number(trickDraft.rewardHops) || 0,
         rewardBunz: Number(trickDraft.rewardBunz) || 0,
         conditionTarget: Number(trickDraft.conditionTarget) || 1,
-      }, true);
+      });
       toast.success("Misión actualizada");
       setEditingTrick(null);
       await load();
@@ -128,13 +109,13 @@ export default function GodGamificacionPage() {
   const createAchievement = async () => {
     if (!achForm.name.trim()) { toast.error("Nombre requerido"); return; }
     try {
-      await godQuery("god.createAchievement", {
+      await godMutation("god.createAchievement", {
         name: achForm.name.trim(),
         description: achForm.description.trim() || achForm.name.trim(),
         iconUrl: achForm.iconUrl.trim() || "/icons/first-visit.png",
         conditionType: achForm.conditionType.trim() || "VISITS",
         conditionTarget: Number(achForm.conditionTarget) || 1,
-      }, true);
+      });
       toast.success("Logro creado");
       setShowAchForm(false);
       setAchForm({ name: "", description: "", iconUrl: "/icons/first-visit.png", conditionType: "VISITS", conditionTarget: "1" });
@@ -145,7 +126,7 @@ export default function GodGamificacionPage() {
   const deleteAchievement = async (a: Achievement) => {
     if (!window.confirm(`¿Borrar el logro "${a.name}"?`)) return;
     try {
-      await godQuery("god.deleteAchievement", { id: a.id }, true);
+      await godMutation("god.deleteAchievement", { id: a.id });
       toast.success("Logro borrado");
       await load();
     } catch { toast.error("No se pudo borrar"); }
@@ -153,7 +134,7 @@ export default function GodGamificacionPage() {
 
   const updateLevel = async (id: string, multiplier: number, hops: number) => {
     try {
-      await godQuery("god.updateLevel", { id, bunzMultiplier: multiplier, requiredHops: hops }, true);
+      await godMutation("god.updateLevel", { id, bunzMultiplier: multiplier, requiredHops: hops });
       toast.success("📈 Nivel actualizado");
       await load();
     } catch (err) { toast.error(err instanceof Error ? err.message : "Error"); }

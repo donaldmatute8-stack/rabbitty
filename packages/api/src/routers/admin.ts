@@ -1633,16 +1633,12 @@ export const adminRouter = router({
         topUsers,
       };
     } catch (err) {
-      // Return safe defaults so the loyalty page renders with mock data instead of crashing
       console.error("[getLoyaltyStats] DB error:", err);
-      return {
-        totalUsers: 0,
-        totalBunzEarned: 0,
-        totalSpent: 0,
-        totalHops: 0,
-        levels: [],
-        topUsers: [],
-      };
+      throw new TRPCError({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "No se pudieron cargar las estadísticas de lealtad.",
+        cause: err,
+      });
     }
   }),
 

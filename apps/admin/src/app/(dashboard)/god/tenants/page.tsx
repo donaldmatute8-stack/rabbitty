@@ -1,5 +1,6 @@
 "use client";
 
+import { godQuery, godMutation } from "../../../../lib/god-trpc";
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Crown, Store, Eye, LogOut, RefreshCw, UserPlus, ExternalLink, ShieldCheck, Link2, Copy, X, Check } from "lucide-react";
@@ -52,26 +53,17 @@ export default function GodTenantsPage() {
   const loadTenants = async () => {
     setLoadError(null);
     try {
-      // listTenants + solicitudes pendientes via tRPC batch endpoint
-      const [r, p] = await Promise.all([
-        fetch("/api/trpc/god.listTenants?batch=1&input=" + encodeURIComponent(JSON.stringify({ "0": { json: null } }))),
-        fetch("/api/trpc/admin.getPendingBusinesses?batch=1&input=" + encodeURIComponent(JSON.stringify({ "0": { json: null } }))),
+      // listTenants + solicitudes pendientes vía helper tRPC (sin transformer).
+      const [tenantsData, pendingData] = await Promise.all([
+        godQuery<Tenant[]>("god.listTenants"),
+        godQuery<Array<{ status: string }>>("admin.getPendingBusinesses").catch(() => []),
       ]);
-      if (!r.ok) throw new Error(`No se pudo cargar la lista de tenants (HTTP ${r.status})`);
+      setTenants(Array.isArray(tenantsData) ? tenantsData : []);
 
-      const data = await r.json();
-      if (data?.[0]?.error) {
-        throw new Error(data[0].error?.json?.message || data[0].error?.message || "No se pudo cargar la lista de tenants");
-      }
-      const json = data?.[0]?.result?.data?.json;
-      setTenants(Array.isArray(json) ? json : []);
-
-      const pdata = await p.json().catch(() => null);
-      const pjson = pdata?.[0]?.result?.data?.json;
-      const list = Array.isArray(pjson) ? pjson : [];
+      const list = Array.isArray(pendingData) ? pendingData : [];
       // El servidor ya filtra; este guard cubre respuestas cacheadas antiguas.
       setPending(
-        list.filter((b: any) => b.status === "PENDING" || b.status === "PENDING_VERIFICATION")
+        list.filter((b: any) => b.status === "PENDING" || b.status === "PENDING_VERIFICATION") as typeof pending
       );
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "No se pudo cargar el panel de tenants");
@@ -85,15 +77,7 @@ export default function GodTenantsPage() {
   const approvePending = async (id: string, status: "APPROVED" | "REJECTED") => {
     setApproving(id);
     try {
-      const r = await fetch("/api/trpc/admin.approveOwnedBusiness?batch=1", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ "0": { json: { id, status } } }),
-      });
-      const data = await r.json();
-      if (data?.[0]?.error) {
-        throw new Error(data[0].error?.json?.message || data[0].error?.message || "No se pudo actualizar");
-      }
+      await godMutation("admin.approveOwnedBusiness", { id, status });
       toast.success(status === "APPROVED" ? "Afiliado aprobado" : "Solicitud rechazada");
       await loadTenants();
     } catch (err) {
@@ -107,25 +91,13 @@ export default function GodTenantsPage() {
     if (!form.name.trim()) { toast.error("Ponle nombre al negocio de prueba"); return; }
     setCreating(true);
     try {
-      const mutationInput = {
-        "0": {
-          json: {
-            name: form.name.trim(),
-            category: form.category,
-            rewardPercentage: Number(form.rewardPercentage) || 12,
-            creditLimit: Number(form.creditLimit) || 500,
-            package: "STARTER",
-          },
-        },
-      };
-      const r = await fetch("/api/trpc/god.createTestAffiliate?batch=1", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(mutationInput),
+      const result = await godMutation<{ businessName?: string }>("god.createTestAffiliate", {
+        name: form.name.trim(),
+        category: form.category,
+        rewardPercentage: Number(form.rewardPercentage) || 12,
+        creditLimit: Number(form.creditLimit) || 500,
+        package: "STARTER",
       });
-      const data = await r.json();
-      const result = data?.[0]?.result?.data?.json;
-      if (data?.[0]?.error) throw new Error(data[0].error.message);
       toast.success(`🏪 Afiliado prueba creado: ${result?.businessName ?? form.name} (menú + mesas listos)`);
       setForm({ name: "", category: "Cafetería", rewardPercentage: "12", creditLimit: "500" });
       await loadTenants();
@@ -158,16 +130,10 @@ export default function GodTenantsPage() {
   const createReonboardingLink = async (t: Tenant) => {
     setGeneratingLink(t.id);
     try {
-      const r = await fetch("/api/trpc/god.createReonboardingLink?batch=1", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ "0": { json: { affiliateId: t.id, expiresInDays: 7 } } }),
+      const result = await godMutation<{ url?: string; expiresAt?: string }>("god.createReonboardingLink", {
+        affiliateId: t.id,
+        expiresInDays: 7,
       });
-      const data = await r.json();
-      if (data?.[0]?.error) {
-        throw new Error(data[0].error?.json?.message || data[0].error?.message || "No se pudo crear el enlace");
-      }
-      const result = data?.[0]?.result?.data?.json as { url?: string; expiresAt?: string } | undefined;
       if (!result?.url) throw new Error("El servidor no devolvió el enlace");
       setLinkModal({ url: result.url, tenant: t.name, expiresAt: result.expiresAt });
       try {
@@ -187,24 +153,12 @@ export default function GodTenantsPage() {
     if (!modelModal) return;
     setSavingModel(true);
     try {
-      const r = await fetch("/api/trpc/god.setBusinessParticipationModel?batch=1", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          "0": {
-            json: {
-              businessId: modelModal.tenant.id,
-              model: modelModal.model,
-              confirmation: modelConfirm,
-              reason: modelReason,
-            },
-          },
-        }),
+      await godMutation("god.setBusinessParticipationModel", {
+        businessId: modelModal.tenant.id,
+        model: modelModal.model,
+        confirmation: modelConfirm,
+        reason: modelReason,
       });
-      const data = await r.json();
-      if (data?.[0]?.error) {
-        throw new Error(data[0].error?.json?.message || data[0].error?.message || "No se pudo cambiar el modelo");
-      }
       toast.success(`${modelModal.tenant.name} ahora opera en modo ${modelModal.model}`);
       setModelModal(null);
       setModelReason("");

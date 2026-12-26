@@ -1,5 +1,6 @@
 "use client";
 
+import { godQuery, godMutation } from "../../../../lib/god-trpc";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -122,13 +123,9 @@ export default function GodRoadmapPage() {
 
   useEffect(() => {
     let alive = true;
-    fetch(
-      "/api/trpc/god.listBunzControls?batch=1&input=" +
-        encodeURIComponent(JSON.stringify({ "0": { json: null } }))
-    )
-      .then((r) => r.json())
-      .then((payload) => {
-        if (alive) setControls(payload?.[0]?.result?.data?.json ?? null);
+    godQuery<PilotControls>("god.listBunzControls")
+      .then((controls) => {
+        if (alive) setControls(controls ?? null);
       })
       .catch(() => {
         /* el panel sigue funcionando sin datos en vivo */
@@ -140,12 +137,10 @@ export default function GodRoadmapPage() {
 
   const fetchRecon = useCallback(async () => {
     try {
-      const res = await fetch(
-        "/api/trpc/god.getBunzReconciliation?batch=1&input=" +
-          encodeURIComponent(JSON.stringify({ "0": { json: null } }))
+      const payload = await godQuery<{ lastRun: ReconRun | null; control: ReconControl | null }>(
+        "god.getBunzReconciliation"
       );
-      const payload = await res.json();
-      setRecon(payload?.[0]?.result?.data?.json ?? null);
+      setRecon(payload ?? null);
     } catch {
       /* sin datos de conciliación */
     }
@@ -159,14 +154,10 @@ export default function GodRoadmapPage() {
     setReconBusy(true);
     setReconMsg(null);
     try {
-      const res = await fetch("/api/trpc/god.runBunzReconciliation?batch=1", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ "0": { json: null } }),
-      });
-      const payload = await res.json();
-      const data = payload?.[0]?.result?.data?.json;
-      if (!res.ok || !data) throw new Error(payload?.[0]?.error?.json?.message ?? "conciliación falló");
+      const data = await godMutation<{ status?: string; alerts?: ReconAlert[] }>(
+        "god.runBunzReconciliation"
+      );
+      if (!data) throw new Error("conciliación falló");
       setReconMsg(
         data.status === "OK"
           ? "Conciliación OK: sin diferencias."
@@ -186,12 +177,7 @@ export default function GodRoadmapPage() {
     setReconBusy(true);
     setReconMsg(null);
     try {
-      const res = await fetch("/api/trpc/god.resetBunzPause?batch=1", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ "0": { json: { note: "Liberado desde /god/ruta" } } }),
-      });
-      if (!res.ok) throw new Error("no se pudo liberar la pausa");
+      await godMutation("god.resetBunzPause", { note: "Liberado desde /god/ruta" });
       setReconMsg("Pausa liberada. Revisa el motivo antes de reanudar operaciones.");
       await fetchRecon();
     } catch (e) {

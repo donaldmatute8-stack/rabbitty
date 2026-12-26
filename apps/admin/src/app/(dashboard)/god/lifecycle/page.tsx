@@ -1,5 +1,6 @@
 "use client";
 
+import { godQuery, godMutation } from "../../../../lib/god-trpc";
 import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
@@ -112,14 +113,6 @@ interface Overview {
   };
 }
 
-async function godQuery<T>(proc: string, input?: unknown): Promise<T> {
-  const url = `/api/trpc/${proc}?batch=1&input=${encodeURIComponent(JSON.stringify({ "0": { json: input ?? null } }))}`;
-  const r = await fetch(url);
-  const data = await r.json();
-  if (data?.[0]?.error) throw new Error(data[0].error?.json?.message || data[0].error?.message || "Error");
-  return data?.[0]?.result?.data?.json as T;
-}
-
 function offsetLabel(hours: number) {
   if (hours === 0) return "Alta";
   if (hours < 24) return `+${hours} h`;
@@ -186,13 +179,7 @@ export default function GodLifecyclePage() {
   const toggleJourney = async (journey: Journey) => {
     setBusy(journey.id);
     try {
-      const r = await fetch("/api/trpc/god.lifecycleToggleJourney?batch=1", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ "0": { json: { journeyId: journey.id, active: !journey.active } } }),
-      });
-      const json = await r.json();
-      if (json?.[0]?.error) throw new Error(json[0].error?.json?.message || "No se pudo actualizar");
+      await godMutation("god.lifecycleToggleJourney", { journeyId: journey.id, active: !journey.active });
       toast.success(journey.active ? "Journey pausado" : "Journey activado");
       await load();
     } catch (err) {
@@ -205,13 +192,7 @@ export default function GodLifecyclePage() {
   const toggleStep = async (step: Step) => {
     setBusy(step.id);
     try {
-      const r = await fetch("/api/trpc/god.lifecycleToggleStep?batch=1", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ "0": { json: { stepId: step.id, active: !step.active } } }),
-      });
-      const json = await r.json();
-      if (json?.[0]?.error) throw new Error(json[0].error?.json?.message || "No se pudo actualizar");
+      await godMutation("god.lifecycleToggleStep", { stepId: step.id, active: !step.active });
       toast.success(step.active ? "Paso pausado" : "Paso activado");
       await load();
     } catch (err) {
@@ -266,13 +247,7 @@ export default function GodLifecyclePage() {
             message: form.message.trim(),
             route: form.route.trim() || undefined,
           };
-      const r = await fetch(`/api/trpc/${proc}?batch=1`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ "0": { json: jsonBody } }),
-      });
-      const json = await r.json();
-      if (json?.[0]?.error) throw new Error(json[0].error?.json?.message || "No se pudo guardar");
+      await godMutation(proc, jsonBody);
       toast.success(editingId ? "Paso actualizado" : "Paso agregado");
       resetForm();
       await load();
@@ -304,13 +279,7 @@ export default function GodLifecyclePage() {
     if (!window.confirm(`¿Eliminar el paso "${step.title}"? Los envíos ya registrados se conservan.`)) return;
     setBusy(step.id);
     try {
-      const r = await fetch("/api/trpc/god.lifecycleDeleteStep?batch=1", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ "0": { json: { stepId: step.id } } }),
-      });
-      const json = await r.json();
-      if (json?.[0]?.error) throw new Error(json[0].error?.json?.message || "No se pudo eliminar");
+      await godMutation("god.lifecycleDeleteStep", { stepId: step.id });
       toast.success("Paso eliminado");
       if (editingId === step.id) resetForm();
       await load();

@@ -149,7 +149,7 @@ export default function ReportsPage() {
   const { data: staffCosts } = trpc.analytics.getStaffCosts.useQuery({ branchId, ...dateFilter });
 
   // ── Analíticas Pro (plan vendible — gated server-side) ──
-  const { data: checkoutPro } = trpc.analytics.getCheckoutConversionPro.useQuery({ branchId, days: daysRange });
+  const { data: checkoutPro, isLoading: loadingCheckoutPro } = trpc.analytics.getCheckoutConversionPro.useQuery({ branchId, days: daysRange });
   const { data: tipsPro } = trpc.analytics.getTipsAnalyticsPro.useQuery({ branchId, days: daysRange });
   const { data: trendPro } = trpc.analytics.getWeeklyMethodTrendPro.useQuery({ branchId });
   const { data: growthPro } = trpc.analytics.getCustomerGrowthPro.useQuery({ branchId });
@@ -977,8 +977,8 @@ export default function ReportsPage() {
               <h3 className="text-xl font-bold text-(--text-primary) flex items-center gap-2 mb-0">
                 <Zap className="text-amber-500" /> Analíticas Pro
               </h3>
-              <span className={`text-[10px] font-black px-2 py-1 rounded-full uppercase tracking-wider ${checkoutPro?.gated === false ? "bg-emerald-500/15 text-emerald-400" : "bg-amber-500/15 text-amber-400"}`}>
-                {checkoutPro?.gated === false ? "PRO ACTIVO" : "PREVIEW — activa el plan en Ajustes → Facturación"}
+              <span className={`text-[10px] font-black px-2 py-1 rounded-full uppercase tracking-wider ${loadingCheckoutPro ? "bg-white/10 text-gray-400" : checkoutPro?.gated === false ? "bg-emerald-500/15 text-emerald-400" : "bg-amber-500/15 text-amber-400"}`}>
+                {loadingCheckoutPro ? "Cargando…" : checkoutPro?.gated === false ? "PRO ACTIVO" : "PREVIEW — activa el plan en Ajustes → Facturación"}
               </span>
             </div>
 
@@ -986,7 +986,9 @@ export default function ReportsPage() {
               {/* 1. Conversión checkout */}
               <div className="rounded-2xl p-4 border border-(--border-subtle) bg-(--bg-elevated) h-full flex flex-col">
                 <p className="text-[11px] font-black uppercase tracking-wider text-(--text-muted) mb-2">💳 Checkout digital</p>
-                {checkoutPro?.gated ? (
+                {loadingCheckoutPro ? (
+                  <p className="text-xs text-(--text-muted)">Cargando métricas…</p>
+                ) : checkoutPro?.gated ? (
                   <ProTeaser text="Cuántas cuentas se pagan y cuántas se abandonan en tu QR/link."
                     hint={checkoutPro.teaser} />
                 ) : (

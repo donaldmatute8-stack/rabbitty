@@ -148,7 +148,7 @@ export default function InvoicesPage() {
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-4xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-white via-gray-200 to-gray-500">
-              Facturación CFDI
+              Facturas emitidas
             </h1>
             <p className="text-gray-400 mt-2 text-sm font-medium">
               Se timbra con el PAC que conectes. Sin PAC configurado no se emite ningún comprobante.

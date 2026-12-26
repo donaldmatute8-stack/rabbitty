@@ -1,8 +1,9 @@
 "use client";
 
 import { trpc } from "../../../lib/trpc-client";
+import { Button, Dialog, Input, toast } from "@rabbitty/ui";
 import { useState, useMemo } from "react";
-import { Calendar, Clock, Users, MapPin, ChevronLeft, ChevronRight } from "lucide-react";
+import { Calendar, Clock, Users, MapPin, ChevronLeft, ChevronRight, Plus, Check, X, CheckCircle2, Phone, MessageSquare } from "lucide-react";
 
 type ReservationStatus = "pending" | "confirmed" | "cancelled" | "completed";
 
@@ -18,10 +19,84 @@ interface Reservation {
   notes?: string;
 }
 
+const todayMxKey = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(new Date());
+
 export default function ReservationsPage() {
+  const utils = trpc.useUtils();
   const [view, setView] = useState<"list" | "calendar">("calendar");
   const [currentDate, setCurrentDate] = useState(new Date());
   const { data: reservationRows } = trpc.reservations.list.useQuery({});
+
+  // ── Alta y cambio de estado (reservas reales) ──────────────────────────────
+  const [createOpen, setCreateOpen] = useState(false);
+  const [form, setForm] = useState({
+    customerName: "",
+    customerPhone: "",
+    partySize: "2",
+    date: "",
+    time: "19:00",
+    notes: "",
+  });
+
+  const createReservation = trpc.reservations.create.useMutation({
+    onSuccess: () => {
+      toast.success("Reserva creada");
+      utils.reservations.list.invalidate();
+      setCreateOpen(false);
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  const updateStatus = trpc.reservations.updateStatus.useMutation({
+    onSuccess: () => {
+      toast.success("Reserva actualizada");
+      utils.reservations.list.invalidate();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  const openCreate = () => {
+    setForm({
+      customerName: "",
+      customerPhone: "",
+      partySize: "2",
+      date: todayMxKey(),
+      time: "19:00",
+      notes: "",
+    });
+    setCreateOpen(true);
+  };
+
+  const submitCreate = () => {
+    const name = form.customerName.trim();
+    const party = Number(form.partySize);
+    if (!name) {
+      toast.error("Escribe el nombre del cliente");
+      return;
+    }
+    if (!Number.isInteger(party) || party < 1) {
+      toast.error("Indica al menos 1 persona");
+      return;
+    }
+    if (!form.date || !form.time) {
+      toast.error("Elige fecha y hora");
+      return;
+    }
+    // Hora local de México (-06:00) → ISO UTC para la DB.
+    const reservationTime = new Date(`${form.date}T${form.time}:00-06:00`);
+    if (Number.isNaN(reservationTime.getTime())) {
+      toast.error("Fecha u hora inválida");
+      return;
+    }
+    createReservation.mutate({
+      customerName: name,
+      customerPhone: form.customerPhone.trim() || undefined,
+      partySize: party,
+      reservationTime: reservationTime.toISOString(),
+      notes: form.notes.trim() || undefined,
+    });
+  };
 
   const reservations = useMemo<Reservation[]>(() => {
     const fmtDate = (d: Date) =>
@@ -98,24 +173,34 @@ export default function ReservationsPage() {
             <h1>Reservaciones</h1>
             <p>Gestión de reservaciones de mesas y pedidos con cliente identificado.</p>
           </div>
-          <div className="adm-tabs rsv-view-tabs" role="tablist" aria-label="Vista de reservaciones">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="adm-tabs rsv-view-tabs" role="tablist" aria-label="Vista de reservaciones">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === "list"}
+                onClick={() => setView("list")}
+                className={`adm-tab cursor-pointer ${view === "list" ? "is-active" : ""}`}
+              >
+                Lista
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === "calendar"}
+                onClick={() => setView("calendar")}
+                className={`adm-tab cursor-pointer ${view === "calendar" ? "is-active" : ""}`}
+              >
+                Calendario
+              </button>
+            </div>
             <button
               type="button"
-              role="tab"
-              aria-selected={view === "list"}
-              onClick={() => setView("list")}
-              className={`adm-tab cursor-pointer ${view === "list" ? "is-active" : ""}`}
+              onClick={openCreate}
+              className="adm-btn is-primary"
+              style={{ height: 36, padding: "0 12px", fontSize: 12 }}
             >
-              Lista
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === "calendar"}
-              onClick={() => setView("calendar")}
-              className={`adm-tab cursor-pointer ${view === "calendar" ? "is-active" : ""}`}
-            >
-              Calendario
+              <Plus className="h-3.5 w-3.5" /> Nueva reserva
             </button>
           </div>
         </div>
@@ -161,6 +246,14 @@ export default function ReservationsPage() {
               <Calendar className="h-7 w-7" />
               <p className="m-0 font-semibold" style={{ color: "var(--adm-text)" }}>No hay reservas registradas</p>
               <p className="m-0">Las reservas aparecerán aquí cuando se registren.</p>
+              <button
+                type="button"
+                onClick={openCreate}
+                className="adm-btn is-primary"
+                style={{ height: 36, padding: "0 12px", fontSize: 12 }}
+              >
+                <Plus className="h-3.5 w-3.5" /> Crear reserva
+              </button>
             </div>
           ) : (
             <div className="space-y-2.5">
@@ -197,6 +290,41 @@ export default function ReservationsPage() {
                         <span className="font-semibold" style={{ color: "var(--adm-text-3)" }}>Nota: </span>
                         {res.notes}
                       </p>
+                    )}
+                    {(res.status === "pending" || res.status === "confirmed") && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        {res.status === "pending" && (
+                          <button
+                            type="button"
+                            disabled={updateStatus.isPending}
+                            onClick={() => updateStatus.mutate({ id: res.id, status: "CONFIRMED" })}
+                            className="adm-btn is-primary"
+                            style={{ height: 32, padding: "0 12px", fontSize: 12 }}
+                          >
+                            <Check className="h-3.5 w-3.5" /> Confirmar
+                          </button>
+                        )}
+                        {res.status === "confirmed" && (
+                          <button
+                            type="button"
+                            disabled={updateStatus.isPending}
+                            onClick={() => updateStatus.mutate({ id: res.id, status: "COMPLETED" })}
+                            className="adm-btn is-primary"
+                            style={{ height: 32, padding: "0 12px", fontSize: 12 }}
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Completar
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={updateStatus.isPending}
+                          onClick={() => updateStatus.mutate({ id: res.id, status: "CANCELLED" })}
+                          className="adm-btn"
+                          style={{ height: 32, padding: "0 12px", fontSize: 12 }}
+                        >
+                          <X className="h-3.5 w-3.5" /> Cancelar
+                        </button>
+                      </div>
                     )}
                   </article>
                 );
@@ -290,6 +418,91 @@ export default function ReservationsPage() {
           </div>
         </section>
       )}
+
+      <Dialog open={createOpen} onClose={() => setCreateOpen(false)} kicker="Reservaciones" title="Nueva reserva">
+        <div className="space-y-3">
+          <label className="block">
+            <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider" style={{ color: "var(--adm-text-3)" }}>
+              Cliente *
+            </span>
+            <Input
+              value={form.customerName}
+              onChange={(e) => setForm((f) => ({ ...f, customerName: e.target.value }))}
+              placeholder="Nombre del cliente"
+              autoFocus
+            />
+          </label>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className="mb-1 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider" style={{ color: "var(--adm-text-3)" }}>
+                <Phone className="h-3 w-3" /> Teléfono
+              </span>
+              <Input
+                value={form.customerPhone}
+                onChange={(e) => setForm((f) => ({ ...f, customerPhone: e.target.value }))}
+                placeholder="Opcional"
+                inputMode="tel"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider" style={{ color: "var(--adm-text-3)" }}>
+                <Users className="h-3 w-3" /> Personas *
+              </span>
+              <Input
+                type="number"
+                min={1}
+                value={form.partySize}
+                onChange={(e) => setForm((f) => ({ ...f, partySize: e.target.value }))}
+                inputMode="numeric"
+              />
+            </label>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider" style={{ color: "var(--adm-text-3)" }}>
+                Fecha *
+              </span>
+              <Input
+                type="date"
+                value={form.date}
+                onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider" style={{ color: "var(--adm-text-3)" }}>
+                Hora *
+              </span>
+              <Input
+                type="time"
+                value={form.time}
+                onChange={(e) => setForm((f) => ({ ...f, time: e.target.value }))}
+              />
+            </label>
+          </div>
+
+          <label className="block">
+            <span className="mb-1 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider" style={{ color: "var(--adm-text-3)" }}>
+              <MessageSquare className="h-3 w-3" /> Notas
+            </span>
+            <Input
+              value={form.notes}
+              onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
+              placeholder="Opcional: cumpleaños, mesa especial, alergias…"
+            />
+          </label>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="secondary" size="sm" onClick={() => setCreateOpen(false)}>
+              Cancelar
+            </Button>
+            <Button size="sm" onClick={submitCreate} disabled={createReservation.isPending}>
+              {createReservation.isPending ? "Guardando…" : "Guardar reserva"}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
     </div>
   );
 }

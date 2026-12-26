@@ -59,8 +59,9 @@ export default function CampaignsPage() {
           </div>
           <div className="flex items-center gap-2.5">
             <Link
-              href="https://rabbitty.me/impresos?admin_key=rabbitty_admin_authorized_gtm_2026"
+              href="https://www.rabbitty.me/impresos"
               target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white border border-white/10 text-sm font-bold transition-all shadow-sm no-underline"
             >
               <Printer className="h-4 w-4 text-pink-400" />
