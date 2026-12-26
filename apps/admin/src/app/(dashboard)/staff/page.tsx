@@ -5,6 +5,7 @@ import { trpc } from "../../../lib/trpc-client";
 import { Card, Badge, Button, Dialog, Input, Select, toast } from "@rabbitty/ui";
 import { Plus, Pencil, Trash2, Users, Shield, Crown, UtensilsCrossed, CreditCard, User, Hash } from "lucide-react";
 import { cn } from "@rabbitty/ui";
+import { TeamTabs } from "../../../components/TeamTabs";
 
 const roleOptions = [
   { value: "WAITER", label: "Mesero" },
@@ -72,6 +73,7 @@ export default function StaffPage() {
 
   return (
     <div className="adm-page pb-10">
+      <TeamTabs />
       {/* Header */}
       <section className="adm-hero">
         <div>

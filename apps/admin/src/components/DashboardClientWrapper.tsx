@@ -10,7 +10,7 @@ import { SandboxBanner } from "./SandboxBanner";
 import { trpc } from "../lib/trpc-client";
 import { toast } from "@rabbitty/ui";
 import Link from "next/link";
-import { TerminalSquare, TabletSmartphone, Smartphone, MessageSquare, X, Sparkles, RotateCw, CreditCard, Eye, Megaphone, LifeBuoy, Bell } from "lucide-react";
+import { TerminalSquare, TabletSmartphone, Smartphone, MessageSquare, X, Sparkles, RotateCw, CreditCard, Eye, Megaphone, LifeBuoy, Bell, HelpCircle, BookOpen, Compass, BookMarked, MessageCircle } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { ScannerPairModal } from "./ScannerPairModal";
 import ReadinessBar from "./ReadinessBar";
@@ -184,6 +184,25 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
     },
   ]);
 
+  const [helpOpen, setHelpOpen] = useState(false);
+  const helpRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!helpOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (helpRef.current && !helpRef.current.contains(e.target as Node)) setHelpOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setHelpOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [helpOpen]);
+
   // Accesos directos: /?chat=support abre Soporte; /?chat=bunzy&ask=... abre
   // el Co-Pilot con la pregunta prellenada; también acepta official/customers/notices.
   // Se re-evalúa al cambiar de ruta para funcionar desde enlaces internos (p. ej. Academy).
@@ -220,7 +239,7 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
   // Detect breakpoint on mount and resize
   useEffect(() => {
     const checkTablet = () => {
-      const tablet = window.innerWidth < 1024;
+      const tablet = window.innerWidth < 1180;
       setIsTablet(tablet);
       // Auto-collapse sidebar when on tablet
       if (tablet) setIsCollapsed(true);
@@ -550,7 +569,9 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
               <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 <button
                   onClick={() => setIsCollapsed(!isCollapsed)}
-                  className="adm-topbar-icon lg:hidden"
+                  className="adm-topbar-icon adm-menu-btn"
+                  data-tip="Abrir menú"
+                  data-tip-pos="left"
                   aria-label="Abrir menú de navegación"
                 >
                   {sidebarOpen ? (
@@ -573,7 +594,8 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
                 <button
                   onClick={() => setChatDrawerOpen(true)}
                   className="adm-topbar-btn is-accent relative"
-                  title="Bunzy Co-Pilot & Chats de Clientes"
+                  data-tip="Bunzy · Co-Pilot, mensajes y avisos"
+                  aria-label="Abrir Bunzy"
                 >
                   <span>🐰</span>
                   <span>Bunzy</span>
@@ -583,12 +605,15 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
                     </span>
                   )}
                 </button>
-                <ReadinessBar />
+                <span className="adm-tip-wrap" data-tip="Preparación del negocio">
+                  <ReadinessBar />
+                </span>
                 {!isScannerPaired && (
                   <button
                     onClick={() => setPairModalOpen(true)}
                     className="adm-topbar-btn"
-                    title="Vincular teléfono móvil como terminal de escaneo"
+                    data-tip="Vincular teléfono o terminal de escaneo"
+                    aria-label="Vincular teléfono o terminal de escaneo"
                   >
                     <Smartphone className="h-4 w-4 shrink-0" />
                     <span className="hidden 2xl:inline whitespace-nowrap">Vincular</span>
@@ -599,6 +624,7 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
                   // Siempre en la MISMA app/ventana: abrir una pestaña nueva
                   // perdía el contexto nativo y la impresora Bluetooth.
                   className="adm-topbar-btn"
+                  data-tip="Abrir POS"
                 >
                   <TerminalSquare className="h-4 w-4 shrink-0" />
                   <span className="hidden sm:inline whitespace-nowrap">POS</span>
@@ -608,6 +634,7 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
                   target={isNativeApp ? undefined : "_blank"}
                   rel={isNativeApp ? undefined : "noopener noreferrer"}
                   className="adm-topbar-btn"
+                  data-tip="Abrir kiosko de autoservicio"
                 >
                   <TabletSmartphone className="h-4 w-4 shrink-0" />
                   <span className="hidden 2xl:inline whitespace-nowrap">Kiosko</span>
@@ -626,12 +653,73 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
                   }}
                   disabled={isRefreshing}
                   className="adm-topbar-icon disabled:opacity-50"
-                  title="Refrescar datos (Mac / iPad / Web)"
+                  data-tip="Refrescar datos"
                   aria-label="Refrescar datos"
                 >
                   <RotateCw className={`h-4 w-4 ${isRefreshing ? "animate-spin text-pink-400" : ""}`} />
                 </button>
-                <BranchSelector />
+                <span className="adm-tip-wrap" data-tip="Cambiar sucursal">
+                  <BranchSelector />
+                </span>
+                <div className="adm-help-wrap" ref={helpRef}>
+                  <button
+                    type="button"
+                    onClick={() => setHelpOpen((v) => !v)}
+                    className="adm-topbar-icon"
+                    data-tip="Ayuda y recursos"
+                    aria-label="Ayuda y recursos"
+                    aria-expanded={helpOpen}
+                  >
+                    <HelpCircle className="h-4 w-4" />
+                  </button>
+                  {helpOpen && (
+                    <div className="adm-help-panel" role="menu">
+                      <p className="adm-help-title">Ayuda y recursos</p>
+                      <Link href="/demo" onClick={() => setHelpOpen(false)} className="adm-help-item">
+                        <Compass className="h-4 w-4" />
+                        <span><strong>Recorrido virtual</strong><small>Tour guiado del panel</small></span>
+                      </Link>
+                      <Link href="/academy" onClick={() => setHelpOpen(false)} className="adm-help-item">
+                        <BookOpen className="h-4 w-4" />
+                        <span><strong>Guías & Academy</strong><small>38 guías con buscador y filtros por rol</small></span>
+                      </Link>
+                      <Link href="/operations-manual" onClick={() => setHelpOpen(false)} className="adm-help-item">
+                        <BookMarked className="h-4 w-4" />
+                        <span><strong>Manual operativo</strong><small>Caja, POS, KDS, kiosko y Bunz (imprimible)</small></span>
+                      </Link>
+                      <button
+                        type="button"
+                        className="adm-help-item"
+                        onClick={() => {
+                          setHelpOpen(false);
+                          setChatDrawerOpen(true);
+                          setDrawerTab("bunzy");
+                          setActiveCustomerChat(null);
+                        }}
+                      >
+                        <Sparkles className="h-4 w-4" />
+                        <span><strong>Preguntar a Bunzy</strong><small>Co-Pilot con datos de tu sucursal</small></span>
+                      </button>
+                      <button
+                        type="button"
+                        className="adm-help-item"
+                        onClick={() => {
+                          setHelpOpen(false);
+                          setChatDrawerOpen(true);
+                          setDrawerTab("support");
+                          setActiveCustomerChat(null);
+                        }}
+                      >
+                        <LifeBuoy className="h-4 w-4" />
+                        <span><strong>Ayuda & soporte</strong><small>Hilo 1:1 con el equipo Rabbitty</small></span>
+                      </button>
+                      <a href="https://app.rabbitty.me/support/docs" target="_blank" rel="noopener noreferrer" className="adm-help-item" onClick={() => setHelpOpen(false)}>
+                        <MessageCircle className="h-4 w-4" />
+                        <span><strong>Docs de la app</strong><small>Guías y FAQ para tus clientes</small></span>
+                      </a>
+                    </div>
+                  )}
+                </div>
               </div>
             </header>
 
@@ -688,6 +776,7 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
                               setDrawerTab(tab.id);
                               setActiveCustomerChat(null);
                             }}
+                            data-tab={tab.id}
                             className={`adm-drawer-tab ${drawerTab === tab.id ? "is-active" : ""}`}
                           >
                             <TabIcon size={13} />

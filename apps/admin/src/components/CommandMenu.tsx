@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, FileText, Percent, LayoutDashboard, Store, Users, Settings, ChefHat, ClipboardList, Package, Printer, Clock, Salad, Truck, Receipt, CreditCard, CalendarCheck, DollarSign, Monitor, Award, Gift, Megaphone, Cake, Repeat, QrCode, BookUser, Table2, Webhook, UserRound, Command, X, Banknote, TrendingUp, BookOpen, FlaskConical, Brain, Ticket, Sparkles, Compass, TerminalSquare, Smartphone, TabletSmartphone } from "lucide-react";
+import { Search, FileText, Percent, LayoutDashboard, Store, Users, Settings, ChefHat, ClipboardList, Package, Printer, Clock, Salad, Truck, Receipt, CreditCard, CalendarCheck, DollarSign, Monitor, Award, Gift, Megaphone, Cake, Repeat, QrCode, BookUser, Table2, Webhook, UserRound, Command, X, Banknote, TrendingUp, BookOpen, FlaskConical, Brain, Ticket, Sparkles, Compass, TerminalSquare, Smartphone, TabletSmartphone, LifeBuoy } from "lucide-react";
 import { cn } from "@rabbitty/ui";
 import { ADMIN_GUIDE_INDEX } from "@rabbitty/api/services/bunzySystemDirectory";
 
@@ -71,6 +71,8 @@ const commands: CommandItem[] = [
   { id: "settings", label: "Configuración General", category: "Configuración del negocio", href: "/settings", icon: Settings, keywords: ["ajustes", "perfil", "sistema"] },
   { id: "legal", label: "Documentación legal & MCCE", category: "Configuración del negocio", href: "/settings/legal", icon: FileText, keywords: ["rfc", "representante", "contrato", "legal", "mcce"] },
   { id: "recovery", label: "Recuperación de capacidad", category: "Configuración del negocio", href: "/settings/recovery", icon: Percent, keywords: ["capacidad", "recuperación", "propuesta", "bunz"] },
+  { id: "demo", label: "Recorrido virtual", category: "Guías y ayuda", href: "/demo", icon: Compass, keywords: ["tour", "demo", "tutorial", "conocer"] },
+  { id: "support", label: "Ayuda & Soporte (chat 1:1)", category: "Guías y ayuda", href: "/?chat=support", icon: LifeBuoy, keywords: ["soporte", "ayuda", "chat", "problema", "ticket"] },
 ];
 
 // Guías y ayuda: cualquier guía de Academy se abre directo con ?guide=<id>

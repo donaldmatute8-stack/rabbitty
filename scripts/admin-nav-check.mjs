@@ -164,13 +164,26 @@ for (const c of topbarChecks) {
 }
 if (report.critical.missing.length) report.ok = false;
 
-// Confirmar que el sidebar referencia Personal y POS
+// Confirmar que las entradas clave siguen accesibles:
+// - Sidebar: Personal y módulo Equipo & dispositivos (sin duplicar POS/Kiosko).
+// - Menú de Ayuda (topbar): Academy, Manual operativo y Recorrido virtual.
 const sidebarSrc = fs.readFileSync(sidebarFile, 'utf8');
-for (const must of ['href: "/staff"', 'href: "/staff/shifts"', 'href: "/academy"', 'href: "/operations-manual"']) {
+for (const must of ['href: "/staff"', 'href: "/staff/shifts"', 'href: "/settings/terminals"', 'href: "/settings/checkin"']) {
   if (!sidebarSrc.includes(must)) {
     report.ok = false;
     report.issues.push(`sidebar: falta ${must}`);
   }
+}
+for (const must of ['href="/academy"', 'href="/operations-manual"', 'href="/demo"', 'adm-help-panel']) {
+  if (!wrapperSrc.includes(must)) {
+    report.ok = false;
+    report.issues.push(`ayuda/topbar: falta ${must}`);
+  }
+}
+// No queremos duplicar Kiosko/POS en sidebar y header a la vez
+if (sidebarSrc.includes('href: "/kiosk"') || sidebarSrc.includes('href: "/pos"')) {
+  report.ok = false;
+  report.issues.push('sidebar: Kiosko/POS duplicados con la barra superior');
 }
 
 console.log(JSON.stringify(report, null, 2));

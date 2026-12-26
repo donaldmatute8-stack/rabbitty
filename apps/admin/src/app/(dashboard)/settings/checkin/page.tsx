@@ -15,6 +15,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { trpc } from "../../../../lib/trpc-client";
 import { Card, Badge, Button, toast } from "@rabbitty/ui";
 import { Clock, LogOut, RefreshCw, QrCode, ShieldCheck } from "lucide-react";
+import { TeamTabs } from "../../../../components/TeamTabs";
 
 function fmt(value?: string | Date | null) {
   if (!value) return "—";
@@ -62,7 +63,8 @@ export default function CheckinPage() {
     : 0;
 
   return (
-    <div className="min-h-full space-y-5 p-4 sm:p-6">
+    <div className="adm-page min-h-full p-4 sm:p-6">
+      <TeamTabs />
       <div>
         <p className="m-0 text-[10px] font-black uppercase tracking-[0.25em] text-pink-500">Equipo</p>
         <h1 className="m-0 mt-1 text-2xl font-black">Reloj checador</h1>

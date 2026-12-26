@@ -36,6 +36,7 @@ import {
   UserRound,
   Wifi,
 } from "lucide-react";
+import { TeamTabs } from "../../../../components/TeamTabs";
 
 function fmt(value?: string | Date | null) {
   if (!value) return "—";
@@ -146,7 +147,8 @@ export default function PosTerminalsPage() {
   const enabled = feature.data?.enabled === true;
 
   return (
-    <div className="min-h-full space-y-5 p-4 sm:p-6">
+    <div className="adm-page min-h-full p-4 sm:p-6">
+      <TeamTabs />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="m-0 text-[10px] font-black uppercase tracking-[0.25em] text-pink-500">Operación</p>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { trpc } from "../../../../lib/trpc-client";
 import { Card, Badge, Button, toast } from "@rabbitty/ui";
 import { Clock, LogIn, LogOut, User, Calendar, Timer, RefreshCw } from "lucide-react";
+import { TeamTabs } from "../../../../components/TeamTabs";
 
 export default function StaffShiftsPage() {
   const utils = trpc.useUtils();
@@ -21,7 +22,8 @@ export default function StaffShiftsPage() {
   const onShift = activeShifts?.map((s) => s.staff[0]).filter(Boolean) ?? [];
 
   return (
-    <div className="space-y-8 pb-10">
+    <div className="adm-page pb-10">
+      <TeamTabs />
       <div className="relative overflow-hidden rounded-3xl border border-white/5 bg-gradient-to-br from-gray-900/60 to-black/80 p-8 shadow-2xl backdrop-blur-xl">
         <div className="absolute top-0 right-0 h-48 w-48 rounded-full bg-pink-500/10 blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">

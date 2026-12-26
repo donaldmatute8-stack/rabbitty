@@ -158,28 +158,29 @@ function useGodMode() {
 const menuPillars: MenuPillar[] = [
   {
     id: "operation",
-    title: "Operación En Vivo",
+    title: "Operación en vivo",
     icon: Zap,
     items: [
-      { href: "/", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/demo", label: "Recorrido Virtual", icon: Compass, badge: "Tour" },
-      { href: "/sandbox", label: "Modo Sandbox", icon: FlaskConical, badge: "Test" },
-      { href: "/strategy", label: "Estrategia Bunzy", icon: Brain, badge: "IA" },
+      { href: "/", label: "Resumen operativo", icon: LayoutDashboard },
       { href: "/kitchen", label: "Cocina / KDS", icon: ChefHat },
-      { href: "/kiosk", label: "Kiosko de autoservicio", icon: Monitor },
-      { href: "/staff/shifts", label: "Turnos y Reloj", icon: Clock },
-      { href: "/table-layout", label: "Mapa de Mesas", icon: Table2 },
+      { href: "/table-layout", label: "Mapa de mesas", icon: Table2 },
       { href: "/reservations", label: "Reservaciones", icon: BookUser },
-      { href: "/ratings", label: "Reputación de Servicio", icon: Star },
+      { href: "/ratings", label: "Reputación de servicio", icon: Star },
+    ],
+  },
+  {
+    id: "team",
+    title: "Equipo & dispositivos",
+    icon: Users,
+    items: [
+      { href: "/staff", label: "Personal & roles", icon: Users },
+      { href: "/staff/shifts", label: "Turnos y reloj", icon: Clock },
       { href: "/settings/terminals", label: "Terminales POS", icon: TabletSmartphone },
       { href: "/settings/checkin", label: "Reloj checador", icon: Clock },
     ],
   },
   {
     // ── Dinero: una sola puerta para la contabilidad ──
-    // Antes estas siete entradas estaban repartidas entre Operación y
-    // Configuración. Siguen siendo páginas distintas (cada una responde una
-    // pregunta), pero se leen como un bloque: daily / cierre / fiscal.
     id: "money",
     title: "Dinero & Contabilidad",
     icon: Banknote,
@@ -219,9 +220,6 @@ const menuPillars: MenuPillar[] = [
       { href: "/memberships", label: "Membresías & Planes", icon: Ticket, badge: "Nuevo" },
       { href: "/niches", label: "Expansión a nichos", icon: Compass, badge: "Nuevo" },
       { href: "/catering", label: "Eventos & Catering", icon: CalendarCheck },
-      { href: "/academy", label: "Guías & Academy", icon: BookOpen, badge: "Docs" },
-      { href: "/?chat=support", label: "Ayuda & Soporte", icon: LifeBuoy, badge: "Chat" },
-      { href: "/operations-manual", label: "Manual Operativo & Caja", icon: BookOpen, badge: "PDF" },
     ],
   },
   {
@@ -232,7 +230,6 @@ const menuPillars: MenuPillar[] = [
       { href: "/restaurants", label: "Sucursales & restaurantes", icon: Store },
       { href: "/perfil-negocio", label: "Mi negocio (perfil · POS · Bunz)", icon: Store },
       { href: "/settings?tab=payments", label: "Pasarela & Stripe Connect", icon: CreditCard, badge: "Pay" },
-      { href: "/staff", label: "Personal & Roles", icon: Users },
       { href: "/printers", label: "Impresoras & estaciones", icon: Printer },
       { href: "/hardware", label: "Hardware & conexión", icon: Printer },
       { href: "/restaurant-sync", label: "Sincronización POS", icon: Webhook },
@@ -258,6 +255,7 @@ const marketingPillars: MenuPillar[] = [
     title: "Content & Mood Studio",
     icon: Sparkles,
     items: [
+      { href: "/strategy", label: "Estrategia Bunzy", icon: Brain, badge: "IA" },
       { href: "/marketing/mood", label: "Rabbitty Mood & Telemetría", icon: Sparkles, badge: "IA" },
       { href: "/marketing/atmosphere", label: "Atmósfera & PoA", icon: Compass, badge: "V2.0" },
       { href: "/marketing/rabbit-chair", label: "Rabbit Chair", icon: Sparkles, badge: "Invite" },
@@ -379,28 +377,39 @@ export function AdminSidebar() {
   };
 
   // Keep all pillars open by default for quick access, user can toggle
-  const [openPillars, setOpenPillars] = useState<Record<string, boolean>>({
-    operation: true,
-    menu_stock: true,
-    growth: true,
-    settings: false,
-    mkt_overview: true,
-    mkt_content: true,
-    mkt_audience: true,
-    mkt_presence: true,
-    god_platform: true,
-    god_treasury: true,
-    god_growth: true,
-    god_settings: false,
-  });
+  const [openPillars, setOpenPillars] = useState<Record<string, boolean>>({});
 
-  // Auto-expand pillar if current pathname is inside it
+  // Un solo elemento activo: gana la ruta más específica (p. ej. /staff/shifts
+  // sobre /staff; /settings/terminals sobre /settings). Nunca se pintan dos.
+  const activeHref = (() => {
+    let best: string | null = null;
+    let bestLen = -1;
+    for (const pillar of pillarsToRender) {
+      for (const item of pillar.items) {
+        if (item.href.includes("?") || /^https?:/i.test(item.href)) continue;
+        if (!isHrefActive(pathname, item.href)) continue;
+        const len = item.href === "/" ? 0 : item.href.length;
+        if (item.href === "/") {
+          if (pathname === "/" && best === null) {
+            best = "/";
+            bestLen = 0;
+          }
+        } else if (len > bestLen) {
+          best = item.href;
+          bestLen = len;
+        }
+      }
+    }
+    return best;
+  })();
+
+  // Auto-expand del pilar activo (los demás quedan colapsados para reducir ruido).
   useEffect(() => {
     setOpenPillars((prev) => {
       const newState = { ...prev };
       let changed = false;
-      for (const pillar of [...menuPillars, ...marketingPillars]) {
-        if (pillar.items.some((i) => isHrefActive(pathname, i.href))) {
+      for (const pillar of [...menuPillars, ...marketingPillars, ...godPillars]) {
+        if (pillar.items.some((i) => i.href === activeHref)) {
           if (!newState[pillar.id]) {
             newState[pillar.id] = true;
             changed = true;
@@ -409,7 +418,8 @@ export function AdminSidebar() {
       }
       return changed ? newState : prev;
     });
-  }, [pathname]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, effectiveView, workspaceArea]);
 
   const togglePillar = (id: string) => {
     if (isCollapsed) return;
@@ -612,7 +622,7 @@ export function AdminSidebar() {
           if (items.length === 0) return null;
           const PillarIcon = pillar.icon;
           const isOpen = openPillars[pillar.id];
-          const hasActiveItem = items.some((i) => isHrefActive(pathname, i.href));
+          const hasActiveItem = Boolean(activeHref && items.some((i) => i.href === activeHref));
 
           return (
             <div key={pillar.id} className="space-y-1">
@@ -636,7 +646,7 @@ export function AdminSidebar() {
               {(isOpen || isCollapsed) && (
                 <div className="space-y-1 pl-1">
                   {pillar.items.map(({ href, label, icon: Icon }) => {
-                    const isActive = isHrefActive(pathname, href);
+                    const isActive = activeHref === href;
                     const mod = MODULE_BY_HREF[href];
                     // Lista vacía = sin filtro. El núcleo (Menú, POS, panel,
                     // reportes, ajustes) nunca se oculta.

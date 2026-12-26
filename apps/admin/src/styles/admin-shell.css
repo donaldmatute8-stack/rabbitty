@@ -1377,3 +1377,271 @@
   color: var(--adm-text) !important;
   border-color: var(--adm-border-strong) !important;
 }
+
+/* ── Feedback de Marco: scroll rosa, tooltips header, ayuda, iPad ─────────── */
+
+/* Scrollbar rosa/roja (identidad) dentro del shell y el sidebar */
+.adm-shell * {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(236, 72, 153, 0.5) rgba(0, 0, 0, 0.35);
+}
+.adm-shell ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.adm-shell ::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.35);
+}
+.adm-shell ::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(236, 72, 153, 0.6), rgba(225, 29, 72, 0.5));
+  border-radius: 999px;
+  border: 0;
+}
+.adm-shell ::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, rgba(236, 72, 153, 0.9), rgba(225, 29, 72, 0.8));
+}
+.adm-nav {
+  scrollbar-color: rgba(236, 72, 153, 0.55) rgba(0, 0, 0, 0.3);
+}
+.adm-nav::-webkit-scrollbar {
+  width: 5px;
+}
+.adm-nav::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(236, 72, 153, 0.7), rgba(225, 29, 72, 0.55));
+  border-radius: 999px;
+}
+
+/* Botón hamburguesa visible hasta 1179px (iPad landscape incluido) */
+.adm-menu-btn {
+  display: none !important;
+}
+@media (max-width: 1179px) {
+  .adm-menu-btn {
+    display: inline-flex !important;
+  }
+}
+
+/* Tooltips del header (hover + foco de teclado) */
+.adm-topbar {
+  position: relative;
+  overflow: visible;
+}
+.adm-topbar [data-tip],
+.adm-tip-wrap[data-tip] {
+  position: relative;
+}
+.adm-tip-wrap {
+  display: inline-flex;
+  align-items: center;
+}
+.adm-topbar [data-tip]::after,
+.adm-tip-wrap[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 90;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--adm-border-strong);
+  background: #18181c;
+  color: var(--adm-text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: var(--adm-shadow);
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+.adm-topbar [data-tip]:hover::after,
+.adm-topbar [data-tip]:focus-visible::after,
+.adm-tip-wrap[data-tip]:hover::after,
+.adm-tip-wrap[data-tip]:focus-within::after {
+  opacity: 1;
+  transform: translateY(0);
+}
+.adm-topbar [data-tip-pos="left"]::after {
+  right: auto;
+  left: 0;
+}
+
+/* Menú de Ayuda del header */
+.adm-help-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.adm-help-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 310px;
+  padding: 8px;
+  border-radius: 14px;
+  border: 1px solid var(--adm-border-strong);
+  background: #131316;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  z-index: 80;
+}
+.adm-help-title {
+  margin: 4px 8px 6px;
+  color: var(--adm-text-3);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.adm-help-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--adm-text-2);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+.adm-help-item:hover {
+  background: var(--adm-surface-2);
+  color: var(--adm-text);
+}
+.adm-help-item svg {
+  margin-top: 2px;
+  flex-shrink: 0;
+  color: var(--adm-accent);
+}
+.adm-help-item span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.adm-help-item strong {
+  color: var(--adm-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+.adm-help-item small {
+  color: var(--adm-text-3);
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+
+/* Pestañas de módulo (p. ej. Equipo & dispositivos) */
+.adm-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--adm-border);
+  padding: 0 2px;
+}
+.adm-tab {
+  position: relative;
+  padding: 9px 12px 10px;
+  color: var(--adm-text-3);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 140ms ease;
+}
+.adm-tab:hover {
+  color: var(--adm-text-2);
+}
+.adm-tab.is-active {
+  color: var(--adm-text);
+}
+.adm-tab.is-active::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--adm-accent);
+}
+
+/* Drawer: badges y subrayado con color por pestaña */
+.adm-drawer-tab[data-tab="official"] .adm-drawer-tab-badge { background: #ec4899; }
+.adm-drawer-tab[data-tab="customers"] .adm-drawer-tab-badge { background: #8b5cf6; }
+.adm-drawer-tab[data-tab="support"] .adm-drawer-tab-badge { background: #06b6d4; }
+.adm-drawer-tab[data-tab="notices"] .adm-drawer-tab-badge { background: #f59e0b; }
+.adm-drawer-tab[data-tab="official"].is-active::after { background: #ec4899; }
+.adm-drawer-tab[data-tab="customers"].is-active::after { background: #8b5cf6; }
+.adm-drawer-tab[data-tab="support"].is-active::after { background: #06b6d4; }
+.adm-drawer-tab[data-tab="notices"].is-active::after { background: #f59e0b; }
+
+/* Avisos no leídos con acento ámbar y tarjetas con borde suave */
+.adm-drawer-body .rounded-2xl {
+  border-radius: 12px;
+}
+
+/* Ajustes iPad / pantallas medianas */
+@media (max-width: 1280px) {
+  .adm-main {
+    padding: 18px 18px 32px;
+  }
+  .adm-hero {
+    padding: 18px 20px;
+  }
+  .adm-content {
+    max-width: 1280px;
+  }
+}
+@media (min-width: 768px) and (max-width: 1179px) {
+  .adm-main {
+    padding: 16px 20px 30px;
+  }
+  .adm-card-pad {
+    padding: 16px;
+  }
+  .adm-kpi {
+    padding: 14px 16px;
+  }
+  .adm-kpi-value {
+    font-size: 25px;
+  }
+  .adm-table th,
+  .adm-table td {
+    padding: 9px 10px;
+  }
+  .adm-hero h1 {
+    font-size: 25px;
+  }
+}
+@media (max-width: 767px) {
+  .adm-main {
+    padding: 12px 10px 26px;
+  }
+  .adm-page {
+    gap: 12px;
+  }
+  .adm-card-pad {
+    padding: 14px;
+  }
+  .adm-hero {
+    padding: 16px;
+    border-radius: 14px;
+  }
+  .adm-hero h1 {
+    font-size: 22px;
+  }
+  .adm-help-panel {
+    width: min(310px, calc(100vw - 24px));
+    right: -44px;
+  }
+}
+
+/* Menos ruido en el footer del sidebar */
+.adm-sidebar-footer {
+  background: transparent;
+}

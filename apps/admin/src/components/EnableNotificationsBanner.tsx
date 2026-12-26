@@ -81,13 +81,20 @@ export function EnableNotificationsBanner() {
     <div
       className="mb-3 flex items-center gap-3 rounded-2xl px-3 py-2.5"
       style={{
-        background: "rgba(255,255,255,0.025)",
-        border: "1px solid rgba(255,255,255,0.08)",
+        background: blocked
+          ? "linear-gradient(135deg, rgba(244,63,94,0.16), rgba(17,17,19,0.65))"
+          : "linear-gradient(135deg, rgba(236,72,153,0.14), rgba(245,158,11,0.08), rgba(17,17,19,0.65))",
+        border: blocked
+          ? "1px solid rgba(244,63,94,0.4)"
+          : "1px solid rgba(236,72,153,0.34)",
       }}
     >
       <div
         className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-        style={{ background: "rgba(245,158,11,0.12)", color: "#fbbf24" }}
+        style={{
+          background: blocked ? "rgba(244,63,94,0.18)" : "rgba(236,72,153,0.18)",
+          color: blocked ? "#fb7185" : "#f472b6",
+        }}
       >
         <BellRing size={17} strokeWidth={2.3} />
       </div>
@@ -108,8 +115,12 @@ export function EnableNotificationsBanner() {
           type="button"
           onClick={() => void enable()}
           disabled={busy}
-          className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors disabled:opacity-60"
-          style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", color: "#fff" }}
+          className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-opacity hover:opacity-90 disabled:opacity-60"
+          style={{
+            background: blocked ? "#f43f5e" : "linear-gradient(135deg,#EC4899,#DB2777)",
+            border: "1px solid rgba(255,255,255,0.16)",
+            color: "#fff",
+          }}
         >
           {busy ? "…" : <><Check size={13} /> Activar</>}
         </button>

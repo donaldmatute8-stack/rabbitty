@@ -11,9 +11,15 @@
 > Alcance de este documento: plan técnico/visual. No autoriza push ni deploy.
 > Implementado local: `admin-shell.css`, sidebar/topbar/drawer/CommandMenu,
 > Dashboard overview, Personal & Roles, Dinero, Turnos de Caja, Menú, Academy
-> (búsqueda/deep links) y armonización scoped de páginas legacy. Pendiente:
-> validación visual, pantallas densas restantes (Reportes/Auditoría, Inventario,
-> Configuración avanzada, God/Marketing), QA formal y deploy.
+> (búsqueda/deep links) y armonización scoped de páginas legacy.
+> **Iteración UX (2026-12-25):** navegación sin duplicados (POS/Kiosko solo en
+> topbar; Recorrido Virtual y guías/manual/soporte dentro del menú «Ayuda»),
+> pilar «Equipo & dispositivos» con pestañas internas (Personal, Turnos,
+> Terminales, Reloj checador), pilares colapsados por defecto con auto-expansión
+> del activo, un único item activo por ruta (sin dobles colores), scroll rosado,
+> tooltips en iconos del header, alertas con color y ajustes iPad/márgenes.
+> Pendiente: validación visual, pantallas densas restantes (Reportes/Auditoría,
+> Inventario, Configuración avanzada, God/Marketing), QA formal y deploy.
 
 ---
 
