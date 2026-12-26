@@ -60,9 +60,11 @@ Roles → correo real**. Mientras no se cambie, esa cuenta no puede entrar sola.
 - **Selector de canal:** en `/onboarding`, `/login` y `/business/login`:
   Automático/Telegram para correo; Automático/Telegram/SMS para teléfono
   (SMS México deshabilitado mientras falte TextBee).
-- **WhatsApp:** no hay proveedor configurado (`WHATSAPP_*` ausente en Vercel);
-  no se ofrece ni se envía OTP por WhatsApp. Solo existen enlaces `wa.me` para
-  compartir.
+- **WhatsApp:** el canal queda listo en código y se activa solo cuando existen
+  `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` y
+  `WHATSAPP_OTP_TEMPLATE_NAME` (plantilla AUTHENTICATION aprobada por Meta).
+  Mientras falten, `/api/auth/otp/config` devuelve `whatsapp:false`, la UI no
+  muestra la opción y `auto` no intenta WhatsApp. Ver `WHATSAPP-BUNZY.md`.
 - **Acceso de negocio (`/business/login`):** web/TMA usan OTP por correo o
   teléfono + Telegram opcional + fast-login Face ID/PIN. `otp/verify` con
   `context: 'business'` no crea cuentas nuevas y exige rol `AFFILIATE`/`ADMIN`

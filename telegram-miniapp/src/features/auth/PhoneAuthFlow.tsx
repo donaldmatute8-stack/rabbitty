@@ -45,8 +45,9 @@ export default function PhoneAuthFlow({ mode, onBack, variant = 'consumer' }: Ph
   const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
 
   const [otpCode, setOtpCode] = useState('');
-  const [otpChannel, setOtpChannel] = useState<'auto' | 'sms' | 'telegram'>('auto');
+  const [otpChannel, setOtpChannel] = useState<'auto' | 'sms' | 'telegram' | 'whatsapp'>('auto');
   const [smsMxAvailable, setSmsMxAvailable] = useState(false);
+  const [whatsappAvailable, setWhatsappAvailable] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -175,17 +176,23 @@ export default function PhoneAuthFlow({ mode, onBack, variant = 'consumer' }: Ph
   const isMexicoPhone =
     isPhoneNumber && (selectedCountry.code === 'MX' || inputVal.trim().startsWith('+52'));
   const isEmailInput = !isPhoneNumber && inputVal.trim().includes('@');
-  const channelOptions: ReadonlyArray<{ id: 'auto' | 'sms' | 'telegram'; label: string; hint: string }> =
-    isEmailInput
-      ? [
-          { id: 'auto', label: 'Automático', hint: 'Correo o Telegram' },
-          { id: 'telegram', label: 'Telegram', hint: 'Si está vinculado' },
-        ]
-      : [
-          { id: 'auto', label: 'Automático', hint: 'Mejor canal' },
-          { id: 'telegram', label: 'Telegram', hint: 'Si está vinculado' },
-          { id: 'sms', label: 'SMS', hint: 'A tu celular' },
-        ];
+  const channelOptions: ReadonlyArray<{
+    id: 'auto' | 'sms' | 'telegram' | 'whatsapp';
+    label: string;
+    hint: string;
+  }> = isEmailInput
+    ? [
+        { id: 'auto', label: 'Automático', hint: 'Correo o Telegram' },
+        { id: 'telegram', label: 'Telegram', hint: 'Si está vinculado' },
+      ]
+    : [
+        { id: 'auto', label: 'Automático', hint: 'Mejor canal' },
+        ...(whatsappAvailable
+          ? [{ id: 'whatsapp' as const, label: 'WhatsApp', hint: 'Si tienes WhatsApp' }]
+          : []),
+        { id: 'telegram', label: 'Telegram', hint: 'Si está vinculado' },
+        { id: 'sms', label: 'SMS', hint: 'A tu celular' },
+      ];
 
   // El SMS a México depende de TextBee. La UI se entera sin redeploy.
   useEffect(() => {
@@ -193,7 +200,10 @@ export default function PhoneAuthFlow({ mode, onBack, variant = 'consumer' }: Ph
     fetch('/api/auth/otp/config', { cache: 'no-store' })
       .then((r) => r.json())
       .then((d) => {
-        if (alive) setSmsMxAvailable(Boolean(d?.smsMx));
+        if (alive) {
+          setSmsMxAvailable(Boolean(d?.smsMx));
+          setWhatsappAvailable(Boolean(d?.whatsapp));
+        }
       })
       .catch(() => {});
     return () => {
@@ -206,9 +216,9 @@ export default function PhoneAuthFlow({ mode, onBack, variant = 'consumer' }: Ph
     if (isMexicoPhone && !smsMxAvailable && otpChannel === 'sms') setOtpChannel('auto');
   }, [isMexicoPhone, smsMxAvailable, otpChannel]);
 
-  // SMS solo aplica a teléfono: si el usuario escribe un correo, vuelve a Automático.
+  // SMS/WhatsApp solo aplican a teléfono: si escribe un correo, vuelve a Automático.
   useEffect(() => {
-    if (isEmailInput && otpChannel === 'sms') setOtpChannel('auto');
+    if (isEmailInput && (otpChannel === 'sms' || otpChannel === 'whatsapp')) setOtpChannel('auto');
   }, [isEmailInput, otpChannel]);
 
   // Chequeo de entorno local derivado
@@ -639,9 +649,17 @@ export default function PhoneAuthFlow({ mode, onBack, variant = 'consumer' }: Ph
                   <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
                     ¿Cómo quieres recibir el código?
                   </p>
-                  <div className={isEmailInput ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-3 gap-2'}>
+                  <div
+                    className={
+                      isEmailInput || whatsappAvailable
+                        ? 'grid grid-cols-2 gap-2'
+                        : 'grid grid-cols-3 gap-2'
+                    }
+                  >
                     {channelOptions.map((opt) => {
-                      const active = !(isEmailInput && opt.id === 'sms') && otpChannel === opt.id;
+                      const active =
+                        !(isEmailInput && (opt.id === 'sms' || opt.id === 'whatsapp')) &&
+                        otpChannel === opt.id;
                       const disabled = opt.id === 'sms' && isMexicoPhone && !smsMxAvailable;
                       return (
                         <button
@@ -673,11 +691,22 @@ export default function PhoneAuthFlow({ mode, onBack, variant = 'consumer' }: Ph
                     </p>
                   ) : isMexicoPhone && !smsMxAvailable ? (
                     <p className="mt-2 rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
-                      El SMS a México aún no está disponible. Usa <strong>Telegram</strong> o tu <strong>correo</strong>.
+                      El SMS a México aún no está disponible. Usa{' '}
+                      {whatsappAvailable ? (
+                        <>
+                          <strong>WhatsApp</strong>, <strong>Telegram</strong> o tu <strong>correo</strong>.
+                        </>
+                      ) : (
+                        <>
+                          <strong>Telegram</strong> o tu <strong>correo</strong>.
+                        </>
+                      )}
                     </p>
                   ) : (
                     <p className="mt-2 text-[10px] leading-relaxed text-neutral-500">
-                      Telegram es más rápido; SMS llega a cualquier número.
+                      {whatsappAvailable
+                        ? 'WhatsApp y Telegram son más rápidos; SMS llega a cualquier número.'
+                        : 'Telegram es más rápido; SMS llega a cualquier número.'}
                     </p>
                   )}
                 </div>

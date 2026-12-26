@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isWhatsAppOtpConfigured } from '@/lib/whatsapp';
 import {
   isSignalWireConfigured,
   isTelegramGatewayConfigured,
@@ -18,6 +19,7 @@ export async function GET() {
       smsMx: isTextbeeConfigured(),
       smsUs: isSignalWireConfigured(),
       telegramGateway: isTelegramGatewayConfigured(),
+      whatsapp: isWhatsAppOtpConfigured(),
     },
     { headers: { 'cache-control': 'no-store' } },
   );

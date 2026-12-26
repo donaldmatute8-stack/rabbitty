@@ -88,8 +88,9 @@ export default function OnboardingPage() {
   const [phone, setPhone] = useState('');
   const [country, setCountry] = useState(COUNTRIES[0]);
   const [otp, setOtp] = useState('');
-  const [otpChannel, setOtpChannel] = useState<'auto' | 'sms' | 'telegram'>('auto');
+  const [otpChannel, setOtpChannel] = useState<'auto' | 'sms' | 'telegram' | 'whatsapp'>('auto');
   const [smsMxAvailable, setSmsMxAvailable] = useState(false);
+  const [whatsappAvailable, setWhatsappAvailable] = useState(false);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [username, setUsername] = useState('');
@@ -124,7 +125,10 @@ export default function OnboardingPage() {
     fetch('/api/auth/otp/config', { cache: 'no-store' })
       .then((r) => r.json())
       .then((d) => {
-        if (alive) setSmsMxAvailable(Boolean(d?.smsMx));
+        if (alive) {
+          setSmsMxAvailable(Boolean(d?.smsMx));
+          setWhatsappAvailable(Boolean(d?.whatsapp));
+        }
       })
       .catch(() => {});
     return () => {
@@ -136,20 +140,26 @@ export default function OnboardingPage() {
   const isEmailTarget = normalizedInput.includes('@');
   const isMexicoPhone =
     !isEmailTarget && (country.code === 'MX' || normalizedInput.startsWith('+52'));
-  const channelOptions: ReadonlyArray<{ id: 'auto' | 'sms' | 'telegram'; label: string; hint: string }> =
-    isEmailTarget
-      ? [
-          { id: 'auto', label: 'Automático', hint: 'Correo o Telegram' },
-          { id: 'telegram', label: 'Telegram', hint: 'Si está vinculado' },
-        ]
-      : [
-          { id: 'auto', label: 'Automático', hint: 'Mejor canal' },
-          { id: 'telegram', label: 'Telegram', hint: 'Si está vinculado' },
-          { id: 'sms', label: 'SMS', hint: 'A tu celular' },
-        ];
+  const channelOptions: ReadonlyArray<{
+    id: 'auto' | 'sms' | 'telegram' | 'whatsapp';
+    label: string;
+    hint: string;
+  }> = isEmailTarget
+    ? [
+        { id: 'auto', label: 'Automático', hint: 'Correo o Telegram' },
+        { id: 'telegram', label: 'Telegram', hint: 'Si está vinculado' },
+      ]
+    : [
+        { id: 'auto', label: 'Automático', hint: 'Mejor canal' },
+        ...(whatsappAvailable
+          ? [{ id: 'whatsapp' as const, label: 'WhatsApp', hint: 'Si tienes WhatsApp' }]
+          : []),
+        { id: 'telegram', label: 'Telegram', hint: 'Si está vinculado' },
+        { id: 'sms', label: 'SMS', hint: 'A tu celular' },
+      ];
 
   useEffect(() => {
-    if (isEmailTarget && otpChannel === 'sms') setOtpChannel('auto');
+    if (isEmailTarget && (otpChannel === 'sms' || otpChannel === 'whatsapp')) setOtpChannel('auto');
   }, [isEmailTarget, otpChannel]);
 
   useEffect(() => {
@@ -181,8 +191,10 @@ export default function OnboardingPage() {
     setInfo('');
     setDevHint(null);
     try {
-      const channelToSend: 'auto' | 'sms' | 'telegram' =
-        target.includes('@') && otpChannel === 'sms' ? 'auto' : otpChannel;
+      const channelToSend: 'auto' | 'sms' | 'telegram' | 'whatsapp' =
+        target.includes('@') && (otpChannel === 'sms' || otpChannel === 'whatsapp')
+          ? 'auto'
+          : otpChannel;
       const res = await fetch('/api/auth/otp/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -431,7 +443,13 @@ export default function OnboardingPage() {
                 <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
                   ¿Cómo quieres recibir el código?
                 </p>
-                <div className={isEmailTarget ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-3 gap-2'}>
+                <div
+                  className={
+                    isEmailTarget || whatsappAvailable
+                      ? 'grid grid-cols-2 gap-2'
+                      : 'grid grid-cols-3 gap-2'
+                  }
+                >
                   {channelOptions.map((opt) => {
                     const active = otpChannel === opt.id;
                     const disabled = opt.id === 'sms' && isMexicoPhone && !smsMxAvailable;
@@ -465,7 +483,16 @@ export default function OnboardingPage() {
                   </p>
                 ) : isMexicoPhone && !smsMxAvailable ? (
                   <p className="mt-2 rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
-                    El SMS a México aún no está disponible. Usa <strong>Telegram</strong> o tu <strong>correo</strong>.
+                    El SMS a México aún no está disponible. Usa{' '}
+                    {whatsappAvailable ? (
+                      <>
+                        <strong>WhatsApp</strong>, <strong>Telegram</strong> o tu <strong>correo</strong>.
+                      </>
+                    ) : (
+                      <>
+                        <strong>Telegram</strong> o tu <strong>correo</strong>.
+                      </>
+                    )}
                   </p>
                 ) : null}
               </div>

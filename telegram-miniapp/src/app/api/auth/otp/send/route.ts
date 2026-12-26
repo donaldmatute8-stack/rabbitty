@@ -11,6 +11,7 @@ import {
   sendSms,
   sendTelegramGatewayCode,
 } from '@/lib/sms';
+import { isWhatsAppOtpConfigured, maskWhatsAppPhone, sendWhatsAppOtp } from '@/lib/whatsapp';
 
 const EMAIL_RESEND_COOLDOWN_MS = 60 * 1000;
 const IP_SEND_LIMIT = 20;
@@ -20,13 +21,18 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const rawInput = (body?.input || body?.email || '').trim();
-    // Canal preferido por el usuario. `auto` conserva el comportamiento actual:
-    // correo si la cuenta lo tiene, luego Telegram vinculado y al final SMS.
+    // Canal preferido por el usuario. `auto`:
+    //  · teléfono → WhatsApp (si está configurado) → correo → Telegram → Gateway → SMS
+    //  · correo   → correo → WhatsApp (si tiene teléfono) → Telegram → Gateway → SMS
     const requestedChannel = typeof body?.channel === 'string' ? body.channel : 'auto';
-    const otpChannel: 'auto' | 'sms' | 'telegram' | 'email' = ['auto', 'sms', 'telegram', 'email'].includes(
-      requestedChannel,
-    )
-      ? requestedChannel
+    const otpChannel: 'auto' | 'sms' | 'telegram' | 'email' | 'whatsapp' = [
+      'auto',
+      'sms',
+      'telegram',
+      'email',
+      'whatsapp',
+    ].includes(requestedChannel)
+      ? (requestedChannel as 'auto' | 'sms' | 'telegram' | 'email' | 'whatsapp')
       : 'auto';
 
     if (!rawInput) {
@@ -195,10 +201,22 @@ export async function POST(req: NextRequest) {
     const hasTelegramBot = Boolean(telegramId && process.env.TELEGRAM_BOT_TOKEN);
     const hasSms = Boolean(phone && isSmsConfiguredFor(phone));
     const hasGateway = Boolean(phone && isTelegramGatewayConfigured());
+    const hasWhatsApp = Boolean(phone && isWhatsAppOtpConfigured());
 
     let delivered = false;
-    let deliveryChannel: 'email' | 'telegram' | 'telegram_gateway' | 'sms' | 'dev' = 'dev';
+    let deliveryChannel: 'email' | 'telegram' | 'telegram_gateway' | 'sms' | 'whatsapp' | 'dev' = 'dev';
     let fallbackFrom: 'sms' | 'telegram' | null = null;
+
+    const deliverWhatsApp = async (): Promise<boolean> => {
+      if (!hasWhatsApp || !phone) return false;
+      const result = await sendWhatsAppOtp({ to: phone, code });
+      if (!result.ok) {
+        console.error('[OTP SEND] WhatsApp dispatch failed:', result.error);
+        return false;
+      }
+      deliveryChannel = 'whatsapp';
+      return true;
+    };
 
     const deliverEmail = async (): Promise<boolean> => {
       if (!hasEmail) return false;
@@ -266,7 +284,9 @@ export async function POST(req: NextRequest) {
       return true;
     };
 
-    if (otpChannel === 'email') {
+    if (otpChannel === 'whatsapp') {
+      delivered = await deliverWhatsApp();
+    } else if (otpChannel === 'email') {
       delivered = await deliverEmail();
     } else if (otpChannel === 'sms') {
       delivered = await deliverSms();
@@ -278,10 +298,15 @@ export async function POST(req: NextRequest) {
       delivered = await deliverTelegramBot();
       if (!delivered) delivered = await deliverTelegramGateway();
     } else {
-      // auto: correo → Telegram vinculado (gratis) → Telegram Gateway
-      // ($0.01, solo si el número tiene Telegram) → SMS. El Gateway reduce el
-      // costo frente al SMS sin obligar al usuario a elegir canal.
-      delivered = await deliverEmail();
+      // auto: por teléfono preferimos WhatsApp (sin SMS directo); por correo
+      // el correo manda. Después Telegram vinculado → Gateway → SMS.
+      if (mode === 'phone') {
+        delivered = await deliverWhatsApp();
+        if (!delivered) delivered = await deliverEmail();
+      } else {
+        delivered = await deliverEmail();
+        if (!delivered) delivered = await deliverWhatsApp();
+      }
       if (!delivered) delivered = await deliverTelegramBot();
       if (!delivered) delivered = await deliverTelegramGateway();
       if (!delivered) delivered = await deliverSms();
@@ -303,9 +328,14 @@ export async function POST(req: NextRequest) {
       );
       const telegramAvailable = hasTelegramBot || hasGateway;
       const mexicoNoSms = mode === 'phone' && Boolean(phone?.startsWith('+52')) && !hasSms;
-      const internalEmailOnly = mode === 'email' && isInternalEmail && !telegramAvailable && !hasSms;
+      const internalEmailOnly =
+        mode === 'email' && isInternalEmail && !telegramAvailable && !hasSms && !hasWhatsApp;
       const errorMessage = internalEmailOnly
         ? 'Esa cuenta usa un correo interno de Rabbitty (@rabbitty.me) y el código llegaría a otra persona. Pide que registren tu correo real.'
+        : otpChannel === 'whatsapp'
+          ? !isWhatsAppOtpConfigured() || !phone
+            ? 'WhatsApp aún no está disponible para tu cuenta o número. Usa correo, Telegram o SMS.'
+            : 'No pudimos entregar el código por WhatsApp. Verifica que ese número tenga WhatsApp o usa otro canal.'
         : otpChannel === 'telegram'
           ? telegramAvailable
             ? mode === 'email'
@@ -336,9 +366,17 @@ export async function POST(req: NextRequest) {
 
     const maskedEmail = email.replace(/^(.)(.*)(@.*)$/, (_match: string, first: string, _middle: string, domain: string) => `${first}***${domain}`);
     // El narrowing no ve las asignaciones dentro de los helpers async.
-    const finalChannel = deliveryChannel as 'email' | 'telegram' | 'telegram_gateway' | 'sms' | 'dev';
+    const finalChannel = deliveryChannel as
+      | 'email'
+      | 'telegram'
+      | 'telegram_gateway'
+      | 'sms'
+      | 'whatsapp'
+      | 'dev';
     const channelLabel =
-      finalChannel === 'telegram'
+      finalChannel === 'whatsapp'
+        ? `tu WhatsApp (${maskWhatsAppPhone(phone || '')})`
+        : finalChannel === 'telegram'
         ? 'tu Telegram vinculado'
         : finalChannel === 'telegram_gateway'
           ? 'tu Telegram'
