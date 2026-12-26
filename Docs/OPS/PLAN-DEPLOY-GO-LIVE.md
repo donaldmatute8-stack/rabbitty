@@ -1,8 +1,9 @@
 # Plan de deploy, rollback y Go-Live — Rabbitty
 
-> **Estado: PLAN PREPARADO — NADA DESPLEGADO NI PUSHED.**
-> Fecha: 2026-12-25. Regla dura: no se hace `git push` ni deploy hasta que
-> Marco lo autorice explícitamente en el turno (p. ej. “dale al deploy”).
+> **Estado: DESPLEGADO EN PRODUCCIÓN (2026-12-26, autorización explícita de Marco).**
+> Fecha original del plan: 2026-12-25. Ver “Registro post-deploy 2026-12-26” al final
+> para commits, deployments, migraciones, rollback disponible y verificaciones.
+> Regla dura: no se hace `git push` ni deploy sin autorización explícita en el turno.
 > **Decisión vigente (2026-12-25): NO desplegar hasta completar y validar el
 > rediseño de `apps/admin`** (`PLAN-REDISENO-ADMIN.md`).
 > Este documento deja el runbook listo para ejecutar cuando lo pida.
@@ -288,3 +289,81 @@ bash scripts/deploy-app.sh
 curl -s -o /dev/null -w "app %{http_code}\n" https://app.rabbitty.me/
 curl -s -o /dev/null -w "admin %{http_code}\n" https://admin.rabbitty.me/api/health
 ```
+
+
+---
+
+## Registro post-deploy 2026-12-26
+
+Autorización explícita de Marco en el turno (“te autorizo commit, merge, push y deploy
+optimizado y controlado con prebuilt y todo… rotaciones necesarias, migraciones…”).
+Ejecutado con backup previo, rollback identificado y smoke posterior.
+
+### Commits y push
+- `15336abc` — QA funcional admin (kiosko QR, God trpc/SQL, lealtad real, reservas CRUD,
+  enlaces/navegación), + migración `0060_reservations_legacy_nullable.sql`.
+- `574777de`, `54bce3a6`, `2d63d153` — rotación de clave admin de impresos/GTM a
+  `IMPRESOS_ADMIN_SECRET` server-side, guard de persistencia y fix de Chromium por
+  arquitectura. `main` en `origin` = `2d63d153`.
+- `apps/pos/public/sw.js` sigue sin commitear (cambio preexistente, fuera del lote).
+
+### Backups previos (producción)
+- Backup S3 fresco (`GET /api/cron/db-backup?db=all`): `db/restaurant/6h/2026-12-26T18.dump`
+  y `db/core/6h/2026-12-26T18.dump` (2,797,080 bytes c/u).
+- Copia local privada del dump de producción:
+  `~/.local/share/rabbitty-backups/prod-pre-deploy-20261226-restaurant.dump`.
+- Restore drill local desde ese dump: OK (202 tablas; conteos usuarios=9, negocios=4,
+  restaurantes=4, sucursales=6, menú=273, órdenes=407, order_items=677).
+- Respaldo SQL de las 36 reservas legacy antes de borrarlas:
+  `~/.local/share/rabbitty-backups/prod-pre-deploy-20261226-reservations-legacy.sql`.
+- Conteos previos en `~/.local/share/rabbitty-backups/prod-pre-deploy-20261226-counts.json`.
+
+### Deployments
+| Capa | Deployment nuevo (live) | Rollback disponible |
+|---|---|---|
+| Admin Railway | `c0677ec9-6b60-4a02-94b5-52d33de94a27` — SUCCESS, `https://admin.rabbitty.me` | imagen/deployment anterior `301d86f5-3f0e-4d76-8d6e-3ceb688a7ee0` (redeploy desde Railway dashboard/GraphQL `deploymentRedeploy`; verificar `/api/health?strict=1`) |
+| App Vercel | `dpl_EbrotTFJNLdAUu18Gfaa9XAbWrkh` — alias `app.rabbitty.me`, commit `15336ab` | `dpl_ACxxhZEG165tChVYPyrZZPXbSemd` (script `deploy-app.sh` revierte solo si falla; manual `npx vercel rollback --scope deltoros-projects`) |
+| Landing Vercel | `dpl_DXxqPuUCwtDZ1qxUbKiwHqYnW6S9` — alias `www.rabbitty.me`, commit `2d63d15` | `dpl_3SoweL9K7tqLkKn8pUbh3zKWZ3qG` (o `npx vercel rollback --scope deltoros-projects`) |
+
+- Admin predeploy corrió migraciones + `schema-guard` (restaurant y core) → OK;
+  `0060_reservations_legacy_nullable.sql` registrada en `_sql_migrations`.
+- `NEXT_PUBLIC_ADMIN_URL=https://admin.rabbitty.me` agregado al env de producción de
+  `telegram-miniapp` en Vercel antes del build prebuilt.
+- `OPS_READONLY_TOKEN` generado y configurado en Railway `rabbitty-admin` production
+  (guardado localmente en `~/.local/share/rabbitty-backups/ops-readonly-token.txt`,
+  permisos 600). `GET /api/internal/ops-status` → 200 `readonly:true`, `status:warn`,
+  0 críticos; sin token → 401.
+- Landing: `CORE_DATABASE_URL` de producción actualizado en Vercel (estaba caído y
+  `/impresos` usaba fallback), `IMPRESOS_ADMIN_SECRET` nuevo (guardado localmente en
+  `~/.local/share/rabbitty-backups/impresos-admin-key.txt`, permisos 600). La clave
+  vieja `rabbitty_admin_authorized_gtm_2026` ya no existe en el código y responde 401.
+  PDF de impresos verificado 200 (`application/pdf`, 494 KB) con Chromium arch-aware.
+
+### Datos aplicados en producción (con backup previo)
+- `restaurants.analyticsProEnabled = true` → UPDATE 4 (626 CAFE, Bull Box,
+  Demo Lead Café, Ka13).
+- Reservas legacy mock (`branchId IS NULL AND reservationTime IS NULL`) → DELETE 36;
+  `reservations` queda en 0 filas.
+- `users` id `f1a46349-79d8-48ea-92e8-8a85d228b285` (`mardelbull`) email →
+  `mistaco@protonmail.com` (UPDATE 1; no existía duplicado).
+
+### Verificación post-deploy
+- Smoke `scripts/smoke-deploy.sh` → **SMOKE OK** (landing, app, admin).
+- `/api/health` app → 200 commit `15336ab`; `/api/health?strict=1` admin → 200;
+  landing `/`, `/impresos`, `/gtm-plan` → 200.
+- KB Bunzy re-seed `POST /api/bunzy/kb {action:"seed-support"}` → 200 `ok:true`,
+  `seeded:7`, total 64/64 con embedding, check semántico OK (score 0.816).
+- `scripts/vigia-check.mjs` → rc=0, `ok:true`, 0 críticos, 2 warnings conocidos.
+- Observación 2 min: app/admin health 200 estable; logs recientes Railway sin errores.
+- Headers admin: `X-Frame-Options: SAMEORIGIN` + CSP `frame-ancestors 'self'`.
+- Landing prueba funcional: clave vieja rechazada (401/UI), nueva aceptada (200/UI),
+  sesión QR POST 200, `/api/affiliates` devuelve negocios reales de Neon prod.
+
+### Pendientes que siguen fuera de este deploy
+- Push nativo / cámara / QR físico (decisión de Marco).
+- Rabbitty Pay live: validar onboarding Express, webhooks Connect y cobro live mínimo
+  controlado cuando Marco lo apruebe.
+- Suite Maestro iOS 16 flujos no se re-ejecutó en este deploy (sin cambios de app
+  posteriores al último verde; sí se desplegó el lote local ya auditado).
+- Entrega privada de `ops-readonly-token.txt` e `impresos-admin-key.txt` al vigía/Marco;
+  no commitear valores.

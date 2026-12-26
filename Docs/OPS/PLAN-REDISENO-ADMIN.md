@@ -1,5 +1,9 @@
 # Plan de rediseño de `apps/admin` (Admin / POS / God)
 
+> **Desplegado en producción 2026-12-26** (commit admin `15336abc`, Railway deployment
+> `c0677ec9-6b60-4a02-94b5-52d33de94a27`). Verificación y rollback en
+> `PLAN-DEPLOY-GO-LIVE.md` → “Registro post-deploy 2026-12-26”.
+
 > **Estado: FASE 1–3 IMPLEMENTADAS EN LOCAL (2026-12-25) — pendiente de
 > validación visual de Marco y de terminar Fases 4–6 antes del deploy.**
 > Decisión de Marco: **Opción A** — `/business` (portal de negocio) se queda como

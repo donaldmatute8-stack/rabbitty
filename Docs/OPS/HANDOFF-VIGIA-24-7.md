@@ -49,9 +49,13 @@ devuelve un JSON por stdout con exit code:
    Debe responder 200 con `"readonly": true`.
 4. Entregar el token por canal privado al vigía (no commitearlo al repo).
 
-> **Estado actual:** el endpoint `apps/admin/src/app/api/internal/ops-status/route.ts`
-> ya existe en el repo; el env local de staging ya tiene un token de prueba. En
-> producción se activa al configurar el env en Railway (pendiente hasta el deploy).
+> **Estado actual (2026-12-26):** ACTIVADO EN PRODUCCIÓN. `OPS_READONLY_TOKEN` quedó
+> configurado en Railway `rabbitty-admin` production y el token se guardó localmente
+> en `~/.local/share/rabbitty-backups/ops-readonly-token.txt` (permisos 600, no
+> commitear). Verificado: `GET /api/internal/ops-status` con header → 200
+> `readonly:true` (`status:warn`, 0 críticos); sin header → 401. Primera corrida de
+> `scripts/vigia-check.mjs` → `exit 0` (0 críticos, 2 warnings conocidos). Entregar el
+> token al vigía por canal privado.
 
 ### Accesos opcionales (solo lectura, si se quieren dar)
 | Acceso | Para qué | Condición |
@@ -139,10 +143,10 @@ solo observa y escala.
 
 ## 6. Checklist de activación (al autorizar el deploy)
 
-- [ ] `OPS_READONLY_TOKEN` creado y configurado en Railway `rabbitty-admin`.
-- [ ] `GET /api/internal/ops-status` responde 200 con el header correcto (y 401 sin él).
+- [x] `OPS_READONLY_TOKEN` creado y configurado en Railway `rabbitty-admin` (2026-12-26).
+- [x] `GET /api/internal/ops-status` responde 200 con el header correcto (y 401 sin él).
 - [ ] `scripts/vigia-check.mjs` entregado al vigía junto con este documento.
 - [ ] `VIGIA_APP_URL`, `VIGIA_ADMIN_URL`, `VIGIA_OPS_TOKEN` cargados en el vigía.
-- [ ] Primera corrida manual del vigía revisada (0 críticos; warnings conocidos).
+- [x] Primera corrida manual del vigía revisada (0 críticos; 2 warnings conocidos).
 - [ ] Canal de escalamiento a Marco confirmado.
 - [ ] Verificado que el vigía NO tiene credenciales DB, `CRON_SECRET`, Stripe live, APNs ni tokens de escritura.
