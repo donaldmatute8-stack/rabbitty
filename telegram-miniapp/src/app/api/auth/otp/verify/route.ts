@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
-import { users, webSessions, verificationTokens, affiliateCampaigns } from '@/db/schema';
+import { users, webSessions, verificationTokens, affiliateCampaigns, ownedBusinesses } from '@/db/schema';
 import { and, eq, gt, or, sql } from 'drizzle-orm';
 import crypto from 'crypto';
 import { rateLimit, retryAfterSec, checkOnly, registerHit, resetLimit, getClientIp, hashOtp } from '@/lib/otp';
@@ -22,6 +22,7 @@ export async function POST(req: NextRequest) {
     const code = body?.code?.trim();
     const acceptedTerms = body?.acceptedTerms === true;
     const consentVersion = typeof body?.consentVersion === 'string' ? body.consentVersion.slice(0, 40) : null;
+    const loginContext = body?.context === 'business' ? 'business' : 'consumer';
 
     // Demo de App Review (también en producción): tester@rabbitty.me + 123456.
     // Se excluye de los límites: el revisor reportó que no podía entrar.
@@ -170,6 +171,38 @@ export async function POST(req: NextRequest) {
     }
 
     const isNewUser = !user;
+
+    // ── Acceso de negocio (/business/login): solo cuentas con negocio ──
+    // No crea cuentas nuevas desde el portal ni deja pasar a Rabbitteres.
+    if (loginContext === 'business') {
+      if (!user) {
+        return NextResponse.json(
+          {
+            error:
+              'No encontramos una cuenta de negocio con ese correo o teléfono. Usa el mismo dato con el que se registró tu negocio.',
+          },
+          { status: 403 },
+        );
+      }
+      let hasBusinessAccess = user.role === 'AFFILIATE' || user.role === 'ADMIN';
+      if (!hasBusinessAccess) {
+        const [owned] = await db
+          .select({ id: ownedBusinesses.id })
+          .from(ownedBusinesses)
+          .where(eq(ownedBusinesses.ownerId, user.id))
+          .limit(1);
+        hasBusinessAccess = Boolean(owned);
+      }
+      if (!hasBusinessAccess) {
+        return NextResponse.json(
+          {
+            error:
+              'Esta cuenta no tiene un negocio vinculado. Si eres Rabbitter, entra desde el acceso de Rabbitter.',
+          },
+          { status: 403 },
+        );
+      }
+    }
 
     // ── Rabbitty Score F3 (D-5): atribución de campaña en el alta ──
     // `campaignId` es opcional en el body (hoy nadie lo envía; el front lo pasará

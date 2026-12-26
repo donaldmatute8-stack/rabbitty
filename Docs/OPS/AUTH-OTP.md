@@ -48,3 +48,23 @@ Roles → correo real**. Mientras no se cambie, esa cuenta no puede entrar sola.
 - `apps/admin/src/app/api/auth/otp/send/route.ts` — bloqueo antes de crear token.
 - `telegram-miniapp/src/app/api/auth/otp/send/route.ts` — mismo criterio, con
   cadena Telegram/SMS intacta y mensaje propio cuando no hay canal.
+
+## Acceso Rabbitter y acceso de negocio (2026-12-26)
+
+- **Copy real del canal:** `/onboarding` y `PhoneAuthFlow` muestran `data.message`
+  de `POST /api/auth/otp/send` (incluye correo enmascarado, Telegram o SMS).
+  Antes onboarding imprimía el teléfono aunque el código llegara al correo.
+- **Telegram también con correo:** `otp/send` busca `telegramId` (y teléfono
+  vinculado) por correo además de por teléfono. El canal `telegram` funciona con
+  ambos; `auto` sigue siendo correo → Telegram vinculado → Gateway → SMS.
+- **Selector de canal:** en `/onboarding`, `/login` y `/business/login`:
+  Automático/Telegram para correo; Automático/Telegram/SMS para teléfono
+  (SMS México deshabilitado mientras falte TextBee).
+- **WhatsApp:** no hay proveedor configurado (`WHATSAPP_*` ausente en Vercel);
+  no se ofrece ni se envía OTP por WhatsApp. Solo existen enlaces `wa.me` para
+  compartir.
+- **Acceso de negocio (`/business/login`):** web/TMA usan OTP por correo o
+  teléfono + Telegram opcional + fast-login Face ID/PIN. `otp/verify` con
+  `context: 'business'` no crea cuentas nuevas y exige rol `AFFILIATE`/`ADMIN`
+  o un negocio propio. En app nativa `/business*` sigue bloqueado y redirige a
+  `/` (App Store 2.1/3.1.1).

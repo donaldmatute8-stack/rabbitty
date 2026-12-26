@@ -65,13 +65,19 @@ export async function GET(req: Request) {
     }
 
     if (kind === "bunz") {
-      const toNumber = (value: string | null) => {
-        const n = Number(value);
-        return Number.isFinite(n) ? n : undefined;
+      // `Number(null)` y `Number("")` dan 0: sin ubicación real el feed recibía
+      // lat=0,lng=0 y pintaba "11599.7 km". Solo aceptamos coordenadas reales.
+      const toCoord = (value: string | null, min: number, max: number) => {
+        if (value == null) return undefined;
+        const trimmed = value.trim();
+        if (!trimmed) return undefined;
+        const n = Number(trimmed);
+        if (!Number.isFinite(n) || n < min || n > max) return undefined;
+        return n;
       };
       const payload = await getBunzDiscoverPayload({
-        lat: toNumber(url.searchParams.get("lat")),
-        lng: toNumber(url.searchParams.get("lng")),
+        lat: toCoord(url.searchParams.get("lat"), -90, 90),
+        lng: toCoord(url.searchParams.get("lng"), -180, 180),
         q: url.searchParams.get("q") || "",
         userId: internalUserId(req.headers),
       });

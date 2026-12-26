@@ -41,7 +41,10 @@ export default function BusinessLayout({ children }: { children: React.ReactNode
   const [servicesEnabled, setServicesEnabled] = useState(false);
   const [capsChecked, setCapsChecked] = useState(false);
   const [businessName, setBusinessName] = useState('');
-  const [nativeBlocked, setNativeBlocked] = useState(false);
+  const [nativeBlocked, setNativeBlocked] = useState(
+    () => typeof window !== 'undefined' && PlatformBridge.isNative(),
+  );
+  const isLoginRoute = pathname === '/business/login';
 
   useEffect(() => {
     // App nativa = app de consumo (App Store 2.1/3.1.1): el portal de negocio
@@ -51,6 +54,7 @@ export default function BusinessLayout({ children }: { children: React.ReactNode
       router.replace('/');
       return;
     }
+    if (isLoginRoute) return;
     let alive = true;
     PlatformBridge.getAuthHeaders()
       .then((headers) => fetch('/api/business', { headers }))
@@ -94,7 +98,7 @@ export default function BusinessLayout({ children }: { children: React.ReactNode
     return () => {
       alive = false;
     };
-  }, [router]);
+  }, [router, isLoginRoute]);
 
   const isLite = model === 'LITE';
 
@@ -110,6 +114,8 @@ export default function BusinessLayout({ children }: { children: React.ReactNode
   }, [pathname, model, capsChecked, isLite, cardAvailable, servicesEnabled, router]);
 
   if (nativeBlocked) return null;
+  // El login de negocio es una pantalla pública sin shell del portal.
+  if (isLoginRoute) return <>{children}</>;
 
   const navGroups: NavGroup[] = [
     {

@@ -92,7 +92,7 @@ export default function BusinessPage() {
         </h1>
         <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: 'rgba(255,255,255,0.6)', maxWidth: 320 }}>
           {isSession
-            ? 'Vuelve a iniciar sesión con tu teléfono o correo. Tu negocio y tu panel siguen intactos.'
+            ? 'Vuelve a iniciar sesión con el correo o teléfono de tu negocio. Tu negocio y tu panel siguen intactos.'
             : 'Revisa tu conexión y vuelve a intentarlo. No te mandamos al alta para no duplicar tu negocio.'}
         </p>
         <button
@@ -118,7 +118,7 @@ export default function BusinessPage() {
             cursor: 'pointer',
           }}
         >
-          {isSession ? 'Iniciar sesión de nuevo' : 'Reintentar'}
+          {isSession ? 'Iniciar sesión de negocio' : 'Reintentar'}
         </button>
       </div>
     );

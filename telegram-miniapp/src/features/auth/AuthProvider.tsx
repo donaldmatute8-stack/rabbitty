@@ -51,7 +51,7 @@ const AuthContext = createContext<AuthContextType>({
 
 export const useAuth = () => useContext(AuthContext);
 
-const PUBLIC_ROUTES = ['/onboarding', '/signup', '/login', '/welcome', '/privacy', '/magic-link'];
+const PUBLIC_ROUTES = ['/onboarding', '/signup', '/login', '/business/login', '/welcome', '/privacy', '/magic-link'];
 // Rutas públicas por prefijo: los legales deben abrirse sin sesión para poder
 // compartirse por enlace (antes /legal rebotaba a /onboarding en el navegador).
 // `/pay` es público a propósito: un enlace de pago (QR o notificación) debe
@@ -60,6 +60,10 @@ const PUBLIC_ROUTES = ['/onboarding', '/signup', '/login', '/welcome', '/privacy
 const PUBLIC_ROUTE_PREFIXES = ['/legal', '/rabbit-chair', '/updates', '/pay'];
 const isPublicRoute = (path: string) =>
   PUBLIC_ROUTES.includes(path) || PUBLIC_ROUTE_PREFIXES.some((prefix) => path.startsWith(prefix));
+// El portal de negocio tiene su propio acceso (OTP/correo/Telegram/biometría)
+// en web/TMA; en nativo el layout de /business lo bloquea (Apple 2.1/3.1.1).
+const isBusinessPath = (path: string | null) =>
+  Boolean(path && (path === '/business' || path.startsWith('/business/')));
 
 export default function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -195,14 +199,16 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
 
       // 3. UNAUTHENTICATED
       setUser(null);
-      if (!isPublicRoute(pathnameRef.current)) {
-        router.replace('/onboarding');
+      const currentPath = pathnameRef.current;
+      if (!isPublicRoute(currentPath)) {
+        router.replace(isBusinessPath(currentPath) ? '/business/login' : '/onboarding');
       }
     } catch (e) {
       console.error('[AuthProvider] Auth check failed:', e);
       setUser(null);
-      if (!isPublicRoute(pathnameRef.current)) {
-        router.replace('/onboarding');
+      const currentPath = pathnameRef.current;
+      if (!isPublicRoute(currentPath)) {
+        router.replace(isBusinessPath(currentPath) ? '/business/login' : '/onboarding');
       }
     } finally {
       setLoading(false);
@@ -232,10 +238,11 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     } catch (e) {
       console.warn('[AuthProvider] Logout network call error', e);
     } finally {
+      const wasBusiness = isBusinessPath(pathnameRef.current);
       await PlatformBridge.clearSession();
       setUser(null);
       setSessionToken(null);
-      router.replace('/onboarding');
+      router.replace(wasBusiness ? '/business/login' : '/onboarding');
     }
   };
 

@@ -64,6 +64,17 @@ export async function POST(req: NextRequest) {
     } else if (isEmail) {
       email = rawInput.toLowerCase();
       mode = 'email';
+      // El acceso por correo también puede preferir Telegram: buscamos el
+      // telegramId (y el teléfono vinculado) de la cuenta para ese canal.
+      const [matchedUser] = await db
+        .select({ telegramId: users.telegramId, phoneNumber: users.phoneNumber })
+        .from(users)
+        .where(sql`lower(${users.email}) = ${email}`)
+        .limit(1);
+      if (matchedUser) {
+        if (matchedUser.telegramId) telegramId = matchedUser.telegramId;
+        if (matchedUser.phoneNumber) phone = matchedUser.phoneNumber;
+      }
     } else {
       mode = 'phone';
       const digitsOnly = rawInput.replace(/\D/g, '');
@@ -255,7 +266,7 @@ export async function POST(req: NextRequest) {
       return true;
     };
 
-    if (mode === 'email' || otpChannel === 'email') {
+    if (otpChannel === 'email') {
       delivered = await deliverEmail();
     } else if (otpChannel === 'sms') {
       delivered = await deliverSms();
@@ -290,19 +301,36 @@ export async function POST(req: NextRequest) {
           phone ? eq(verificationTokens.identifier, phone) : sql`false`
         )
       );
+      const telegramAvailable = hasTelegramBot || hasGateway;
       const mexicoNoSms = mode === 'phone' && Boolean(phone?.startsWith('+52')) && !hasSms;
-      const internalEmailOnly = mode === 'email' && isInternalEmail && !hasTelegramBot && !hasGateway && !hasSms;
+      const internalEmailOnly = mode === 'email' && isInternalEmail && !telegramAvailable && !hasSms;
       const errorMessage = internalEmailOnly
         ? 'Esa cuenta usa un correo interno de Rabbitty (@rabbitty.me) y el código llegaría a otra persona. Pide que registren tu correo real.'
-        : mexicoNoSms
-        ? 'El SMS a México aún no está disponible. Usa Telegram o tu correo electrónico.'
-        : mode === 'phone' && otpChannel === 'telegram'
-          ? 'Ese número no tiene Telegram vinculado. Elige SMS o correo.'
-          : mode === 'phone' && otpChannel === 'sms' && !hasSms && !hasEmail
-            ? 'El envío por SMS aún no está configurado. Usa correo o Telegram.'
-            : mode === 'phone' && (hasSms || hasEmail || hasTelegramBot || hasGateway)
-              ? 'No pudimos entregar el código por el canal elegido. Intenta con otro.'
-              : 'No podemos enviar el código a ese número todavía. Inicia sesión con tu correo electrónico o vincúlalo desde Telegram.';
+        : otpChannel === 'telegram'
+          ? telegramAvailable
+            ? mode === 'email'
+              ? 'No pudimos entregar el código por Telegram. Puede que tu cuenta no lo tenga vinculado; usa tu correo o elige Automático.'
+              : 'No pudimos entregar el código por Telegram. Puede que ese número no lo tenga vinculado; elige SMS o correo.'
+            : mode === 'email'
+              ? 'Ese correo no tiene Telegram vinculado. Usa tu correo o elige Automático.'
+              : 'Ese número no tiene Telegram vinculado. Elige SMS o correo.'
+          : otpChannel === 'email'
+            ? mode === 'email' && isInternalEmail
+              ? 'Esa cuenta usa un correo interno de Rabbitty (@rabbitty.me) y el código no puede enviarse ahí. Usa Telegram o pide que registren tu correo real.'
+              : 'Esa cuenta no tiene un correo disponible para recibir el código. Usa Telegram o SMS.'
+            : otpChannel === 'sms'
+              ? mexicoNoSms
+                ? 'El SMS a México aún no está disponible. Usa Telegram o tu correo electrónico.'
+                : !hasSms
+                  ? 'El envío por SMS aún no está configurado. Usa correo o Telegram.'
+                  : 'No pudimos entregar el código por SMS. Intenta con otro canal.'
+              : mode === 'email'
+                ? 'No pudimos entregar el código a tu correo. Intenta con otro canal.'
+                : mexicoNoSms
+                  ? 'El SMS a México aún no está disponible. Usa Telegram o tu correo electrónico.'
+                  : (hasSms || hasEmail || telegramAvailable)
+                    ? 'No pudimos entregar el código por el canal elegido. Intenta con otro.'
+                    : 'No podemos enviar el código a ese número todavía. Inicia sesión con tu correo electrónico o vincúlalo desde Telegram.';
       return NextResponse.json({ error: errorMessage }, { status: 502 });
     }
 
@@ -319,7 +347,7 @@ export async function POST(req: NextRequest) {
             : finalChannel === 'email'
               ? mode === 'phone'
                 ? `tu correo vinculado (${maskedEmail})`
-                : email
+                : `tu correo (${maskedEmail})`
               : 'el modo de prueba';
 
     return NextResponse.json({

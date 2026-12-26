@@ -27,11 +27,14 @@ const COUNTRIES: CountryCode[] = [
 interface PhoneAuthFlowProps {
   mode: 'register' | 'login';
   onBack?: () => void;
+  /** 'business' = acceso al portal de negocio (web/TMA; en nativo está bloqueado). */
+  variant?: 'consumer' | 'business';
 }
 
-export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
+export default function PhoneAuthFlow({ mode, onBack, variant = 'consumer' }: PhoneAuthFlowProps) {
   const router = useRouter();
   const isRegisterMode = mode === 'register';
+  const isBusiness = variant === 'business';
   const { user, loading: authLoading, checkAuth } = useAuth();
 
   const [step, setStep] = useState<'input' | 'otp'>('input');
@@ -53,16 +56,19 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
   const [fastLoginBusy, setFastLoginBusy] = useState(false);
   const pendingNavRef = useRef<{ isNewUser: boolean; role?: string } | null>(null);
 
+  const targetAfterLogin = (
+    profile: { firstName?: string | null; role?: string | null } | null | undefined,
+    opts?: { isNewUser?: boolean },
+  ) => {
+    if (opts?.isNewUser || !profile?.firstName) return '/signup?setup=1';
+    if (isBusiness) return PlatformBridge.isNative() ? '/' : '/business';
+    if (profile?.role === 'AFFILIATE' && !PlatformBridge.isNative()) return '/business';
+    return '/';
+  };
+
   // Continúa la navegación post-login (tras cerrar la celebración si aplicó)
   const continueAfterLogin = (data: { isNewUser?: boolean; user?: { firstName?: string | null; role?: string | null } | null }) => {
-    if (data.isNewUser || !data.user?.firstName) {
-      // New members must complete their identity before entering the app
-      router.replace('/signup?setup=1');
-    } else if (data.user?.role === 'AFFILIATE' && !PlatformBridge.isNative()) {
-      router.replace('/business');
-    } else {
-      router.replace('/');
-    }
+    router.replace(targetAfterLogin(data.user, { isNewUser: Boolean(data.isNewUser) }));
   };
 
   const closeCelebration = () => {
@@ -71,7 +77,7 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
     pendingNavRef.current = null;
     if (pending) {
       if (pending.isNewUser) router.replace('/signup?setup=1');
-
+      else if (isBusiness) router.replace(PlatformBridge.isNative() ? '/' : '/business');
       else if (pending.role === 'AFFILIATE' && !PlatformBridge.isNative()) router.replace('/business');
       else router.replace('/');
     }
@@ -88,13 +94,15 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
     if (!authLoading && user) {
       if (!user.firstName) {
         router.replace('/signup?setup=1');
+      } else if (isBusiness) {
+        router.replace(PlatformBridge.isNative() ? '/' : user.role === 'USER' ? '/' : '/business');
       } else if (user.role === 'AFFILIATE' && !PlatformBridge.isNative()) {
         router.replace('/business');
       } else {
         router.replace('/');
       }
     }
-  }, [user, authLoading, router]);
+  }, [user, authLoading, router, isBusiness]);
 
   // ── Fast login: detectar stash de sesión (tras logout con seguridad activa) ──
   useEffect(() => {
@@ -145,7 +153,7 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
         await PlatformBridge.setSessionToken(verifyData.sessionToken);
         PlatformBridge.hapticFeedback('success');
         await checkAuth();
-        router.replace('/');
+        router.replace(isBusiness && !PlatformBridge.isNative() ? '/business' : '/');
       } else {
         // fastToken expirado/revocado → limpiar stash, OTP normal
         await import('@/lib/securityVault').then(m => m.clearFastLogin());
@@ -166,6 +174,18 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
   })();
   const isMexicoPhone =
     isPhoneNumber && (selectedCountry.code === 'MX' || inputVal.trim().startsWith('+52'));
+  const isEmailInput = !isPhoneNumber && inputVal.trim().includes('@');
+  const channelOptions: ReadonlyArray<{ id: 'auto' | 'sms' | 'telegram'; label: string; hint: string }> =
+    isEmailInput
+      ? [
+          { id: 'auto', label: 'Automático', hint: 'Correo o Telegram' },
+          { id: 'telegram', label: 'Telegram', hint: 'Si está vinculado' },
+        ]
+      : [
+          { id: 'auto', label: 'Automático', hint: 'Mejor canal' },
+          { id: 'telegram', label: 'Telegram', hint: 'Si está vinculado' },
+          { id: 'sms', label: 'SMS', hint: 'A tu celular' },
+        ];
 
   // El SMS a México depende de TextBee. La UI se entera sin redeploy.
   useEffect(() => {
@@ -185,6 +205,11 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
   useEffect(() => {
     if (isMexicoPhone && !smsMxAvailable && otpChannel === 'sms') setOtpChannel('auto');
   }, [isMexicoPhone, smsMxAvailable, otpChannel]);
+
+  // SMS solo aplica a teléfono: si el usuario escribe un correo, vuelve a Automático.
+  useEffect(() => {
+    if (isEmailInput && otpChannel === 'sms') setOtpChannel('auto');
+  }, [isEmailInput, otpChannel]);
 
   // Chequeo de entorno local derivado
   const isLocalDev =
@@ -221,7 +246,7 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
               if (!data.user?.firstName) {
                 router.replace('/signup?setup=1');
               } else {
-                router.replace('/');
+                router.replace(isBusiness ? '/business' : '/');
               }
               return;
             }
@@ -301,8 +326,7 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           input: recipient,
-          // Solo aplica a teléfono; el correo ignora el canal.
-          channel: isEmail ? undefined : otpChannel,
+          channel: otpChannel,
         }),
       });
       const data = await res.json();
@@ -362,6 +386,7 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
           input: recipient,
           code,
           initData: tgInitData || undefined,
+          context: isBusiness ? 'business' : undefined,
         }),
       });
       const data = await res.json();
@@ -412,7 +437,7 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
     if (onBack) {
       onBack();
     } else {
-      router.push('/onboarding');
+      router.push(isBusiness ? '/' : '/onboarding');
     }
   };
 
@@ -493,7 +518,15 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
           </svg>
         </button>
         <span className="text-xs font-bold uppercase tracking-widest text-neutral-500">
-          {step === 'input' ? (isRegisterMode ? 'Paso 1 de 3' : 'Paso 1 de 2') : 'Verificación OTP'}
+          {step === 'input'
+            ? isBusiness
+              ? 'Acceso de negocio'
+              : isRegisterMode
+                ? 'Paso 1 de 3'
+                : 'Paso 1 de 2'
+            : isBusiness
+              ? 'Verificación de negocio'
+              : 'Verificación OTP'}
         </span>
       </div>
 
@@ -507,14 +540,20 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
           style={{ color: 'var(--text-primary)' }}
         >
           {step === 'input'
-            ? (isRegisterMode ? 'Comienza en Rabbitty' : 'Bienvenido a Rabbitty')
+            ? isBusiness
+              ? 'Acceso de negocio'
+              : isRegisterMode
+                ? 'Comienza en Rabbitty'
+                : 'Bienvenido a Rabbitty'
             : 'Introduce tu Código'}
         </h1>
         <p className="text-[14px] leading-relaxed text-neutral-400">
           {step === 'input'
-            ? (isRegisterMode
+            ? isBusiness
+              ? 'Ingresa el correo o teléfono con el que registraste tu negocio para entrar a tu panel.'
+              : isRegisterMode
                 ? 'Ingresa tu número celular o correo para crear tu cuenta y ganar bunz.'
-                : 'Ingresa tu número celular o correo para iniciar sesión de forma rápida y segura.')
+                : 'Ingresa tu correo o número celular para iniciar sesión de forma rápida y segura.'
             : message || 'Introduce el código de 6 dígitos que te enviamos.'}
         </p>
       </motion.div>
@@ -575,7 +614,7 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
                   <input
                     type="text"
                     inputMode={isPhoneNumber ? 'tel' : 'email'}
-                    placeholder="Celular o correo (ej. 322...)"
+                    placeholder={isBusiness ? 'Correo o celular del negocio' : 'Celular o correo (ej. 322...)'}
                     value={inputVal}
                     onChange={(e) => {
                       const val = e.target.value;
@@ -595,19 +634,15 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
                 </div>
               </div>
 
-              {isPhoneNumber && (
+              {(isPhoneNumber || isEmailInput) && (
                 <div className="mt-4">
                   <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
                     ¿Cómo quieres recibir el código?
                   </p>
-                  <div className="grid grid-cols-3 gap-2">
-                    {([
-                      { id: 'auto', label: 'Automático', hint: 'Mejor canal' },
-                      { id: 'telegram', label: 'Telegram', hint: 'Si está vinculado' },
-                      { id: 'sms', label: 'SMS', hint: 'A tu celular' },
-                    ] as const).map((opt) => {
-                      const active = otpChannel === opt.id;
-                      const disabled = isMexicoPhone && !smsMxAvailable && opt.id === 'sms';
+                  <div className={isEmailInput ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-3 gap-2'}>
+                    {channelOptions.map((opt) => {
+                      const active = !(isEmailInput && opt.id === 'sms') && otpChannel === opt.id;
+                      const disabled = opt.id === 'sms' && isMexicoPhone && !smsMxAvailable;
                       return (
                         <button
                           key={opt.id}
@@ -632,7 +667,11 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
                       );
                     })}
                   </div>
-                  {isMexicoPhone && !smsMxAvailable ? (
+                  {isEmailInput ? (
+                    <p className="mt-2 text-[10px] leading-relaxed text-neutral-500">
+                      El código va a tu correo. Elige Telegram si tu cuenta ya lo tiene vinculado.
+                    </p>
+                  ) : isMexicoPhone && !smsMxAvailable ? (
                     <p className="mt-2 rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
                       El SMS a México aún no está disponible. Usa <strong>Telegram</strong> o tu <strong>correo</strong>.
                     </p>
@@ -762,7 +801,7 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
                   cursor: loading || otpCode.length < 6 ? 'not-allowed' : 'pointer',
                 }}
               >
-                {loading ? 'Verificando…' : 'Acceder a Rabbitty 🚀'}
+                {loading ? 'Verificando…' : isBusiness ? 'Entrar al portal de negocio' : 'Acceder a Rabbitty 🚀'}
               </button>
 
               <button

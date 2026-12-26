@@ -41,14 +41,14 @@ const STEPS: Array<{
     poster: '/videos/bunzy/bunzy-2-show.jpg',
     stepLabel: 'Paso 1 de 3',
     title: 'Tu identidad Rabbitty',
-    description: 'Usamos tu número para que tus Bunz te sigan siempre, aunque cambies de teléfono.',
+    description: 'Usamos tu correo o número para que tus Bunz te sigan siempre, aunque cambies de teléfono.',
   },
   {
     video: '/videos/bunzy/bunzy-3-conexion.mp4',
     poster: '/videos/bunzy/bunzy-3-conexion.jpg',
     stepLabel: 'Paso 2 de 3',
     title: 'Confirma que eres tú',
-    description: 'Te enviamos un código de 6 dígitos. Con eso protegemos tu cuenta y tus Bunz.',
+    description: 'Te enviamos un código de 6 dígitos a tu correo o celular. Con eso protegemos tu cuenta y tus Bunz.',
   },
   {
     video: '/videos/bunzy/bunzy-4-descubrimiento.mp4',
@@ -88,6 +88,8 @@ export default function OnboardingPage() {
   const [phone, setPhone] = useState('');
   const [country, setCountry] = useState(COUNTRIES[0]);
   const [otp, setOtp] = useState('');
+  const [otpChannel, setOtpChannel] = useState<'auto' | 'sms' | 'telegram'>('auto');
+  const [smsMxAvailable, setSmsMxAvailable] = useState(false);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [username, setUsername] = useState('');
@@ -117,6 +119,43 @@ export default function OnboardingPage() {
     }
   }, [user, authLoading, router]);
 
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/auth/otp/config', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        if (alive) setSmsMxAvailable(Boolean(d?.smsMx));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const normalizedInput = phone.trim();
+  const isEmailTarget = normalizedInput.includes('@');
+  const isMexicoPhone =
+    !isEmailTarget && (country.code === 'MX' || normalizedInput.startsWith('+52'));
+  const channelOptions: ReadonlyArray<{ id: 'auto' | 'sms' | 'telegram'; label: string; hint: string }> =
+    isEmailTarget
+      ? [
+          { id: 'auto', label: 'Automático', hint: 'Correo o Telegram' },
+          { id: 'telegram', label: 'Telegram', hint: 'Si está vinculado' },
+        ]
+      : [
+          { id: 'auto', label: 'Automático', hint: 'Mejor canal' },
+          { id: 'telegram', label: 'Telegram', hint: 'Si está vinculado' },
+          { id: 'sms', label: 'SMS', hint: 'A tu celular' },
+        ];
+
+  useEffect(() => {
+    if (isEmailTarget && otpChannel === 'sms') setOtpChannel('auto');
+  }, [isEmailTarget, otpChannel]);
+
+  useEffect(() => {
+    if (isMexicoPhone && !smsMxAvailable && otpChannel === 'sms') setOtpChannel('auto');
+  }, [isMexicoPhone, smsMxAvailable, otpChannel]);
+
   const canonicalRecipient = useCallback(() => {
     const trimmed = phone.trim();
     if (trimmed.includes('@')) return trimmed.toLowerCase();
@@ -142,10 +181,12 @@ export default function OnboardingPage() {
     setInfo('');
     setDevHint(null);
     try {
+      const channelToSend: 'auto' | 'sms' | 'telegram' =
+        target.includes('@') && otpChannel === 'sms' ? 'auto' : otpChannel;
       const res = await fetch('/api/auth/otp/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ input: target }),
+        body: JSON.stringify({ input: target, channel: channelToSend }),
       });
       const data = await res.json();
       if (!res.ok || !data?.success) {
@@ -155,7 +196,9 @@ export default function OnboardingPage() {
       inFlowRef.current = true;
       setRecipient(target);
       if (data.otpCode) setDevHint(String(data.otpCode));
-      setInfo(`Enviamos un código de 6 dígitos a ${target}.`);
+      // El servidor sabe el canal real (correo, Telegram o SMS) y el destino
+      // enmascarado; antes aquí se mostraba el teléfono aunque llegara al correo.
+      setInfo(data.message || `Enviamos un código de 6 dígitos a ${target}.`);
       setOtp('');
       setStep(2);
       await PlatformBridge.hapticFeedback('light');
@@ -378,11 +421,55 @@ export default function OnboardingPage() {
               <input
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                inputMode="tel"
+                inputMode={isEmailTarget ? 'email' : 'tel'}
                 placeholder="Tu número o correo"
                 className="h-12 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-3 text-[15px] text-white outline-none focus:border-pink-500/60"
               />
             </div>
+            {normalizedInput.length > 0 && (
+              <div>
+                <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                  ¿Cómo quieres recibir el código?
+                </p>
+                <div className={isEmailTarget ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-3 gap-2'}>
+                  {channelOptions.map((opt) => {
+                    const active = otpChannel === opt.id;
+                    const disabled = opt.id === 'sms' && isMexicoPhone && !smsMxAvailable;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => {
+                          if (!disabled) setOtpChannel(opt.id);
+                        }}
+                        className={`rounded-xl border px-2 py-2 text-center transition-colors ${
+                          disabled
+                            ? 'cursor-not-allowed border-white/5 bg-white/[0.02] text-zinc-600'
+                            : active
+                              ? 'border-pink-500/60 bg-pink-500/10 text-white'
+                              : 'border-white/10 bg-white/5 text-zinc-400'
+                        }`}
+                      >
+                        <span className="block text-[12px] font-bold">{opt.label}</span>
+                        <span className="mt-0.5 block text-[10px] opacity-70">
+                          {disabled ? 'No disponible en México' : opt.hint}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {isEmailTarget ? (
+                  <p className="mt-2 text-[10px] leading-relaxed text-zinc-500">
+                    El código va a tu correo. Elige Telegram si tu cuenta ya lo tiene vinculado.
+                  </p>
+                ) : isMexicoPhone && !smsMxAvailable ? (
+                  <p className="mt-2 rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
+                    El SMS a México aún no está disponible. Usa <strong>Telegram</strong> o tu <strong>correo</strong>.
+                  </p>
+                ) : null}
+              </div>
+            )}
             <button
               type="button"
               onClick={sendOtp}
