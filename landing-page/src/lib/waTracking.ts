@@ -67,7 +67,8 @@ export async function redirectToBunzyWhatsApp(
 
   await logWaClick(req, campaignRef);
 
-  const text = `Hola Bunzy 🐰 Vengo de ${src === 'general' ? 'Rabbitty' : src} y quiero información. [ref:${refTag}]`;
+  const readable = (src === 'general' ? 'Rabbitty' : src.replace(/_/g, ' '));
+  const text = `Hola Bunzy, vengo de ${readable} y quiero información. [ref:${refTag}]`;
   const waUrl = `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
   return NextResponse.redirect(waUrl, 302);
 }
