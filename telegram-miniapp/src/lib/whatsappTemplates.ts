@@ -54,6 +54,7 @@ export const WHATSAPP_TEMPLATES: WhatsAppTemplateDef[] = [
       {
         type: 'body',
         text: 'Hola {{1}}, tu pedido {{2}} en {{3}} está ahora: {{4}}. Abre Rabbitty para ver el detalle: https://app.rabbitty.me',
+        example: { body_text: [['Juan', 'RBBTY-1042', '626 Café', 'En camino']] },
       },
       { type: 'footer', text: 'Rabbitty' },
     ],
@@ -69,6 +70,7 @@ export const WHATSAPP_TEMPLATES: WhatsAppTemplateDef[] = [
       {
         type: 'body',
         text: 'Hola {{1}}, tu reserva en {{2}} para {{3}} el {{4}} quedó confirmada. Te esperamos. — Rabbitty',
+        example: { body_text: [['Juan', '626 Café', '2 personas', 'sábado 27 de diciembre a las 20:00']] },
       },
       { type: 'footer', text: 'Rabbitty' },
     ],
@@ -84,6 +86,7 @@ export const WHATSAPP_TEMPLATES: WhatsAppTemplateDef[] = [
       {
         type: 'body',
         text: 'Hola {{1}}, recibiste {{2}} Bunz en {{3}}. Tu saldo disponible es {{4}} Bunz. Abre Rabbitty para usarlos: https://app.rabbitty.me',
+        example: { body_text: [['Juan', '25', '626 Café', '125']] },
       },
       { type: 'footer', text: 'Rabbitty' },
     ],
@@ -98,7 +101,8 @@ export const WHATSAPP_TEMPLATES: WhatsAppTemplateDef[] = [
     components: [
       {
         type: 'body',
-        text: 'Hola {{1}}, tu solicitud de {{2}} en Rabbitty fue {{3}}. Continúa aquí: {{4}}',
+        text: 'Hola {{1}}, tu solicitud de {{2}} en Rabbitty fue {{3}}. Continúa aquí: {{4}}.',
+        example: { body_text: [['Juan', '626 Café', 'aprobada', 'https://app.rabbitty.me/business']] },
       },
       { type: 'footer', text: 'Rabbitty' },
     ],
@@ -114,6 +118,7 @@ export const WHATSAPP_TEMPLATES: WhatsAppTemplateDef[] = [
       {
         type: 'body',
         text: 'Hola {{1}}, tu caso en Rabbitty tiene una actualización: {{2}}. Puedes responder en https://rabbitty.me/support',
+        example: { body_text: [['Juan', 'Ya revisamos tu aclaración de Bunz y quedó resuelta']] },
       },
       { type: 'footer', text: 'Rabbitty' },
     ],
@@ -129,6 +134,7 @@ export const WHATSAPP_TEMPLATES: WhatsAppTemplateDef[] = [
       {
         type: 'body',
         text: 'Hola {{1}}, tu membresía {{2}} en {{3}} vence el {{4}}. Renueva o revisa tu pase desde Rabbitty: https://app.rabbitty.me',
+        example: { body_text: [['Juan', 'Plan Café Mensual', '626 Café', '31 de diciembre de 2026']] },
       },
       { type: 'footer', text: 'Rabbitty' },
     ],
@@ -144,6 +150,7 @@ export const WHATSAPP_TEMPLATES: WhatsAppTemplateDef[] = [
       {
         type: 'body',
         text: 'Hola {{1}}, {{2}} tiene una oferta para ti: {{3}}. Válida {{4}}. Mírala en Rabbitty: https://app.rabbitty.me',
+        example: { body_text: [['Juan', '626 Café', '2x1 en flat white', 'hoy de 16:00 a 18:00']] },
       },
       { type: 'footer', text: 'Rabbitty' },
     ],
@@ -159,6 +166,7 @@ export const WHATSAPP_TEMPLATES: WhatsAppTemplateDef[] = [
       {
         type: 'body',
         text: 'Hola {{1}}, te extrañamos en Rabbitty. Tienes {{2}} Bunz esperando y novedades cerca de ti. Abre la app: https://app.rabbitty.me',
+        example: { body_text: [['Juan', '40']] },
       },
       { type: 'footer', text: 'Rabbitty' },
     ],
@@ -173,7 +181,8 @@ export const WHATSAPP_TEMPLATES: WhatsAppTemplateDef[] = [
     components: [
       {
         type: 'body',
-        text: 'Hola {{1}}, comparte Rabbitty con tus amigos y gana Bunz extra. Tu enlace: {{2}}',
+        text: 'Hola {{1}}, comparte Rabbitty con tus amigos y gana Bunz extra. Tu enlace: {{2}}. Abre https://app.rabbitty.me para ver tus referidos.',
+        example: { body_text: [['Juan', 'https://rabbitty.me/download?ref=juan']] },
       },
       { type: 'footer', text: 'Rabbitty' },
     ],
@@ -189,6 +198,7 @@ export const WHATSAPP_TEMPLATES: WhatsAppTemplateDef[] = [
       {
         type: 'body',
         text: 'Hola {{1}}, novedades de Rabbitty: {{2}}. Conoce más en https://rabbitty.me/updates',
+        example: { body_text: [['Juan', 'Nuevas recompensas y negocios cerca de ti']] },
       },
       { type: 'footer', text: 'Rabbitty' },
     ],
@@ -204,6 +214,7 @@ export const WHATSAPP_TEMPLATES: WhatsAppTemplateDef[] = [
       {
         type: 'body',
         text: 'Hola {{1}}, soy Bunzy de Rabbitty. Para afiliar {{2}} te acompaño por aquí. Completa tu alta en https://rabbitty.me/negocios y te ayudo con el siguiente paso.',
+        example: { body_text: [['Juan', 'tu negocio']] },
       },
       { type: 'footer', text: 'Rabbitty' },
     ],
@@ -219,6 +230,7 @@ export const WHATSAPP_TEMPLATES: WhatsAppTemplateDef[] = [
       {
         type: 'body',
         text: 'Hola {{1}}, gracias por escribir a Bunzy. Descarga Rabbitty y empieza a ganar Bunz con tus consumos: https://rabbitty.me/download',
+        example: { body_text: [['Juan']] },
       },
       { type: 'footer', text: 'Rabbitty' },
     ],
