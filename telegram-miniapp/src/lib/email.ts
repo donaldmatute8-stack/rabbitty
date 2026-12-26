@@ -41,7 +41,13 @@ export async function sendEmail({ to, subject, html }: EmailPayload) {
 }
 
 // Layout Base de Correo Institucional Rabbitty
-export function wrapInRabbittyEmailLayout(title: string, subtitle: string, bodyContent: string) {
+export function wrapInRabbittyEmailLayout(
+  title: string,
+  subtitle: string,
+  bodyContent: string,
+  whatsappSource = 'email_footer',
+) {
+  const whatsappUrl = `https://www.rabbitty.me/wa?src=${encodeURIComponent(whatsappSource)}`;
   return `
     <!DOCTYPE html>
     <html>
@@ -70,8 +76,9 @@ export function wrapInRabbittyEmailLayout(title: string, subtitle: string, bodyC
           <!-- FOOTER INSTITUCIONAL Y REDES -->
           <div style="background: rgba(0, 0, 0, 0.4); padding: 24px; text-align: center; border-top: 1px solid rgba(255, 255, 255, 0.06); font-size: 11px; color: #94A3B8;">
             <p style="margin: 0 0 10px 0; font-weight: 700; color: #CBD5E1;">Rabbitty Inc. — Red de Fidelización y Economía Bunz</p>
-            <p style="margin: 0 0 14px 0; color: #64748B;">¿Tienes dudas? Responde directamente a este correo o háblanos por Telegram.</p>
+            <p style="margin: 0 0 14px 0; color: #64748B;">¿Tienes dudas? Responde a este correo o habla con <strong style="color:#CBD5E1">Bunzy por WhatsApp</strong>.</p>
             <div style="margin-bottom: 12px;">
+              <a href="${whatsappUrl}" style="color: #25D366; text-decoration: none; margin: 0 10px; font-weight: 800;">WhatsApp Bunzy</a> ·
               <a href="https://rabbitty.me" style="color: #F43F5E; text-decoration: none; margin: 0 10px; font-weight: 700;">Sitio Web</a> ·
               <a href="https://t.me/Rabbittyme_bot/app" style="color: #F43F5E; text-decoration: none; margin: 0 10px; font-weight: 700;">MiniApp Telegram</a> ·
               <a href="https://admin.rabbitty.me/login" style="color: #F43F5E; text-decoration: none; margin: 0 10px; font-weight: 700;">Portal Comercio</a>

@@ -1021,9 +1021,7 @@ export default function LandingPage() {
                   {/* Configuración de WhatsApp preservada para activación futura cuando se adquiera número comercial */}
                   {WHATSAPP_NUMBER && WHATSAPP_NUMBER !== '5213312345678' && (
                     <a
-                      href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
-                        `¡Hola Rabbitty! Acabo de registrar a "${formData.negocio}" desde la web para el paquete "${formData.packageName || formData.paquete || 'Personalizado'}". Me gustaría agendar mi deploy demo.`
-                      )}`}
+                      href={`/wa?src=landing_apply_done&utm_campaign=alta_negocios&utm_content=${encodeURIComponent(formData.nicheId || 'general')}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() => fireConversion('Contact', { niche: formData.nicheId, package: formData.packageCode, channel: 'whatsapp' })}

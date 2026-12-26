@@ -70,3 +70,24 @@ Métricas a instrumentar: clics `wa.me`, leads capturados, leads→alta, primer 
 - Landings `/support` y `/download` tienen layouts con metadata propia y canonical.
 
 Siguiente nivel recomendado (cuando se publique): Search Console/Bing/IndexNow; contenido answer-first por nicho/ciudad con datos reales; reseñas verificadas; `llms-full.txt` y guías comparativas; enlazado interno desde las landings de afiliados hacia Rabbitty; medir citas en ChatGPT/Perplexity/Gemini.
+
+## Seguimiento automatizado y tracking (2026-12-26)
+
+### Link corto con tracking
+`https://www.rabbitty.me/wa?src=<origen>&utm_campaign=<campana>&ref=<affiliate_slug>`
+
+- Registra el clic en `qr_telemetry_events` con `campaign_ref = wa:<src>:<campaign>:<medium>:<content>` (misma tabla que lee `/api/admin/ecosystem-metrics`).
+- Redirige a `wa.me/<Bunzy>` con mensaje prellenado que incluye `[ref:wa_<src>]` o `[ref:affiliate_<slug>]`; el webhook guarda el mensaje en el hilo del lead y Bunzy lo usa para saber el origen.
+
+### Flujos cableados
+- **Landing → solicitud de negocio (`/api/apply`)**: correo de recibida con CTA “Hablar con Bunzy por WhatsApp” (`/wa?src=email_application_received`) + envío S2S de plantilla `business_status` (“recibida”) a la app.
+- **Admin → cambio de estado (`/api/admin/business`)**: al pasar a `UNDER_REVIEW`, `APPROVED` o `REJECTED`, además del correo/push/Telegram existente, envía plantilla `business_status` (`en revisión` / `aprobada` / `rechazada`) con link al panel o soporte.
+- **Nicho no cubierto (`/api/niches/request`)**: correo de bienvenida + plantilla `lead_business` por WhatsApp (si está aprobada).
+- **Correos**: `wrapInRabbittyEmailLayout` (app) y el correo de `/api/apply` (landing) incluyen CTA/pie a Bunzy por WhatsApp con tracking.
+- **Link interno S2S**: `POST https://app.rabbitty.me/api/whatsapp/template` autenticado con `x-whatsapp-secret` (`WHATSAPP_S2S_SECRET`, configurado en Vercel app + landing), valida contra catálogo y registra auditoría `WHATSAPP_TEMPLATE_SENT` en `auditEntries`.
+
+### Lo que NO se cablea a propósito (por ahora)
+- **Bunzy Connect / comunicados institucionales**: ya vive in-app (chat + push); duplicarlo por WhatsApp genera costo/ruido y riesgo de spam.
+- **Notificaciones de chat**: ya son in-app + push + Telegram DM; WhatsApp queda para OTP, ciclo de negocio y Bunzy conversacional.
+- **Welcome-claim / bono de bienvenida**: no tiene opt-in explícito de marketing; no se manda plantilla MARKETING sin consentimiento.
+- **Pedidos/reservas/Bunz**: plantillas `order_status`, `reservation_confirmed`, `bunz_credited` listas en catálogo para siguiente fase (requieren preferencia de canal del usuario / plantilla aprobada).

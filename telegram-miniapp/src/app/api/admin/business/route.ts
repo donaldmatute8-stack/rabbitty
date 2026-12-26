@@ -91,6 +91,28 @@ export async function POST(req: NextRequest) {
 
   const applicantEmail = String(owner?.email || rawData.email || existingVerificationData?.email || '').trim();
   const applicantName = String(owner?.firstName || rawData.nombre || existingVerificationData?.nombre || 'Emprendedor').trim();
+  const applicantPhone = String(
+    owner?.phoneNumber || rawData.telefono || existingVerificationData?.telefono || '',
+  ).trim();
+
+  const sendBusinessWhatsApp = async (estado: string, link: string) => {
+    if (!applicantPhone) return;
+    try {
+      const { getWhatsAppTemplate } = await import('@/lib/whatsappTemplates');
+      const { sendWhatsAppTemplate } = await import('@/lib/whatsapp');
+      const def = getWhatsAppTemplate('business_status');
+      if (!def) return;
+      const res = await sendWhatsAppTemplate({
+        to: applicantPhone,
+        name: def.name,
+        language: def.language,
+        bodyParams: [applicantName || 'Emprendedor', updated.name, estado, link],
+      });
+      if (!res.ok) console.warn('[AdminBusiness] WhatsApp status no enviado:', res.error);
+    } catch (e) {
+      console.warn('[AdminBusiness] WhatsApp status error:', e);
+    }
+  };
 
   // Si el usuario no tiene rol de admin, asignarle rol AFFILIATE al aprobar
   if (status === 'APPROVED' && owner?.id && owner.role !== 'ADMIN') {
@@ -191,6 +213,7 @@ export async function POST(req: NextRequest) {
         console.error('Failed to send under review email:', e);
       }
     }
+    await sendBusinessWhatsApp('en revisión', magicUrl);
   }
 
   if (status === 'APPROVED') {
@@ -277,6 +300,7 @@ export async function POST(req: NextRequest) {
         console.error('Failed to send approval email:', e);
       }
     }
+    await sendBusinessWhatsApp('aprobada', magicUrl);
   }
 
   if (status === 'REJECTED') {
@@ -343,6 +367,7 @@ export async function POST(req: NextRequest) {
         console.error('Failed to send rejection email:', e);
       }
     }
+    await sendBusinessWhatsApp('rechazada', 'https://www.rabbitty.me/support');
   }
 
   return NextResponse.json({ success: true, business: updated });

@@ -161,6 +161,26 @@ export async function POST(request: Request) {
       return bad('No pudimos registrar tu solicitud. Intenta de nuevo.', 500);
     }
 
+    // Seguimiento por WhatsApp con plantilla de lead de negocio (si está aprobada).
+    let whatsappSent = false;
+    try {
+      const { getWhatsAppTemplate } = await import('@/lib/whatsappTemplates');
+      const { sendWhatsAppTemplate } = await import('@/lib/whatsapp');
+      const def = getWhatsAppTemplate('lead_business');
+      if (def) {
+        const wa = await sendWhatsAppTemplate({
+          to: `+${phone}`,
+          name: def.name,
+          language: def.language,
+          bodyParams: [contactName || 'Hola', nicheLabel],
+        });
+        whatsappSent = wa.ok;
+        if (!wa.ok) console.warn('[NICHE REQUEST] WhatsApp template no enviado:', wa.error);
+      }
+    } catch (waErr) {
+      console.warn('[NICHE REQUEST] WhatsApp template error:', waErr);
+    }
+
     // Correo inmediato y personalizado por nicho (Resend).
     const html = getNicheWelcomeEmailTemplate({
       contactName,
@@ -224,6 +244,7 @@ export async function POST(request: Request) {
       success: true,
       requestId: created.id,
       emailSent: sent.ok,
+      whatsappSent,
       nicheLabel,
     });
   } catch (error) {

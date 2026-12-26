@@ -415,6 +415,7 @@ export async function POST(req: Request) {
 
     const resendKey =
       process.env.RESEND_API_KEY || process.env.AUTH_RESEND_KEY || process.env.RESEND_KEY;
+    const waChatUrl = 'https://www.rabbitty.me/wa?src=email_application_received&utm_campaign=alta_negocios';
     let emailed = false;
     if (email && resendKey) {
       try {
@@ -456,13 +457,17 @@ export async function POST(req: Request) {
                     <h3 style="margin: 0 0 8px 0; color: #FFF; font-size: 16px; font-weight: 800;">🔗 Tu solicitud está en revisión</h3>
                     <p style="margin: 0 0 16px 0; color: #E2E8F0; font-size: 13px; line-height: 1.5;">Te avisamos en cuanto esté aprobada. Entonces podrás entrar a tu panel con tu correo o teléfono.</p>
                     <a href="${adminLoginUrl}" style="display: inline-block; background: #F43F5E; color: #FFF; font-weight: 800; font-size: 14px; padding: 14px 28px; border-radius: 12px; text-decoration: none; box-shadow: 0 0 15px rgba(244,63,94,0.4);">Portal de negocios</a>
+                    <p style="margin: 14px 0 0 0;">
+                      <a href="${waChatUrl}" style="display: inline-block; background: #25D366; color: #06210F; font-weight: 900; font-size: 13px; padding: 12px 24px; border-radius: 12px; text-decoration: none;">Hablar con Bunzy por WhatsApp</a>
+                    </p>
                     <p style="margin: 12px 0 0 0; color: #94A3B8; font-size: 11px;">¿Prefieres la app? <a href="${appDownloadUrl}" style="color: #F43F5E; text-decoration: underline;">Descarga Rabbitty</a>.</p>
                   </div>
                 </div>
                 <div style="background: rgba(0, 0, 0, 0.4); padding: 24px; text-align: center; border-top: 1px solid rgba(255, 255, 255, 0.06); font-size: 11px; color: #94A3B8;">
                   <p style="margin: 0 0 10px 0; font-weight: 700; color: #CBD5E1;">Rabbitty Inc. — Red de Fidelización y Economía Bunz</p>
-                  <p style="margin: 0 0 14px 0; color: #64748B;">¿Tienes dudas? Responde directamente a este correo y te ayuda nuestro equipo.</p>
+                  <p style="margin: 0 0 14px 0; color: #64748B;">¿Tienes dudas? Responde a este correo o habla con <strong style="color:#CBD5E1">Bunzy por WhatsApp</strong>.</p>
                   <div style="margin-bottom: 12px;">
+                    <a href="${waChatUrl}" style="color: #25D366; text-decoration: none; margin: 0 10px; font-weight: 800;">WhatsApp Bunzy</a> ·
                     <a href="https://rabbitty.me" style="color: #F43F5E; text-decoration: none; margin: 0 10px; font-weight: 700;">Sitio Web</a> ·
                     <a href="${appDownloadUrl}" style="color: #F43F5E; text-decoration: none; margin: 0 10px; font-weight: 700;">Descargar App</a> ·
                     <a href="${adminLoginUrl}" style="color: #F43F5E; text-decoration: none; margin: 0 10px; font-weight: 700;">Portal Comercio</a>
@@ -502,11 +507,53 @@ export async function POST(req: Request) {
       );
     }
 
+    // Seguimiento automatizado por WhatsApp (plantilla UTILITY `business_status`).
+    // Si la plantilla aún no está aprobada o falta el secreto, no rompe la solicitud.
+    let whatsappSent = false;
+    const s2sSecret = process.env.WHATSAPP_S2S_SECRET;
+    if (telefono && s2sSecret) {
+      try {
+        const appUrl = (
+          process.env.RABBITTY_APP_URL ||
+          process.env.NEXT_PUBLIC_APP_URL ||
+          'https://app.rabbitty.me'
+        ).replace(/\/+$/, '');
+        const waRes = await fetch(`${appUrl}/api/whatsapp/template`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-whatsapp-secret': s2sSecret,
+          },
+          body: JSON.stringify({
+            to: telefono,
+            templateKey: 'business_status',
+            params: [
+              nombre || 'Emprendedor',
+              negocio || 'Tu negocio',
+              'recibida',
+              'https://www.rabbitty.me/negocios',
+            ],
+          }),
+          cache: 'no-store',
+        });
+        const waData = (await waRes.json().catch(() => null)) as
+          | { success?: boolean; error?: string }
+          | null;
+        whatsappSent = Boolean(waData?.success);
+        if (!whatsappSent) {
+          console.warn('[Landing Apply] WhatsApp template no enviado:', waData?.error || waRes.status);
+        }
+      } catch (waErr) {
+        console.warn('[Landing Apply] WhatsApp template error:', waErr);
+      }
+    }
+
     return NextResponse.json({
       ok,
       persisted,
       telegramSent,
       emailed,
+      whatsappSent,
       existing: existedBefore,
       newBusinessId: newBusinessId || null,
     });
