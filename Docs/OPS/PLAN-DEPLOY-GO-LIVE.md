@@ -3,6 +3,8 @@
 > **Estado: PLAN PREPARADO — NADA DESPLEGADO NI PUSHED.**
 > Fecha: 2026-12-25. Regla dura: no se hace `git push` ni deploy hasta que
 > Marco lo autorice explícitamente en el turno (p. ej. “dale al deploy”).
+> **Decisión vigente (2026-12-25): NO desplegar hasta completar y validar el
+> rediseño de `apps/admin`** (`PLAN-REDISENO-ADMIN.md`).
 > Este documento deja el runbook listo para ejecutar cuando lo pida.
 
 ## 1. Qué cambió en local (candidato a deploy)
@@ -35,7 +37,7 @@ Commits locales sobre `main` (no empujados aún):
   - 6 guías nuevas en Academy (31→37), buscador, deep link `?guide=`,
     “Abrir módulo” y “Preguntar a Bunzy”; FAQ/docs de app actualizados
     (35→38 FAQs, 24→26 docs);
-  - Bunzy recibe directorio de 74+ módulos, 37 guías y 7 docs
+  - Bunzy recibe directorio de 74+ módulos, 38 guías y 7 docs
     (`bunzySystemDirectory.ts`) y el drawer vuelve clicables rutas/URLs;
   - scripts `admin-nav-check.mjs` y `guides-check.mjs`.
 
@@ -58,7 +60,7 @@ Archivos/áreas afectadas:
 | Build producción `telegram-miniapp` staging | OK |
 | Build producción `apps/admin` | OK (`next build` rc=0) |
 | `scripts/admin-nav-check.mjs` | rc=0: 70 hrefs internos sidebar + 40 Command Menu, 0 rotas; críticas `/pos`, `/kiosk`, `/comandero`, `/kitchen`, `/staff`, `/staff/shifts`, `/settings/terminals` presentes |
-| `scripts/guides-check.mjs` | rc=0: 37 guías Academy = 37 índice Bunzy, 0 rutas rotas, 0 duplicados; KB esperado 64 chunks |
+| `scripts/guides-check.mjs` | rc=0: 38 guías Academy = 37 índice Bunzy, 0 rutas rotas, 0 duplicados; KB esperado 64 chunks |
 | Schema guard staging (`restaurant` y `core`) | OK, sin desajustes |
 | Portal `/business` v2 (Playwright móvil/escritorio) | 200 en rutas; guards, nav, dashboard, Clientes/Settings, ofertas, campañas, libro |
 | `scripts/portal-smoke.mjs` | rc=0, `a11yFailures: []`, 0 labels faltantes, 0 targets pequeños, minFont 12 px |
@@ -74,6 +76,21 @@ Archivos/áreas afectadas:
 Base de datos: **sin migraciones nuevas** en este lote; `schema-guard` staging
 pasa. Aun así, el predeploy de `rabbitty-admin` debe correr `db:predeploy`
 (migraciones + guard) y detenerse si hay desajuste.
+
+## 2.1 Decisiones de Marco para el deploy (2026-12-25)
+
+1. **No hacer deploy** hasta completar el rediseño de `apps/admin` y validarlo en local.
+2. `apps/pos/public/sw.js` queda **fuera** del commit/deploy (cambio preexistente).
+3. Deploy **prebuilt** y controlado, con smoke después (Vercel prebuilt + Railway admin).
+4. Railway CLI disponible: usarlo para el deploy/verificación cuando se autorice.
+5. Verificar Vercel CLI antes del deploy.
+6. **Re-seed del KB de Bunzy aprobado** tras desplegar (`seed-support`).
+7. **Confirmar secrets** (GitHub Actions / Railway / Vercel) antes de desplegar.
+8. **Cambio de email `mardelbull` → `mistaco@protonmail.com` aprobado** para el deploy.
+9. **Restore drill desde dump de producción** aprobado para ejecutar antes/al deploy.
+10. **Smoke post-deploy** aprobado.
+11. **Rabbitty Pay live**: recordar a Marco validar onboarding real, webhooks Connect
+    y cobro live mínimo controlado al momento del deploy.
 
 ## 3. Precondiciones antes de tocar producción
 
@@ -144,7 +161,7 @@ y validaciones estén listos antes del cliente web.
   `rewardCapPct=40`, libros con datos reales.
 - Verificar `/business/more` muestra “Panel avanzado (Admin)” y abre
   `https://admin.rabbitty.me` (nueva pestaña).
-- Verificar `/academy` (37 guías, buscador, `?guide=mapa-admin`),
+- Verificar `/academy` (38 guías, buscador, `?guide=mapa-admin`),
   `/?chat=bunzy&ask=¿Dónde doy de alta a un empleado?` abre el drawer con
   enlaces clicables y `/?chat=support` sigue abriendo Soporte.
 - Tras el re-seed del KB de Bunzy (precondición 9), confirmar `ok: true` y que

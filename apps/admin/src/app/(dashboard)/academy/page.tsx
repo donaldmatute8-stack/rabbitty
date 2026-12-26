@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Card } from "@rabbitty/ui";
 import { BookOpen, ChevronRight, Building2, DollarSign, Monitor, Store, Award, Megaphone, Cake, QrCode, Gift, Store as StoreIcon, Salad, Truck, Receipt as ReceiptIcon, Clock, Users, Sparkles, Activity, Compass, Headphones, Flame, Ticket, Coins, KeyRound, Search, MessageCircle, ExternalLink, Link2 } from "lucide-react";
@@ -898,28 +898,26 @@ const GUIDE_ROUTES: Record<string, string> = {
 };
 
 export default function AcademyPage() {
-  const [selected, setSelected] = useState<string | null>(() => {
-    if (typeof window !== "undefined") {
-      const g = new URLSearchParams(window.location.search).get("guide");
-      if (g && guides.some((x) => x.id === g)) return g;
-    }
-    return null;
-  });
-  const [roleFilter, setRoleFilter] = useState<GuideRole>(() => {
-    // Deep-link: /academy?role=marketing|pos|admin|phygital
-    if (typeof window !== "undefined") {
-      const q = new URLSearchParams(window.location.search).get("role");
-      if (q && ["all", "admin", "pos", "marketing", "phygital"].includes(q)) return q as GuideRole;
-    }
-    return "all";
-  });
-  const [query, setQuery] = useState<string>(() => {
-    if (typeof window !== "undefined") {
-      return new URLSearchParams(window.location.search).get("q") ?? "";
-    }
-    return "";
-  });
+  const [selected, setSelected] = useState<string | null>(null);
+  const [roleFilter, setRoleFilter] = useState<GuideRole>("all");
+  const [query, setQuery] = useState("");
   const [copied, setCopied] = useState(false);
+
+  // Deep links (/academy?guide=...&role=...&q=...) se aplican tras montar para
+  // evitar mismatch de hidratación (el servidor no conoce window.location).
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const g = params.get("guide");
+      if (g && guides.some((x) => x.id === g)) setSelected(g);
+      const r = params.get("role");
+      if (r && ["all", "admin", "pos", "marketing", "phygital"].includes(r)) setRoleFilter(r as GuideRole);
+      const q = params.get("q");
+      if (q) setQuery(q);
+    } catch {
+      /* sin window */
+    }
+  }, []);
 
   const filtered = guides.filter((g) => {
     const roleOk = roleFilter === "all" || g.role === roleFilter;

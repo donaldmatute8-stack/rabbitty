@@ -1,13 +1,19 @@
 # Plan de rediseño de `apps/admin` (Admin / POS / God)
 
-> **Estado: PLAN — no implementado todavía.** Fecha: 2026-12-25.
+> **Estado: FASE 1–3 IMPLEMENTADAS EN LOCAL (2026-12-25) — pendiente de
+> validación visual de Marco y de terminar Fases 4–6 antes del deploy.**
 > Decisión de Marco: **Opción A** — `/business` (portal de negocio) se queda como
 > superficie móvil-first fácil para el dueño; `apps/admin` sigue siendo el panel
 > completo y denso para operación, POS, empleados, configuración avanzada y God.
-> El rediseño de `apps/admin` se ejecuta **después** del deploy/Go-Live inicial,
-> por fases y sin tocar el cableado ni las pantallas de POS/KDS.
+> **No se hace deploy hasta completar y validar este rediseño** (decisión de
+> Marco). Se avanza por fases sin tocar el cableado ni las pantallas de POS/KDS.
 >
 > Alcance de este documento: plan técnico/visual. No autoriza push ni deploy.
+> Implementado local: `admin-shell.css`, sidebar/topbar/drawer/CommandMenu,
+> Dashboard overview, Personal & Roles, Dinero, Turnos de Caja, Menú, Academy
+> (búsqueda/deep links) y armonización scoped de páginas legacy. Pendiente:
+> validación visual, pantallas densas restantes (Reportes/Auditoría, Inventario,
+> Configuración avanzada, God/Marketing), QA formal y deploy.
 
 ---
 
@@ -198,6 +204,12 @@ Se construyen sobre `@rabbitty/ui` (`Card`, `Button`, `Dialog`, `Input`,
 
 ## 7. Fases de ejecución
 
+> **Avance local (2026-12-25):** Fase 0 baseline OK; Fase 1 shell/tokens/drawer/
+> CommandMenu OK; Fase 2 overview (`/`) OK; Fase 3 parcial: `staff`, `money`,
+> `cash-shifts`, `menu` rediseñados y resto de páginas armonizado vía CSS scoped
+> `.adm-shell`; Fase 4 guías/Bunzy/deep links OK (lector Academy); Fases 5–6 y
+> revisión visual pendientes.
+
 | Fase | Qué | Riesgo | Criterio de salida |
 |---|---|---|---|
 | **0. Baseline** | `admin-nav-check`, `guides-check`, typecheck, build, suite API; smoke manual de `/pos`, `/kiosk`, `/comandero`, `/kitchen`, `/staff`, `/settings/terminals`; capturas de referencia | Bajo | Todos verdes; entradas y POS intactos |
@@ -236,7 +248,7 @@ Cada fase va en commit propio y puede revertirse sin afectar a las demás.
   `/settings/terminals`, `/menu`, `/money`, `/reports/audit`, `/cash-shifts`,
   `/inventory`, `/memberships`, `/loyalty`, `/academy`, `/operations-manual`)
   presentes; accesos por rol POS/KITCHEN intactos.
-- `node scripts/guides-check.mjs` → rc=0 (37 guías sincronizadas con Bunzy).
+- `node scripts/guides-check.mjs` → rc=0 (38 guías sincronizadas con Bunzy).
 - Typecheck y build de `apps/admin` OK; suite `@rabbitty/api` 388 passed/4 skipped.
 - La suite Maestro completa de la app (`01`→`16`) está en verde; los flujos de
   POS/KDS se re-verificarán manualmente al iniciar la Fase 1.

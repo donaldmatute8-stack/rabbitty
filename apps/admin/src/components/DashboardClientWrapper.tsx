@@ -74,6 +74,71 @@ function BunzyLinkified({ text, onNavigate }: { text: string; onNavigate?: () =>
   return <>{nodes.length > 0 ? nodes : text}</>;
 }
 
+const PAGE_TITLE_PREFIXES: Array<[string, string]> = [
+  ["/staff/shifts", "Turnos y reloj"],
+  ["/settings/terminals", "Terminales POS"],
+  ["/settings/checkin", "Reloj checador"],
+  ["/settings/billing", "Facturación CFDI"],
+  ["/settings/recovery", "Recuperación de capacidad"],
+  ["/settings/legal", "Documentación legal"],
+  ["/settings", "Ajustes & seguridad"],
+  ["/reports/audit", "Cuadre & auditoría"],
+  ["/reports", "Reportes & ingresos"],
+  ["/cash-shifts", "Turnos de caja"],
+  ["/marketing/campaigns", "Campañas & promociones"],
+  ["/marketing/audiences", "Audiencias & Rabbitters"],
+  ["/marketing/automations/birthdays", "Cumpleaños automáticos"],
+  ["/marketing/qr", "Códigos QR & mesas"],
+  ["/marketing/rabbit-chair", "Rabbit Chair"],
+  ["/marketing", "Marketing Studio"],
+  ["/god/bunzy-connect", "Bunzy Connect"],
+  ["/god/soporte", "Soporte"],
+  ["/god/tenants", "Tenants"],
+  ["/god", "Centro de mando God"],
+  ["/staff", "Personal & roles"],
+  ["/menu-boards", "Menú digital TV"],
+  ["/menu", "Platillos & menú"],
+  ["/money", "Dinero"],
+  ["/inventory", "Inventario & stock"],
+  ["/purchases", "Órdenes de compra"],
+  ["/suppliers", "Proveedores"],
+  ["/recipes", "Recetas & costos"],
+  ["/pricing", "Precios dinámicos"],
+  ["/kitchen", "Cocina / KDS"],
+  ["/reservations", "Reservaciones"],
+  ["/table-layout", "Mapa de mesas"],
+  ["/ratings", "Reputación de servicio"],
+  ["/loyalty", "Cashback Bunz"],
+  ["/memberships", "Membresías & planes"],
+  ["/academy", "Guías & Academy"],
+  ["/operations-manual", "Manual operativo & caja"],
+  ["/perfil-negocio", "Mi negocio"],
+  ["/restaurants", "Sucursales & restaurantes"],
+  ["/printers", "Impresoras & estaciones"],
+  ["/hardware", "Hardware & conexión"],
+  ["/payments", "Rieles de cobro"],
+  ["/conciliaciones", "Conciliaciones"],
+  ["/refunds", "Reembolsos & ajustes"],
+  ["/expenses", "Gastos operativos"],
+  ["/catering", "Eventos & catering"],
+  ["/niches", "Nichos"],
+  ["/sandbox", "Modo sandbox"],
+  ["/demo", "Recorrido virtual"],
+  ["/strategy", "Estrategia Bunzy"],
+  ["/onboarding", "Primeros pasos"],
+  ["/novedades", "Novedades"],
+  ["/store", "Tienda & envíos"],
+];
+
+function getPageTitle(pathname: string): string {
+  if (pathname === "/") return "Resumen operativo";
+  for (const [prefix, title] of PAGE_TITLE_PREFIXES) {
+    if (pathname === prefix || pathname.startsWith(prefix + "/")) return title;
+  }
+  const seg = pathname.split("/").filter(Boolean).pop() || "";
+  return seg ? seg.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : "Panel";
+}
+
 export function DashboardClientWrapper({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -443,13 +508,9 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
   return (
     <BranchContext.Provider value={{ branchId, setBranchId }}>
       <SidebarContext.Provider value={{ isCollapsed, setIsCollapsed }}>
-        <div className="relative flex h-screen w-full overflow-hidden bg-black text-(--text-primary)">
+        <div className="adm-shell relative flex h-screen w-full overflow-hidden text-(--text-primary)">
           {/* ── Chip: Vista Tenant activa (impersonación God) ── */}
           <ImpersonationChip />
-          {/* Neon Glow Accents */}
-          <div className="absolute top-[-10%] right-[-10%] h-125 w-125 rounded-full bg-pink-500/10 blur-[120px] pointer-events-none" />
-          <div className="absolute bottom-[-10%] left-[-10%] h-125 w-125 rounded-full bg-purple-500/10 blur-[120px] pointer-events-none" />
-          <div className="absolute top-[30%] left-[20%] h-75 w-75 rounded-full bg-blue-500/5 blur-[100px] pointer-events-none" />
 
           {/*
             SIDEBAR STRATEGY:
@@ -485,16 +546,15 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
           <div className="relative z-10 flex flex-col h-screen overflow-hidden min-w-0 w-full">
             {/* Executive Top Bar */}
             <SandboxBanner />
-            <header className="flex h-14 lg:h-16 items-center justify-between border-b border-white/5 bg-black/40 backdrop-blur-xl px-3 sm:px-5 lg:px-8 z-10 gap-2 shrink-0">
+            <header className="adm-topbar">
               <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                {/* Hamburger — shown on tablet, hidden on desktop */}
                 <button
                   onClick={() => setIsCollapsed(!isCollapsed)}
-                  className="lg:hidden flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-gray-400 hover:bg-pink-500/20 hover:text-pink-400 shrink-0 transition-all cursor-pointer"
+                  className="adm-topbar-icon lg:hidden"
                   aria-label="Abrir menú de navegación"
                 >
                   {sidebarOpen ? (
-                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                     </svg>
                   ) : (
@@ -503,25 +563,23 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
                     </svg>
                   )}
                 </button>
+                <div className="adm-topbar-title hidden md:flex">
+                  <strong>{getPageTitle(pathname)}</strong>
+                  <span>Rabbitty Admin</span>
+                </div>
                 <CommandMenu />
               </div>
-              <div className="flex items-center gap-1.5 sm:gap-2 lg:gap-3 shrink-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 justify-end">
                 <button
                   onClick={() => setChatDrawerOpen(true)}
-                  className="relative flex items-center gap-1.5 sm:gap-2 rounded-xl bg-pink-500/15 px-3 py-2 text-xs font-black text-pink-400 hover:bg-pink-500/25 active:scale-95 transition-all border border-pink-500/30 cursor-pointer shadow-[0_0_15px_rgba(236,72,153,0.15)]"
+                  className="adm-topbar-btn is-accent relative"
                   title="Bunzy Co-Pilot & Chats de Clientes"
                 >
-                  <span className="text-sm">🐰</span>
-                  <span className="font-extrabold tracking-wide">Bunzy</span>
+                  <span>🐰</span>
+                  <span>Bunzy</span>
                   {totalChatUnread + noticesUnread > 0 && (
                     <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-pink-500 px-1 text-[10px] font-black text-white shadow-lg z-10">
                       {totalChatUnread + noticesUnread}
-                    </span>
-                  )}
-                  {totalChatUnread + noticesUnread > 0 && (
-                    <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-pink-500"></span>
                     </span>
                   )}
                 </button>
@@ -529,18 +587,18 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
                 {!isScannerPaired && (
                   <button
                     onClick={() => setPairModalOpen(true)}
-                    className="flex items-center gap-1.5 sm:gap-2 rounded-xl bg-pink-500/10 px-2.5 sm:px-3 py-2 text-xs font-bold text-pink-400 hover:bg-pink-500/20 active:scale-95 transition-all border border-pink-500/20 cursor-pointer"
+                    className="adm-topbar-btn"
                     title="Vincular teléfono móvil como terminal de escaneo"
                   >
-                    <Smartphone className="h-4 w-4 shrink-0 text-pink-400" />
-                    <span className="hidden lg:inline whitespace-nowrap">Vincular</span>
+                    <Smartphone className="h-4 w-4 shrink-0" />
+                    <span className="hidden 2xl:inline whitespace-nowrap">Vincular</span>
                   </button>
                 )}
                 <Link
                   href="/pos"
                   // Siempre en la MISMA app/ventana: abrir una pestaña nueva
                   // perdía el contexto nativo y la impresora Bluetooth.
-                  className="flex items-center gap-1.5 sm:gap-2 rounded-xl bg-cyan-500/10 px-2.5 sm:px-3 py-2 text-xs font-bold text-cyan-400 hover:bg-cyan-500/20 active:scale-95 transition-all border border-cyan-500/20"
+                  className="adm-topbar-btn"
                 >
                   <TerminalSquare className="h-4 w-4 shrink-0" />
                   <span className="hidden sm:inline whitespace-nowrap">POS</span>
@@ -549,12 +607,12 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
                   href="/kiosk"
                   target={isNativeApp ? undefined : "_blank"}
                   rel={isNativeApp ? undefined : "noopener noreferrer"}
-                  className="flex items-center gap-1.5 sm:gap-2 rounded-xl bg-purple-500/10 px-2.5 sm:px-3 py-2 text-xs font-bold text-purple-400 hover:bg-purple-500/20 active:scale-95 transition-all border border-purple-500/20"
+                  className="adm-topbar-btn"
                 >
                   <TabletSmartphone className="h-4 w-4 shrink-0" />
-                  <span className="hidden sm:inline whitespace-nowrap">Kiosko</span>
+                  <span className="hidden 2xl:inline whitespace-nowrap">Kiosko</span>
                 </Link>
-                <div className="w-px h-6 bg-white/10 mx-0.5 hidden sm:block" />
+                <div className="w-px h-5 bg-white/10 mx-0.5 hidden sm:block" />
                 <button
                   onClick={async () => {
                     if (isRefreshing) return;
@@ -567,19 +625,19 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
                     }
                   }}
                   disabled={isRefreshing}
-                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/5 border border-white/10 text-gray-400 hover:text-white hover:bg-white/10 active:scale-90 transition-all cursor-pointer shrink-0 disabled:opacity-50"
+                  className="adm-topbar-icon disabled:opacity-50"
                   title="Refrescar datos (Mac / iPad / Web)"
                   aria-label="Refrescar datos"
                 >
-                  <RotateCw className={`h-4 w-4 transition-transform ${isRefreshing ? "animate-spin text-pink-400" : ""}`} />
+                  <RotateCw className={`h-4 w-4 ${isRefreshing ? "animate-spin text-pink-400" : ""}`} />
                 </button>
                 <BranchSelector />
               </div>
             </header>
 
             {/* Scrollable Content View */}
-            <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-5 lg:p-8">
-              <div className="mx-auto max-w-7xl w-full min-w-0">
+            <main className="adm-main">
+              <div className="adm-content">
                 <EnableNotificationsBanner />
                 {children}
               </div>
@@ -588,126 +646,61 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
             {/* Slide-over Customer Chat Drawer (B2C) */}
             {chatDrawerOpen && (
               <div className="fixed inset-0 z-50 flex justify-end">
-                {/* Backdrop */}
-                <div 
-                  className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
+                <div
+                  className="adm-drawer-backdrop"
                   onClick={() => setChatDrawerOpen(false)}
                 />
 
-                {/* Panel lateral */}
-                <aside className="relative z-50 w-full max-w-md h-full bg-[#111113] border-l border-white/10 flex flex-col shadow-2xl animate-in slide-in-from-right duration-300">
-                  {/* Header con tabs */}
-                  <div className="p-4 border-b border-white/10 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-pink-500/20 border border-pink-500/40 flex items-center justify-center text-sm shadow-[0_0_12px_rgba(236,72,153,0.3)]">
-                          🐰
-                        </div>
+                <aside className="adm-drawer" aria-label="Bunzy Workspace">
+                  <div className="adm-drawer-header">
+                    <div className="adm-drawer-title">
+                      <div className="flex items-center gap-3">
+                        <div className="adm-drawer-avatar">🐰</div>
                         <div>
-                          <h3 className="text-sm font-black text-white m-0">Bunzy Workspace</h3>
-                          <p className="text-[11px] text-gray-400 m-0">Co-Pilot, canal oficial y mensajería B2C</p>
+                          <h3>Bunzy Workspace</h3>
+                          <p>Co-Pilot, canal oficial y mensajería B2C</p>
                         </div>
                       </div>
                       <button
                         onClick={() => setChatDrawerOpen(false)}
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors border-0 bg-transparent cursor-pointer"
+                        className="adm-topbar-icon"
+                        aria-label="Cerrar panel"
                       >
-                        <X className="w-5 h-5" />
+                        <X className="w-4 h-4" />
                       </button>
                     </div>
 
-                    {/* Sub-tabs Bunzy Co-Pilot vs Chats Clientes */}
-                    <div className="grid grid-cols-5 p-1 bg-black/60 rounded-xl border border-white/10 gap-1">
-                      <button
-                        onClick={() => {
-                          setDrawerTab("bunzy");
-                          setActiveCustomerChat(null);
-                        }}
-                        className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
-                          drawerTab === "bunzy"
-                            ? "bg-pink-500 text-white shadow-md shadow-pink-500/25"
-                            : "text-gray-400 hover:text-white"
-                        }`}
-                      >
-                        <Sparkles size={12} /> Co-Pilot
-                      </button>
-                      <button
-                        onClick={() => {
-                          setDrawerTab("official");
-                          setActiveCustomerChat(null);
-                        }}
-                        className={`relative py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
-                          drawerTab === "official"
-                            ? "bg-pink-500 text-white shadow-md shadow-pink-500/25"
-                            : "text-gray-400 hover:text-white"
-                        }`}
-                      >
-                        <Megaphone size={12} /> Bunzy
-                        {officialUnread > 0 && (
-                          <span className="absolute -right-0.5 -top-1 rounded-full bg-[#E91E63] px-1.5 py-0.5 text-[8px] font-black text-white">
-                            {officialUnread}
-                          </span>
-                        )}
-                      </button>
-                      <button
-                        onClick={() => {
-                          setDrawerTab("customers");
-                          setActiveCustomerChat(null);
-                        }}
-                        className={`relative py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
-                          drawerTab === "customers"
-                            ? "bg-pink-500 text-white shadow-md shadow-pink-500/25"
-                            : "text-gray-400 hover:text-white"
-                        }`}
-                      >
-                        <MessageSquare size={12} /> Clientes
-                        {customerUnread > 0 && (
-                          <span className="absolute -right-0.5 -top-1 rounded-full bg-[#E91E63] px-1.5 py-0.5 text-[8px] font-black text-white">
-                            {customerUnread}
-                          </span>
-                        )}
-                      </button>
-                      <button
-                        onClick={() => {
-                          setDrawerTab("support");
-                          setActiveCustomerChat(null);
-                        }}
-                        className={`relative py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
-                          drawerTab === "support"
-                            ? "bg-cyan-500 text-white shadow-md shadow-cyan-500/25"
-                            : "text-gray-400 hover:text-white"
-                        }`}
-                      >
-                        <LifeBuoy size={12} /> Soporte
-                        {supportUnread > 0 && (
-                          <span className="absolute -right-0.5 -top-1 rounded-full bg-cyan-500 px-1.5 py-0.5 text-[8px] font-black text-white">
-                            {supportUnread}
-                          </span>
-                        )}
-                      </button>
-                      <button
-                        onClick={() => {
-                          setDrawerTab("notices");
-                          setActiveCustomerChat(null);
-                        }}
-                        className={`relative py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
-                          drawerTab === "notices"
-                            ? "bg-amber-500 text-white shadow-md shadow-amber-500/25"
-                            : "text-gray-400 hover:text-white"
-                        }`}
-                      >
-                        <Bell size={12} /> Avisos
-                        {noticesUnread > 0 && (
-                          <span className="absolute -right-0.5 -top-1 rounded-full bg-amber-500 px-1.5 py-0.5 text-[8px] font-black text-white">
-                            {noticesUnread}
-                          </span>
-                        )}
-                      </button>
+                    {/* Sub-tabs: Co-Pilot / Bunzy / Clientes / Soporte / Avisos */}
+                    <div className="adm-drawer-tabs">
+                      {([
+                        { id: "bunzy", label: "Co-Pilot", icon: Sparkles, badge: 0 },
+                        { id: "official", label: "Bunzy", icon: Megaphone, badge: officialUnread },
+                        { id: "customers", label: "Clientes", icon: MessageSquare, badge: customerUnread },
+                        { id: "support", label: "Soporte", icon: LifeBuoy, badge: supportUnread },
+                        { id: "notices", label: "Avisos", icon: Bell, badge: noticesUnread },
+                      ] as const).map((tab) => {
+                        const TabIcon = tab.icon;
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => {
+                              setDrawerTab(tab.id);
+                              setActiveCustomerChat(null);
+                            }}
+                            className={`adm-drawer-tab ${drawerTab === tab.id ? "is-active" : ""}`}
+                          >
+                            <TabIcon size={13} />
+                            {tab.label}
+                            {tab.badge > 0 && <span className="adm-drawer-tab-badge">{tab.badge}</span>}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
                   {/* Body Content */}
-                  <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                  <div className="adm-drawer-body">
                     {drawerTab === "notices" && (
                       <div className="space-y-3">
                         <div className="flex items-center justify-between">
@@ -1158,7 +1151,7 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
 
                   {/* Input Bar for Bunzy Co-Pilot */}
                   {drawerTab === "bunzy" && (
-                    <div className="p-3 border-t border-white/10 bg-black/40">
+                    <div className="adm-drawer-footer">
                       <div className="flex items-center gap-2">
                         <input
                           type="text"
@@ -1182,7 +1175,7 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
                             }
                           }}
                           disabled={bunzyChat.isPending}
-                          className="flex-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-gray-500 outline-none focus:border-pink-500 disabled:opacity-50"
+                          className="adm-drawer-input disabled:opacity-50"
                         />
                         <button
                           onClick={() => {
@@ -1201,7 +1194,7 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
                             });
                           }}
                           disabled={bunzyChat.isPending || !bunzyInput.trim()}
-                          className="bg-pink-600 hover:bg-pink-500 disabled:opacity-50 text-white font-bold text-xs px-3.5 py-2 rounded-xl border-none cursor-pointer active:scale-95 transition-transform flex items-center gap-1.5"
+                          className="adm-btn is-primary disabled:opacity-50"
                         >
                           <Sparkles size={12} />
                           <span>{bunzyChat.isPending ? "..." : "Consultar"}</span>

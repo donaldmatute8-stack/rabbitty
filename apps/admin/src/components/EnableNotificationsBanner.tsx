@@ -81,15 +81,15 @@ export function EnableNotificationsBanner() {
     <div
       className="mb-3 flex items-center gap-3 rounded-2xl px-3 py-2.5"
       style={{
-        background: "linear-gradient(135deg, rgba(236,72,153,0.14), rgba(17,17,19,0.6))",
-        border: "1px solid rgba(236,72,153,0.35)",
+        background: "rgba(255,255,255,0.025)",
+        border: "1px solid rgba(255,255,255,0.08)",
       }}
     >
       <div
         className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-        style={{ background: "rgba(236,72,153,0.18)", color: "#F472B6" }}
+        style={{ background: "rgba(245,158,11,0.12)", color: "#fbbf24" }}
       >
-        <BellRing size={17} strokeWidth={2.5} />
+        <BellRing size={17} strokeWidth={2.3} />
       </div>
 
       <div className="min-w-0 flex-1">
@@ -108,8 +108,8 @@ export function EnableNotificationsBanner() {
           type="button"
           onClick={() => void enable()}
           disabled={busy}
-          className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-black text-white cursor-pointer active:scale-95 transition-transform disabled:opacity-60"
-          style={{ background: "linear-gradient(135deg,#EC4899,#DB2777)" }}
+          className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors disabled:opacity-60"
+          style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", color: "#fff" }}
         >
           {busy ? "…" : <><Check size={13} /> Activar</>}
         </button>

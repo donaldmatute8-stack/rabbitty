@@ -172,17 +172,14 @@ export default function MenuPage() {
   };
 
   return (
-    <div className="space-y-8 pb-10">
-      <div className="relative overflow-hidden rounded-3xl border border-white/5 bg-linear-to-br from-gray-900/60 to-black/80 p-8 shadow-2xl backdrop-blur-xl">
-        <div className="absolute top-0 right-0 h-48 w-48 rounded-full bg-pink-500/10 blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-4xl font-black tracking-tight text-transparent bg-clip-text bg-linear-to-r from-white via-gray-200 to-gray-500">
-              Menú
-            </h1>
-            <p className="text-gray-400 mt-2 text-sm font-medium">Gestiona los platillos y categorías de tu restaurante</p>
-          </div>
-          <div className="flex gap-2">
+    <div className="adm-page pb-10">
+      <section className="adm-hero">
+        <div>
+          <span className="adm-eyebrow">Carta & productos</span>
+          <h1>Menú</h1>
+          <p>Gestiona los platillos y categorías de tu restaurante.</p>
+        </div>
+        <div className="adm-hero-side flex gap-2">
             <Button variant="secondary" onClick={() => { setCatForm(defaultCatForm); setCatDialog({ mode: "create" }); }}>
               <Tag className="h-5 w-5" />
               Categoría
@@ -191,9 +188,8 @@ export default function MenuPage() {
               <Plus className="h-5 w-5" />
               Agregar Platillo
             </Button>
-          </div>
         </div>
-      </div>
+      </section>
 
       {/* Category Chips */}
       <div className="flex gap-2 overflow-x-auto pb-2">
@@ -244,7 +240,7 @@ export default function MenuPage() {
           placeholder="Buscar platillo..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full rounded-2xl border border-white/10 bg-white/5 py-3 pl-11 pr-4 text-sm text-white placeholder:text-gray-500 focus:border-pink-500 focus:outline-none focus:ring-2 focus:ring-pink-500/20 transition-all duration-300"
+          className="w-full rounded-xl border border-white/10 bg-white/5 py-3 pl-11 pr-4 text-sm text-white placeholder:text-gray-500 focus:border-pink-500 focus:outline-none"
         />
       </div>
 
@@ -275,7 +271,7 @@ export default function MenuPage() {
         {items
           ?.filter((i) => i.name.toLowerCase().includes(search.toLowerCase()))
           .map((item) => (
-            <Card key={item.id} className="p-5 border border-white/5 bg-white/5 backdrop-blur-md hover:border-pink-500/20 hover:shadow-[0_0_20px_rgba(236,72,153,0.05)] transition-all duration-300 rounded-2xl flex flex-col justify-between">
+            <article key={item.id} className="adm-card adm-card-pad flex flex-col justify-between">
               <div>
                 <div className="mb-4 flex aspect-video items-center justify-center rounded-xl bg-black/40 text-gray-400 border border-white/5 font-semibold text-sm overflow-hidden relative">
                   {item.imageUrl ? (
@@ -342,7 +338,7 @@ export default function MenuPage() {
                   </button>
                 </div>
               </div>
-            </Card>
+            </article>
           ))}
       </div>
 

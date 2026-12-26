@@ -20,7 +20,7 @@
 | Auditoría seguridad | **Nuevo** `scripts/security-audit.mjs` | Probado; hallazgos de dependencias abajo |
 | Accesibilidad continua | **Nuevo** `scripts/portal-smoke.mjs` (a11y incluida) | Probado: `a11yFailures: []` |
 | Integridad de navegación Admin | **Nuevo** `scripts/admin-nav-check.mjs` | Probado: 70 hrefs internos + 40 comandos, 0 rutas rotas; POS/staff/terminales presentes |
-| Integridad de guías/Bunzy | **Nuevo** `scripts/guides-check.mjs` | Probado: 37 guías Academy = 37 en índice Bunzy; 0 duplicados |
+| Integridad de guías/Bunzy | **Nuevo** `scripts/guides-check.mjs` | Probado: 38 guías Academy = 37 en índice Bunzy; 0 duplicados |
 | Suite E2E app | Maestro iOS `01`→`16` | **16/16 `rc=0`** (suite completa) |
 | Auditoría de sitio estática | `scripts/audit-site` (sirve bundle read-only con Basic Auth/token) | Existe; para compartir reportes sin acceso a DB |
 
@@ -92,7 +92,7 @@
   `/settings/terminals`, `/menu`, `/money`, `/reports/audit`, `/cash-shifts`,
   `/inventory`, `/memberships`, `/loyalty`, `/academy`, `/operations-manual`)
   presentes y accesos por rol POS/KITCHEN intactos.
-- `node scripts/guides-check.mjs` → rc=0: 37 guías Academy sincronizadas con
+- `node scripts/guides-check.mjs` → rc=0: 38 guías Academy sincronizadas con
   `ADMIN_GUIDE_INDEX` de Bunzy, 0 rutas rotas, 38 FAQs + 26 docs (64 chunks KB).
 - Bunzy Co-Pilot recibe `BUNZY_SYSTEM_DIRECTORY` (módulos + guías + docs) en su
   prompt; el drawer muestra enlaces clicables y soporta

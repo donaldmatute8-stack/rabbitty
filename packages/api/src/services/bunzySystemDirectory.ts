@@ -176,6 +176,7 @@ export const ADMIN_GUIDE_INDEX: AdminGuideRef[] = [
   { id: "financial-reports", label: "Reportes de Ventas, Métodos y CSV", desc: "Análisis de tendencias de ventas, ticket promedio, IVA desglosado y exportación contable", role: "admin", path: "/academy?guide=financial-reports" },
   { id: "kiosk-guide", label: "Kiosko Autoservicio en iPad / Stand", desc: "Configuración de pantalla táctil autónoma para que los comensales ordenen y paguen sin filas", role: "pos", path: "/academy?guide=kiosk-guide" },
   { id: "kds-kitchen", label: "KDS (Pantalla Digital de Cocina / Bar)", desc: "Flujo de comandas en tiempo real con alertas térmicas por tiempo de espera", role: "pos", path: "/academy?guide=kds-kitchen" },
+  { id: "pagos-con-bunz", label: "Pagos con Bunz", desc: "Configura disponibilidad, límites y catálogo de productos para que tus clientes paguen con Bunz sin QR", role: "pos", path: "/academy?guide=pagos-con-bunz" },
   { id: "customers", label: "Gestión de Clientes", desc: "Administra tus clientes, su segmentación e historial", role: "marketing", path: "/academy?guide=customers" },
   { id: "mapa-admin", label: "Mapa del Admin y Portal de Negocio", desc: "Dónde está cada cosa: Admin completo, portal /business en el celular, Command Menu (⌘K) y Bunzy", role: "all", path: "/academy?guide=mapa-admin" },
   { id: "primeros-pasos", label: "Primeros pasos de un negocio", desc: "De cero a la primera venta y el primer corte de caja en 8 pasos, con enlaces directos", role: "admin", path: "/academy?guide=primeros-pasos" },

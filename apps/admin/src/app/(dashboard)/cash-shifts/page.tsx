@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
 import { trpc } from "../../../lib/trpc-client";
 import { Card, Badge, Button, toast } from "@rabbitty/ui";
@@ -21,7 +21,7 @@ function ShiftEvents({ shiftId }: { shiftId: string }) {
   const { data, isLoading } = trpc.cashShifts.events.useQuery({ shiftId });
   if (isLoading) return <p className="p-4 text-xs text-gray-500">Cargando bitácora...</p>;
   return (
-    <div className="p-4 bg-black/30 border-t border-white/5">
+    <div className="p-4" style={{ background: "var(--adm-surface-2)", borderTop: "1px solid var(--adm-border)" }}>
       <p className="text-[10px] uppercase tracking-wider font-bold text-gray-500 mb-2 flex items-center gap-1">
         <ShieldCheck className="h-3 w-3" /> Bitácora inmutable
       </p>
@@ -65,32 +65,38 @@ export default function CashShiftsPage() {
   const effectiveThreshold = mgrThreshold !== "" ? mgrThreshold : String(settings?.cashDropManagerThreshold ?? 1000);
 
   return (
-    <div className="space-y-8 pb-10">
-      <div className="relative overflow-hidden rounded-3xl border border-white/5 bg-linear-to-br from-gray-900/60 to-black/80 p-8 shadow-2xl backdrop-blur-xl">
-        <div className="absolute top-0 right-0 h-48 w-48 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-4xl font-black tracking-tight text-transparent bg-clip-text bg-linear-to-r from-white via-gray-200 to-gray-500 flex items-center gap-3">
-              <Banknote className="h-9 w-9 text-emerald-400" /> Turnos de Caja
-            </h1>
-            <p className="text-gray-400 mt-2 text-sm font-medium">
-              Aperturas, retiros, arqueos, traspasos y cierres Z. Distinto de “Control de Turnos” del personal (asistencia).
-            </p>
-          </div>
+    <div className="adm-page pb-10">
+      <section className="adm-hero">
+        <div>
+          <span className="adm-eyebrow">
+            <Banknote className="h-3.5 w-3.5" /> Caja
+          </span>
+          <h1>Turnos de Caja</h1>
+          <p>
+            Aperturas, retiros, arqueos, traspasos y cierres Z. Distinto de “Control de Turnos” del
+            personal (asistencia).
+          </p>
+        </div>
+        <div className="adm-hero-side">
+          <Link href="/reports/audit" className="adm-btn">Cuadre & auditoría</Link>
           <Button variant="secondary" size="sm" onClick={() => utils.cashShifts.history.invalidate()}>
             <RefreshCw className="h-4 w-4" /> Refrescar
           </Button>
         </div>
-      </div>
+      </section>
 
-      <Card className="p-6 border border-white/5 bg-white/5 backdrop-blur-md">
-        <div className="flex items-center gap-3 mb-4">
-          <Settings2 className="h-5 w-5 text-orange-400" />
-          <h3 className="font-bold text-white">Umbral de retiro con PIN de manager</h3>
+      <section className="adm-card adm-card-pad">
+        <div className="adm-card-header">
+          <div className="flex items-center gap-3">
+            <div className="adm-banner-icon"><Settings2 className="h-4 w-4" /></div>
+            <div>
+              <h2 className="adm-card-title">Umbral de retiro con PIN de manager</h2>
+              <p className="adm-card-sub">
+                Retiros mayores a este monto piden PIN de manager/admin además del PIN del cajero.
+              </p>
+            </div>
+          </div>
         </div>
-        <p className="text-xs text-gray-400 mb-3">
-          Retiros mayores a este monto piden PIN de manager/admin además del PIN del cajero.
-        </p>
         <div className="flex items-end gap-3 max-w-sm">
           <div className="flex-1">
             <label htmlFor="mgr-threshold" className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1">
@@ -120,26 +126,37 @@ export default function CashShiftsPage() {
             Guardar
           </Button>
         </div>
-      </Card>
+      </section>
 
-      <Card className="p-0 border border-white/5 bg-white/5 backdrop-blur-md overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-white/5">
+      <section className="adm-card overflow-hidden">
+        <div className="adm-card-header" style={{ padding: "16px 18px 12px", marginBottom: 0 }}>
+          <div>
+            <h2 className="adm-card-title">Historial de turnos</h2>
+            <p className="adm-card-sub">Estados, diferencias y bitácora inmutable por turno.</p>
+          </div>
+          <span className="adm-chip">{shifts?.length ?? 0} turnos</span>
+        </div>
+        <div className="adm-table-wrap">
+          <table className="adm-table">
+            <thead>
               <tr>
                 {["", "Apertura", "Caja", "Cajero", "Fondo", "Esperado", "Contado", "Diferencia", "Cierre", "Autorizó", "Estado", "Acciones"].map((h) => (
-                  <th key={h} className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-gray-400">{h}</th>
+                  <th key={h}>{h}</th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
+            <tbody>
               {shifts?.map((s: any) => (
-                <>
-                  <tr key={s.id} className="hover:bg-white/5 transition-all cursor-pointer" onClick={() => setExpanded(expanded === s.id ? null : s.id)}>
+                <Fragment key={s.id}>
+                  <tr
+                    className="hover:bg-white/5 transition-all cursor-pointer"
+                    onClick={() => setExpanded(expanded === s.id ? null : s.id)}
+                    style={{ cursor: "pointer" }}
+                  >
                     <td className="px-4 py-3 text-gray-500">{expanded === s.id ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}</td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-300">{dt(s.openedAt)}</td>
                     <td className="px-4 py-3">
-                      <span className="rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-[10px] font-black text-cyan-300">
+                      <span className="adm-chip" data-tone="blue">
                         {s.registerId ?? "MAIN"}
                       </span>
                     </td>
@@ -159,7 +176,8 @@ export default function CashShiftsPage() {
                       <Link
                         href={`/reports/audit?shiftId=${s.id}`}
                         target="_blank"
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-pink-500/10 hover:bg-pink-500/20 text-pink-400 border border-pink-500/30 text-xs font-bold transition-all"
+                        className="adm-btn no-underline"
+                        style={{ height: 30, padding: "0 9px", fontSize: 11 }}
                         title="Ver y descargar reporte PDF del turno"
                       >
                         <FileText className="h-3 w-3" />
@@ -168,15 +186,15 @@ export default function CashShiftsPage() {
                     </td>
                   </tr>
                   {expanded === s.id && (
-                    <tr key={`${s.id}-ev`}>
+                    <tr>
                       <td colSpan={12} className="p-0"><ShiftEvents shiftId={s.id} /></td>
                     </tr>
                   )}
-                </>
+                </Fragment>
               ))}
               {!isLoading && !shifts?.length && (
                 <tr>
-                  <td colSpan={11} className="px-4 py-10 text-center text-sm text-gray-500">
+                  <td colSpan={12} className="px-4 py-10 text-center text-sm text-gray-500">
                     Aún no hay turnos de caja. Se abren desde el POS con el botón “Caja cerrada · Abrir”.
                   </td>
                 </tr>
@@ -184,7 +202,7 @@ export default function CashShiftsPage() {
             </tbody>
           </table>
         </div>
-      </Card>
+      </section>
     </div>
   );
 }

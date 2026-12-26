@@ -24,7 +24,7 @@ internos), `Docs/ADMIN-HIDDEN-FEATURES.md`, `Docs/ACTUALIZACION-GUIAS-Y-CAPACIDA
    se añadió un índice en `DOCS/GUIAS/README.md` y enlaces cruzados.
 2. **Faltantes de cobertura en Academy**: no había guía del Portal `/business`,
    primeros pasos, Rabbitty Pay/Stripe Connect, CFDI/PAC, conciliaciones/libro
-   Bunz ni de Bunzy/ayuda. Se agregaron 6 guías (31 → 37).
+   Bunz ni de Bunzy/ayuda. Se agregaron 6 guías (32 → 38).
 3. **Navegación poco intuitiva**: Academy no tenía búsqueda, deep link ni forma
    de abrir el módulo relacionado. Se agregó buscador, filtros con “Limpiar
    filtros”, deep link `/academy?guide=<id>`, botón “Abrir módulo”, “Preguntar
@@ -34,7 +34,7 @@ internos), `Docs/ADMIN-HIDDEN-FEATURES.md`, `Docs/ACTUALIZACION-GUIAS-Y-CAPACIDA
    pilares actuales + Marketing Studio + God Mode + Command Menu + Bunzy.
 5. **Bunzy sin directorio**: no conocía IDs de guías ni rutas; no podía dar
    enlaces. Se creó `packages/api/src/services/bunzySystemDirectory.ts` con 74
-   módulos agrupados, 37 guías con `path=/academy?guide=<id>` y 7 enlaces de
+   módulos agrupados, 38 guías con `path=/academy?guide=<id>` y 7 enlaces de
    documentación; se inyecta en el system prompt de `bunzy.chat`. El drawer de
    Bunzy ahora vuelve clicables rutas/URLs en respuestas, agrega bloque “Guías y
    documentación” y soporta `/?chat=bunzy&ask=...`.

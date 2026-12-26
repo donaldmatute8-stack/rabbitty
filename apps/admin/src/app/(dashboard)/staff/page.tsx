@@ -71,145 +71,154 @@ export default function StaffPage() {
   }));
 
   return (
-    <div className="space-y-8 pb-10">
-      {/* ── Header Banner ── */}
-      <div className="relative overflow-hidden rounded-3xl border border-white/5 bg-gradient-to-br from-gray-900/60 to-black/80 p-8 shadow-2xl backdrop-blur-xl">
-        <div className="absolute top-0 right-0 h-64 w-64 rounded-full bg-pink-500/10 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 h-40 w-40 rounded-full bg-violet-500/10 blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div>
-            <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-pink-500">
-              <Users className="h-3.5 w-3.5" /> Equipo
-            </span>
-            <h1 className="text-4xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-white via-gray-200 to-gray-500 mt-1">
-              Personal & Roles
-            </h1>
-            <p className="text-gray-400 mt-1 text-sm font-medium">Gestiona empleados, credenciales PIN y permisos por rol.</p>
-          </div>
+    <div className="adm-page pb-10">
+      {/* Header */}
+      <section className="adm-hero">
+        <div>
+          <span className="adm-eyebrow">
+            <Users className="h-3.5 w-3.5" /> Equipo
+          </span>
+          <h1>Personal & Roles</h1>
+          <p>Gestiona empleados, credenciales PIN y permisos por rol.</p>
+        </div>
+        <div className="adm-hero-side">
+          <a href="/academy?guide=empleados-roles" className="adm-btn">Guía de empleados</a>
           <Button onClick={() => { setForm(defaultForm); setDialog({ mode: "create" }); }}>
             <Plus className="h-4 w-4" /> Agregar Empleado
           </Button>
         </div>
-      </div>
+      </section>
 
-      {/* ── Guía rápida: alta de empleado y apertura de terminal ── */}
-      <div className="rounded-2xl border border-cyan-500/20 bg-cyan-500/5 p-5">
-        <p className="text-xs font-black uppercase tracking-widest text-cyan-400">Cómo se opera</p>
-        <div className="mt-3 grid gap-3 text-[12px] text-gray-300 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Cómo se opera */}
+      <section className="adm-card adm-card-pad">
+        <div className="adm-card-header">
           <div>
-            <p className="font-bold text-white">1. Da de alta a la persona</p>
-            <p className="text-gray-400">Nombre, correo, rol y un PIN de 4 dígitos. El PIN es personal: no se repite entre empleados.</p>
+            <h2 className="adm-card-title">Cómo se opera</h2>
+            <p className="adm-card-sub">La persona se da de alta aquí; el dispositivo se vincula como terminal en Ajustes → Terminales.</p>
           </div>
-          <div>
-            <p className="font-bold text-white">2. Vincula la terminal</p>
-            <p className="text-gray-400">En el dispositivo (iPad/Mac/celular) entra a <span className="font-mono">/pos/link</span> con la cuenta del negocio y ponle nombre: “Caja 1”.</p>
-          </div>
-          <div>
-            <p className="font-bold text-white">3. El cajero abre turno</p>
-            <p className="text-gray-400">En el POS elige su nombre y teclea su PIN. Sin turno no puede cobrar ni anular.</p>
-          </div>
-          <div>
-            <p className="font-bold text-white">4. Control desde Ajustes</p>
-            <p className="text-gray-400">Ajustes → Terminales: tipo (Caja/Comandero/KDS), estación, cerrar turno y revocar el dispositivo.</p>
+          <div className="flex gap-2">
+            <a href="/settings/terminals" className="adm-btn">Terminales</a>
+            <a href="/academy?guide=empleados-roles" className="adm-btn">Academy</a>
           </div>
         </div>
-        <div className="mt-3 flex flex-wrap gap-3 text-[11px] font-bold">
-          <a href="/settings/terminals" className="text-cyan-300 underline">Abrir Ajustes → Terminales</a>
-          <a href="/academy" className="text-cyan-300 underline">Guías y Academy</a>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-[12px]">
+          <div className="rounded-xl border p-3.5" style={{ borderColor: "var(--adm-border)", background: "var(--adm-surface-2)" }}>
+            <p className="m-0 font-bold text-white">1. Da de alta a la persona</p>
+            <p className="m-0 mt-1" style={{ color: "var(--adm-text-2)" }}>Nombre, correo, rol y un PIN de 4 dígitos. El PIN es personal: no se repite entre empleados.</p>
+          </div>
+          <div className="rounded-xl border p-3.5" style={{ borderColor: "var(--adm-border)", background: "var(--adm-surface-2)" }}>
+            <p className="m-0 font-bold text-white">2. Vincula la terminal</p>
+            <p className="m-0 mt-1" style={{ color: "var(--adm-text-2)" }}>En el dispositivo (iPad/Mac/celular) entra a <span className="font-mono">/pos/link</span> con la cuenta del negocio y ponle nombre: “Caja 1”.</p>
+          </div>
+          <div className="rounded-xl border p-3.5" style={{ borderColor: "var(--adm-border)", background: "var(--adm-surface-2)" }}>
+            <p className="m-0 font-bold text-white">3. El cajero abre turno</p>
+            <p className="m-0 mt-1" style={{ color: "var(--adm-text-2)" }}>En el POS elige su nombre y teclea su PIN. Sin turno no puede cobrar ni anular.</p>
+          </div>
+          <div className="rounded-xl border p-3.5" style={{ borderColor: "var(--adm-border)", background: "var(--adm-surface-2)" }}>
+            <p className="m-0 font-bold text-white">4. Control desde Ajustes</p>
+            <p className="m-0 mt-1" style={{ color: "var(--adm-text-2)" }}>Ajustes → Terminales: tipo (Caja/Comandero/KDS), estación, cerrar turno y revocar el dispositivo.</p>
+          </div>
         </div>
-      </div>
+      </section>
 
-      {/* ── Role Stats Bento Row ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Filtro por rol */}
+      <section className="adm-role-grid" aria-label="Filtrar por rol">
         {roleGroups.map(({ role, cfg, count }) => {
           const Icon = cfg.icon;
+          const active = filterRole === role;
           return (
             <button
               key={role}
-              onClick={() => setFilterRole(filterRole === role ? "ALL" : role)}
-              className={cn(
-                "relative overflow-hidden rounded-2xl border p-5 text-left transition-all duration-300 cursor-pointer group",
-                filterRole === role ? cfg.bg : "border-white/5 bg-white/5 hover:bg-white/10 hover:border-white/10"
-              )}
+              type="button"
+              onClick={() => setFilterRole(active ? "ALL" : role)}
+              className={cn("adm-role-card", active && "is-active")}
+              aria-pressed={active}
             >
-              <div className={cn("flex h-10 w-10 items-center justify-center rounded-xl border mb-4", cfg.bg)}>
-                <Icon className={cn("h-5 w-5", cfg.color)} />
+              <div className="adm-role-card-head">
+                <span>{cfg.label}</span>
+                <Icon className="h-4 w-4" />
               </div>
-              <p className="text-2xl font-black text-white">{count}</p>
-              <p className={cn("text-xs font-bold mt-0.5", filterRole === role ? cfg.color : "text-gray-400")}>{cfg.label}</p>
-              {filterRole === role && (
-                <div className="absolute top-3 right-3 h-2 w-2 rounded-full bg-pink-500 animate-pulse" />
-              )}
+              <strong>{count}</strong>
+              <small>{active ? "Filtro activo · clic para ver todos" : "Clic para filtrar"}</small>
             </button>
           );
         })}
-      </div>
+      </section>
 
-      {/* ── Staff Cards Bento Grid ── */}
+      {filterRole !== "ALL" && (
+        <div className="flex items-center justify-between">
+          <p className="m-0 text-xs" style={{ color: "var(--adm-text-3)" }}>
+            Mostrando {filtered.length} empleados con rol {roleConfig[filterRole]?.label ?? filterRole}
+          </p>
+          <button type="button" onClick={() => setFilterRole("ALL")} className="adm-btn is-ghost">Ver todos</button>
+        </div>
+      )}
+
+      {/* Empleados */}
       {filtered.length === 0 ? (
-        <div className="rounded-3xl border border-white/5 bg-white/5 p-16 text-center">
-          <div className="text-5xl mb-3">👤</div>
-          <p className="text-white font-bold text-lg">Sin empleados</p>
-          <p className="text-gray-400 text-sm mt-1">Agrega tu primer empleado usando el botón de arriba.</p>
+        <div className="adm-card adm-empty">
+          <User className="h-7 w-7" />
+          <p className="m-0 font-bold" style={{ color: "var(--adm-text)" }}>Sin empleados para mostrar</p>
+          <p className="m-0">Agrega tu primer empleado con el botón “Agregar Empleado”.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <section className="adm-staff-grid">
           {filtered.map((member) => {
             const cfg = roleConfig[member.role] ?? roleConfig.WAITER;
             const Icon = cfg.icon;
             const avatarGrad = getAvatarColor(member.name);
             const initials = member.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2);
-
             return (
-              <div
-                key={member.id}
-                className="group relative overflow-hidden rounded-2xl border border-white/5 bg-white/5 p-5 hover:border-white/15 hover:bg-white/8 transition-all duration-300"
-              >
-                {/* Role accent */}
-                <div className={cn("absolute top-0 left-0 right-0 h-1 rounded-t-2xl", {
-                  "bg-gradient-to-r from-red-500 to-rose-400": member.role === "ADMIN",
-                  "bg-gradient-to-r from-amber-500 to-yellow-400": member.role === "MANAGER",
-                  "bg-gradient-to-r from-blue-500 to-cyan-400": member.role === "CASHIER",
-                  "bg-gradient-to-r from-gray-500 to-gray-400": member.role === "WAITER",
-                })} />
-
-                <div className="flex items-start justify-between mb-4 mt-1">
-                  <div className={cn("h-12 w-12 rounded-2xl bg-gradient-to-br flex items-center justify-center text-white font-black text-base shrink-0", avatarGrad)}>
-                    {initials}
+              <article key={member.id} className="adm-staff-card">
+                <div className="adm-staff-top">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className={cn("adm-avatar bg-gradient-to-br", avatarGrad)}>{initials}</div>
+                    <div className="min-w-0">
+                      <p className="m-0 text-[13px] font-bold truncate" style={{ color: "var(--adm-text)" }}>{member.name}</p>
+                      <p className="m-0 text-[11px] font-mono truncate" style={{ color: "var(--adm-text-3)" }}>{member.email}</p>
+                    </div>
                   </div>
-                  <div className="flex gap-1.5 opacity-0 group-hover:opacity-100 transition-all duration-200">
-                    <button onClick={() => openEdit(member)} className="rounded-xl border border-white/5 bg-white/5 p-1.5 text-gray-400 hover:bg-white/10 hover:text-white transition-all cursor-pointer">
+                  <div className="adm-staff-actions">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(member)}
+                      className="adm-icon-action"
+                      aria-label={`Editar a ${member.name}`}
+                      title="Editar empleado"
+                    >
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
-                    <button onClick={() => setDelete({ id: member.id, name: member.name })} className="rounded-xl border border-red-500/10 bg-red-500/5 p-1.5 text-red-400 hover:bg-red-500/20 transition-all cursor-pointer">
+                    <button
+                      type="button"
+                      onClick={() => setDelete({ id: member.id, name: member.name })}
+                      className="adm-icon-action is-danger"
+                      aria-label={`Dar de baja a ${member.name}`}
+                      title="Dar de baja"
+                    >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
-
-                <div>
-                  <p className="font-black text-white text-sm">{member.name}</p>
-                  <p className="text-[11px] text-gray-500 font-mono truncate mt-0.5">{member.email}</p>
-                </div>
-
-                <div className="flex items-center justify-between mt-4 pt-3 border-t border-white/5">
-                  <div className={cn("flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[10px] font-bold", cfg.bg, cfg.color)}>
-                    <Icon className="h-3 w-3" />
-                    {cfg.label}
-                  </div>
+                <div className="adm-staff-meta">
+                  <span className="adm-chip" data-tone={member.role === "ADMIN" ? "pink" : member.role === "MANAGER" ? "amber" : member.role === "CASHIER" ? "blue" : undefined}>
+                    <Icon className="h-3 w-3" /> {cfg.label}
+                  </span>
                   <Badge variant={member.isActive ? "success" : "danger"} className="text-[10px]">
                     {member.isActive ? "Activo" : "Inactivo"}
                   </Badge>
                 </div>
-
-                <div className={cn("mt-2 flex items-center gap-1 text-[10px]", member.hasPin ? "text-emerald-500/80" : "text-amber-500/80")}>
-                  <Hash className="h-2.5 w-2.5" />
-                  {member.hasPin ? "PIN configurado" : "Sin PIN (no puede abrir turno en el POS)"}
+                <div className="adm-staff-foot">
+                  <Hash className="h-3 w-3" />
+                  {member.hasPin ? (
+                    <span className="text-emerald-400">PIN configurado</span>
+                  ) : (
+                    <span className="text-amber-400">Sin PIN (no puede abrir turno en el POS)</span>
+                  )}
                 </div>
-              </div>
+              </article>
             );
           })}
-        </div>
+        </section>
       )}
 
       {/* ── Create / Edit Dialog ── */}
@@ -262,7 +271,7 @@ export default function StaffPage() {
       </Dialog>
 
       {/* ── Delete Confirm ── */}
-      <Dialog open={!!delete_} onClose={() => setDelete(null)} title="Confirmar eliminación">
+      <Dialog open={!!delete_} onClose={() => setDelete(null)} title="Confirmar baja">
         <p className="text-sm text-gray-400">
           ¿Dar de baja a <strong className="text-white">{delete_?.name}</strong>?
           El registro se <strong className="text-white">desactiva</strong> (no se borra): deja de poder

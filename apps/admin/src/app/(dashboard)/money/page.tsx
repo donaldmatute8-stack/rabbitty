@@ -145,102 +145,111 @@ export default function MoneyPage() {
   const monthTotal = sumDays(monthSales);
 
   return (
-    <div className="space-y-6 pb-10">
-      <div className="relative overflow-hidden rounded-3xl border border-white/5 bg-linear-to-br from-gray-900/60 to-black/80 p-8 shadow-2xl backdrop-blur-xl">
-        <div className="absolute top-0 right-0 h-48 w-48 rounded-full bg-pink-500/10 blur-3xl pointer-events-none" />
-        <div className="relative z-10">
-          <p className="text-[10px] font-black uppercase tracking-[0.24em] text-pink-400">Contabilidad</p>
-          <h1 className="mt-1 text-4xl font-black tracking-tight text-transparent bg-clip-text bg-linear-to-r from-white via-gray-200 to-gray-500">
-            Dinero
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm font-medium text-gray-400">
-            El estado de hoy y la puerta a cada herramienta. No se mezclan: cada una responde una
-            pregunta distinta y aquí se ve cuál toca.
+    <div className="adm-page pb-10">
+      <section className="adm-hero">
+        <div>
+          <span className="adm-eyebrow">
+            <CircleDollarSign className="h-3.5 w-3.5" /> Contabilidad
+          </span>
+          <h1>Dinero</h1>
+          <p>
+            El estado de hoy y la puerta a cada herramienta. Cada una responde una pregunta
+            distinta y aquí se ve cuál toca.
           </p>
         </div>
-      </div>
+      </section>
 
       {/* Estado del día */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="border border-white/5 bg-white/[0.03] p-5">
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-gray-500">Ventas de hoy</p>
-          <p className="mt-1 text-3xl font-black text-white">{money(todayTotal)}</p>
-        </Card>
-        <Card className="border border-white/5 bg-white/[0.03] p-5">
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-gray-500">Ventas del mes</p>
-          <p className="mt-1 text-3xl font-black text-white">{money(monthTotal)}</p>
-        </Card>
-        <Card className="border border-white/5 bg-white/[0.03] p-5">
-          <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-gray-500">
-            <ShoppingBag className="h-3 w-3" /> Tienda (30 d)
-          </p>
-          <p className="mt-1 text-3xl font-black text-white">{money(storeTotals?.totals.revenue30d ?? 0)}</p>
-        </Card>
-        <Card className="border border-white/5 bg-white/[0.03] p-5">
-          <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-gray-500">
-            <Percent className="h-3 w-3" /> Comisión plataforma (30 d)
-          </p>
-          <p className="mt-1 text-3xl font-black text-white">
-            {money((commission?.last30d ?? 0) / 100)}
-          </p>
-          <p className="mt-0.5 text-[10px] font-semibold text-gray-500">
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="Resumen de dinero">
+        <div className="adm-kpi" data-tone="emerald">
+          <div className="adm-kpi-top">
+            <span className="adm-kpi-label">Ventas de hoy</span>
+            <span className="adm-kpi-icon"><TrendingUp className="h-4 w-4" /></span>
+          </div>
+          <p className="adm-kpi-value">{money(todayTotal)}</p>
+          <p className="adm-kpi-hint">Corte del día</p>
+        </div>
+        <div className="adm-kpi" data-tone="blue">
+          <div className="adm-kpi-top">
+            <span className="adm-kpi-label">Ventas del mes</span>
+            <span className="adm-kpi-icon"><BarChart3Icon /></span>
+          </div>
+          <p className="adm-kpi-value">{money(monthTotal)}</p>
+          <p className="adm-kpi-hint">Acumulado mensual</p>
+        </div>
+        <div className="adm-kpi">
+          <div className="adm-kpi-top">
+            <span className="adm-kpi-label">Tienda (30 d)</span>
+            <span className="adm-kpi-icon"><ShoppingBag className="h-4 w-4" /></span>
+          </div>
+          <p className="adm-kpi-value">{money(storeTotals?.totals.revenue30d ?? 0)}</p>
+          <p className="adm-kpi-hint">Ingresos de tienda</p>
+        </div>
+        <div className="adm-kpi" data-tone="pink">
+          <div className="adm-kpi-top">
+            <span className="adm-kpi-label">Comisión plataforma (30 d)</span>
+            <span className="adm-kpi-icon"><Percent className="h-4 w-4" /></span>
+          </div>
+          <p className="adm-kpi-value">{money((commission?.last30d ?? 0) / 100)}</p>
+          <p className="adm-kpi-hint">
             {commission?.enabled
               ? `${((commission.pct ?? 0) * 100).toFixed(2)} % · ${commission.last30dOrders} ventas`
-              : 'Apagada'}
+              : "Apagada"}
           </p>
-        </Card>
-        <Card className="border border-white/5 bg-white/[0.03] p-5">
-          <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-gray-500">
-            <CircleDollarSign className="h-3 w-3" /> Margen tienda
-          </p>
-          <p
-            className={`mt-1 text-3xl font-black ${
-              (storeTotals?.totals.margin30d ?? 0) >= 0 ? "text-emerald-400" : "text-red-400"
-            }`}
-          >
+        </div>
+        <div className="adm-kpi">
+          <div className="adm-kpi-top">
+            <span className="adm-kpi-label">Margen tienda</span>
+            <span className="adm-kpi-icon"><CircleDollarSign className="h-4 w-4" /></span>
+          </div>
+          <p className={`adm-kpi-value ${(storeTotals?.totals.margin30d ?? 0) >= 0 ? "text-emerald-400" : "text-red-400"}`}>
             {money(storeTotals?.totals.margin30d ?? 0)}
           </p>
-        </Card>
-      </div>
+          <p className="adm-kpi-hint">Últimos 30 días</p>
+        </div>
+      </section>
 
       <BalanceAdjustmentRequest />
 
       {/* Herramientas por cadencia */}
       {(["diario", "mensual", "fiscal"] as const).map((group) => (
-        <div key={group} className="space-y-3">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-sm font-black uppercase tracking-[0.18em] text-gray-300">
-              {GROUP_TITLES[group].title}
-            </h2>
-            <span className="text-[11px] font-semibold text-gray-500">{GROUP_TITLES[group].hint}</span>
+        <section key={group} className="adm-card adm-card-pad">
+          <div className="adm-card-header">
+            <div>
+              <h2 className="adm-card-title">{GROUP_TITLES[group].title}</h2>
+              <p className="adm-card-sub">{GROUP_TITLES[group].hint}</p>
+            </div>
           </div>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid gap-2.5 md:grid-cols-2">
             {TOOLS.filter((tool) => tool.group === group).map((tool) => {
               const Icon = tool.icon;
               return (
                 <Link
                   key={tool.href}
                   href={tool.href}
-                  className="group flex items-start gap-4 rounded-2xl border border-white/5 bg-white/[0.03] p-4 transition-colors hover:border-white/10 hover:bg-white/[0.05]"
+                  className="adm-list-row no-underline"
+                  style={{ alignItems: "flex-start", padding: "13px 14px" }}
                 >
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-gray-300">
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-bold text-white">{tool.label}</p>
-                      <ArrowUpRight className="h-3.5 w-3.5 text-gray-600 transition-colors group-hover:text-pink-400" />
-                    </div>
-                    <p className="mt-0.5 text-xs leading-relaxed text-gray-400">{tool.desc}</p>
-                    <Badge variant="secondary" className="mt-2">
-                      {tool.when}
-                    </Badge>
-                  </div>
+                  <span className="flex items-start gap-3 min-w-0">
+                    <span className="adm-kpi-icon shrink-0" style={{ width: 36, height: 36 }}>
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-1.5 text-[13px] font-bold" style={{ color: "var(--adm-text)" }}>
+                        {tool.label}
+                        <ArrowUpRight className="h-3.5 w-3.5" style={{ color: "var(--adm-text-3)" }} />
+                      </span>
+                      <span className="block mt-0.5 text-[11.5px] leading-relaxed" style={{ color: "var(--adm-text-2)" }}>
+                        {tool.desc}
+                      </span>
+                      <span className="adm-chip mt-2 inline-flex">{tool.when}</span>
+                    </span>
+                  </span>
                 </Link>
               );
             })}
           </div>
-        </div>
+        </section>
       ))}
 
       <ChatNote />
@@ -248,11 +257,19 @@ export default function MoneyPage() {
   );
 }
 
+function BarChart3Icon() {
+  return (
+    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3 3v18h18M8 17V9m4 8V5m4 12v-6" />
+    </svg>
+  );
+}
+
 /** Nota fija: qué NO hace este hub, para que no se espere magia. */
 function ChatNote() {
   return (
-    <Card className="border border-white/5 bg-white/[0.02] p-4">
-      <p className="text-[11px] leading-relaxed text-gray-500">
+    <div className="adm-card adm-card-pad">
+      <p className="m-0 text-[11.5px] leading-relaxed" style={{ color: "var(--adm-text-3)" }}>
         Este hub no recalcula nada: muestra el resumen y te lleva a la herramienta. Los números
         vienen de reportes, gastos y del catálogo de la tienda, que siguen siendo la única fuente
         de verdad. Si un dato no cuadra, el lugar para investigarlo es{" "}
@@ -261,6 +278,6 @@ function ChatNote() {
         </Link>
         .
       </p>
-    </Card>
+    </div>
   );
 }

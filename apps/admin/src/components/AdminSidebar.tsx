@@ -54,6 +54,14 @@ const MODULE_BY_HREF: Record<string, string> = {
   "/marketing/qr": "qr",
 };
 
+function isHrefActive(pathname: string, href: string): boolean {
+  if (/^https?:/i.test(href)) return false;
+  const base = href.split("?")[0].split("#")[0];
+  if (base === "/") return pathname === "/";
+  if (pathname === base) return true;
+  return pathname.startsWith(base + "/");
+}
+
 const MODULES_STORAGE_KEY = "rabbitty_active_modules";
 const MODULES_CHANGED_EVENT = "rabbitty-modules-changed";
 
@@ -77,7 +85,7 @@ const readActiveModules = (): Set<string> | null => {
 const godPillars: MenuPillar[] = [
   {
     id: "god_platform",
-    title: "👑 God · Plataforma",
+    title: "God · Plataforma",
     icon: Crown,
     items: [
       { href: "/", label: "Resumen Operativo", icon: LayoutDashboard },
@@ -92,7 +100,7 @@ const godPillars: MenuPillar[] = [
   },
   {
     id: "god_treasury",
-    title: "🏦 God · Tesorería",
+    title: "God · Tesorería",
     icon: Banknote,
     items: [
       { href: "/god/conciliaciones", label: "Conciliaciones", icon: Scale },
@@ -101,7 +109,7 @@ const godPillars: MenuPillar[] = [
   },
   {
     id: "god_growth",
-    title: "📊 God · Ecosistema",
+    title: "God · Ecosistema",
     icon: TrendingUp,
     items: [
       { href: "/god/ecosistema", label: "Métricas Investor", icon: Activity },
@@ -113,7 +121,7 @@ const godPillars: MenuPillar[] = [
   },
   {
     id: "god_settings",
-    title: "⚙️ God · Sistema",
+    title: "God · Sistema",
     icon: Settings,
     items: [
       { href: "/novedades", label: "Novedades del negocio", icon: Megaphone },
@@ -221,12 +229,12 @@ const menuPillars: MenuPillar[] = [
     title: "Configuración",
     icon: Settings,
     items: [
-      { href: "/restaurants", label: "Mi restaurante & POS", icon: Store },
+      { href: "/restaurants", label: "Sucursales & restaurantes", icon: Store },
       { href: "/perfil-negocio", label: "Mi negocio (perfil · POS · Bunz)", icon: Store },
       { href: "/settings?tab=payments", label: "Pasarela & Stripe Connect", icon: CreditCard, badge: "Pay" },
       { href: "/staff", label: "Personal & Roles", icon: Users },
-      { href: "/printers", label: "Impresoras & estaciones", icon: Printer, badge: "Nuevo" },
-      { href: "/hardware", label: "Impresoras & Hardware", icon: Printer },
+      { href: "/printers", label: "Impresoras & estaciones", icon: Printer },
+      { href: "/hardware", label: "Hardware & conexión", icon: Printer },
       { href: "/restaurant-sync", label: "Sincronización POS", icon: Webhook },
       { href: "/settings", label: "Ajustes & Seguridad", icon: Settings },
     ],
@@ -237,7 +245,7 @@ const menuPillars: MenuPillar[] = [
 const marketingPillars: MenuPillar[] = [
   {
     id: "mkt_overview",
-    title: "🚀 Marketing Studio",
+    title: "Marketing Studio",
     icon: Megaphone,
     items: [
       { href: "/marketing", label: "Overview de Marketing", icon: LayoutDashboard, badge: "Hub" },
@@ -247,16 +255,17 @@ const marketingPillars: MenuPillar[] = [
   },
   {
     id: "mkt_content",
-    title: "✨ Content & Mood Studio",
+    title: "Content & Mood Studio",
     icon: Sparkles,
     items: [
       { href: "/marketing/mood", label: "Rabbitty Mood & Telemetría", icon: Sparkles, badge: "IA" },
       { href: "/marketing/atmosphere", label: "Atmósfera & PoA", icon: Compass, badge: "V2.0" },
+      { href: "/marketing/rabbit-chair", label: "Rabbit Chair", icon: Sparkles, badge: "Invite" },
     ],
   },
   {
     id: "mkt_audience",
-    title: "🎯 Audiencias & Automatización",
+    title: "Audiencias & Automatización",
     icon: UserRound,
     items: [
       { href: "/marketing/audiences", label: "Audiencias & Rabbitters", icon: UserRound },
@@ -266,7 +275,7 @@ const marketingPillars: MenuPillar[] = [
   },
   {
     id: "mkt_presence",
-    title: "🖨️ Presencia Digital & Print",
+    title: "Presencia Digital & Print",
     icon: QrCode,
     items: [
       { href: "/marketing/qr", label: "Códigos QR & Mesas", icon: QrCode },
@@ -276,7 +285,7 @@ const marketingPillars: MenuPillar[] = [
   },
   {
     id: "mkt_resources",
-    title: "📚 Guías & Recursos",
+    title: "Guías & Recursos",
     icon: BookOpen,
     items: [
       { href: "/academy?role=marketing", label: "Guías de Marketing Studio", icon: BookOpen },
@@ -391,7 +400,7 @@ export function AdminSidebar() {
       const newState = { ...prev };
       let changed = false;
       for (const pillar of [...menuPillars, ...marketingPillars]) {
-        if (pillar.items.some((i) => pathname.startsWith(i.href))) {
+        if (pillar.items.some((i) => isHrefActive(pathname, i.href))) {
           if (!newState[pillar.id]) {
             newState[pillar.id] = true;
             changed = true;
@@ -487,12 +496,7 @@ export function AdminSidebar() {
     <button
       type="button"
       onClick={() => setSidebarView((v) => (v === "god" ? "affiliate" : "god"))}
-      className={cn(
-        "w-full flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer border",
-        effectiveView === "god"
-          ? "bg-linear-to-r from-amber-500/20 to-pink-500/20 border-amber-500/40 text-amber-300 hover:from-amber-500/30 hover:to-pink-500/30"
-          : "bg-white/5 border-white/10 text-gray-300 hover:bg-white/10"
-      )}
+      className={cn("adm-god-toggle", effectiveView === "god" && "is-active")}
       title={effectiveView === "god" ? "Cambiar a Vista Afiliado (Ka13 y páginas operativas)" : "Volver a God Mode"}
     >
       <Crown className="h-3.5 w-3.5" />
@@ -511,7 +515,7 @@ export function AdminSidebar() {
 
   return (
     <aside className={cn(
-      "relative flex h-screen flex-col border-r border-white/5 bg-black/80 backdrop-blur-2xl text-white z-20 transition-all duration-300 ease-in-out select-none shrink-0",
+      "adm-sidebar relative flex h-screen flex-col text-white z-20 transition-all duration-300 ease-in-out select-none shrink-0",
       // Desktop: inline, collapses to icon rail
       // Tablet/Drawer: always w-72, controlled by parent translate
       "lg:relative lg:translate-x-0",
@@ -519,7 +523,7 @@ export function AdminSidebar() {
     )}>
       {/* Brand Section */}
       <div className={cn(
-        "flex items-center border-b border-white/5 py-5 transition-all duration-300",
+        "adm-brand flex items-center transition-all duration-300",
         isCollapsed ? "px-3 flex-col gap-3 justify-center" : "px-5 justify-between"
       )}>
         <div className="flex items-center gap-3">
@@ -541,7 +545,7 @@ export function AdminSidebar() {
         </div>
         <button
           onClick={() => setIsCollapsed(!isCollapsed)}
-          className="rounded-xl border border-white/10 bg-white/5 p-2 text-gray-400 hover:bg-pink-500/20 hover:text-pink-400 hover:border-pink-500/30 transition-all cursor-pointer"
+          className="adm-icon-btn shrink-0"
           title={isCollapsed ? "Expandir Menú" : "Colapsar Menú"}
         >
           {isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
@@ -556,12 +560,7 @@ export function AdminSidebar() {
           <button
             type="button"
             onClick={() => setSidebarView((v) => (v === "god" ? "affiliate" : "god"))}
-            className={cn(
-              "rounded-xl p-2 border transition-all cursor-pointer",
-              effectiveView === "god"
-                ? "bg-amber-500/20 border-amber-500/40 text-amber-300"
-                : "bg-white/5 border-white/10 text-gray-300"
-            )}
+            className={cn("adm-workspace-collapsed", effectiveView === "god" && "is-active")}
             title={effectiveView === "god" ? "God Mode (clic: Vista Afiliado)" : "Vista Afiliado (clic: God Mode)"}
           >
             <Crown className="h-4 w-4" />
@@ -572,16 +571,11 @@ export function AdminSidebar() {
       {/* Workspace Switcher: Operación (Affiliates) ↔ Marketing Studio */}
       {effectiveView === "affiliate" && !isCollapsed && (
         <div className="px-3 pt-3">
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-white/5 p-1 border border-white/10">
+          <div className="adm-workspace-switch">
             <Link
               href="/"
               onClick={() => setWorkspaceArea("operation")}
-              className={cn(
-                "flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[11px] font-extrabold transition-all no-underline",
-                workspaceArea === "operation"
-                  ? "bg-white/15 text-white shadow-sm"
-                  : "text-gray-400 hover:text-gray-200"
-              )}
+              className={cn("adm-workspace-btn", workspaceArea === "operation" && "is-active")}
             >
               <Store className="h-3.5 w-3.5" />
               Operación
@@ -589,12 +583,7 @@ export function AdminSidebar() {
             <Link
               href="/marketing"
               onClick={() => setWorkspaceArea("marketing")}
-              className={cn(
-                "flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[11px] font-extrabold transition-all no-underline",
-                workspaceArea === "marketing"
-                  ? "bg-linear-to-r from-pink-500/30 to-purple-500/30 text-pink-200 border border-pink-500/30 shadow-sm"
-                  : "text-gray-400 hover:text-gray-200"
-              )}
+              className={cn("adm-workspace-btn", workspaceArea === "marketing" && "is-active")}
             >
               <Megaphone className="h-3.5 w-3.5" />
               Marketing
@@ -608,12 +597,7 @@ export function AdminSidebar() {
           <Link
             href={workspaceArea === "marketing" ? "/" : "/marketing"}
             onClick={() => setWorkspaceArea((w) => (w === "marketing" ? "operation" : "marketing"))}
-            className={cn(
-              "rounded-xl p-2 border transition-all no-underline",
-              workspaceArea === "marketing"
-                ? "bg-pink-500/20 border-pink-500/40 text-pink-300"
-                : "bg-white/5 border-white/10 text-gray-300"
-            )}
+            className={cn("adm-workspace-collapsed", workspaceArea === "marketing" && "is-active")}
             title={workspaceArea === "marketing" ? "Marketing Studio (clic: ir a Operación)" : "Operación (clic: ir a Marketing Studio)"}
           >
             {workspaceArea === "marketing" ? <Megaphone className="h-4 w-4" /> : <Store className="h-4 w-4" />}
@@ -622,13 +606,13 @@ export function AdminSidebar() {
       )}
 
       {/* Navigation Pillars */}
-      <nav className="flex-1 space-y-4 px-3 py-4 overflow-y-auto custom-scrollbar">
+      <nav className="adm-nav flex-1 space-y-4 px-3 py-4 overflow-y-auto">
         {pillarsToRender.map((pillar) => {
           const items = visibleItems(pillar);
           if (items.length === 0) return null;
           const PillarIcon = pillar.icon;
           const isOpen = openPillars[pillar.id];
-          const hasActiveItem = items.some((i) => i.href === pathname);
+          const hasActiveItem = items.some((i) => isHrefActive(pathname, i.href));
 
           return (
             <div key={pillar.id} className="space-y-1">
@@ -636,13 +620,10 @@ export function AdminSidebar() {
               {!isCollapsed ? (
                 <button
                   onClick={() => togglePillar(pillar.id)}
-                  className={cn(
-                    "w-full flex items-center justify-between px-3 py-2 text-xs font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer",
-                    hasActiveItem ? "text-pink-400 bg-pink-500/10" : "text-gray-400 hover:text-white hover:bg-white/5"
-                  )}
+                  className={cn("adm-pillar-btn", hasActiveItem && "is-active")}
                 >
                   <div className="flex items-center gap-2">
-                    <PillarIcon className={cn("h-4 w-4", hasActiveItem ? "text-pink-400" : "text-gray-400")} />
+                    <PillarIcon className="h-4 w-4" />
                     <span>{pillar.title}</span>
                   </div>
                   <ChevronDown className={cn("h-3.5 w-3.5 transition-transform duration-200", isOpen ? "transform rotate-0" : "transform -rotate-90")} />
@@ -655,7 +636,7 @@ export function AdminSidebar() {
               {(isOpen || isCollapsed) && (
                 <div className="space-y-1 pl-1">
                   {pillar.items.map(({ href, label, icon: Icon }) => {
-                    const isActive = pathname.startsWith(href);
+                    const isActive = isHrefActive(pathname, href);
                     const mod = MODULE_BY_HREF[href];
                     // Lista vacía = sin filtro. El núcleo (Menú, POS, panel,
                     // reportes, ajustes) nunca se oculta.
@@ -671,29 +652,17 @@ export function AdminSidebar() {
                         key={href}
                         href={href}
                         className={cn(
-                          "group flex items-center rounded-xl py-2.5 text-xs font-semibold transition-all duration-200 relative border-l-2",
-                          isCollapsed ? "justify-center px-0 border-l-0" : "px-3.5 border-l-2",
-                          isActive
-                            ? isCollapsed
-                              ? "bg-linear-to-r from-pink-500/20 to-purple-500/10 text-pink-400 shadow-[inset_0_0_12px_rgba(236,72,153,0.15)]"
-                              : "bg-linear-to-r from-pink-500/20 to-purple-500/10 text-pink-300 border-pink-500 shadow-[inset_0_0_12px_rgba(236,72,153,0.15)] font-bold"
-                            : "text-gray-400 hover:text-white hover:bg-white/5 border-transparent hover:border-white/20"
+                          "adm-nav-item",
+                          isCollapsed && "is-collapsed",
+                          isActive && "is-active"
                         )}
                       >
-                        <Icon className={cn(
-                          "h-4 w-4 transition-transform duration-200 group-hover:scale-110 shrink-0", 
-                          isActive ? "text-pink-400" : "text-gray-400 group-hover:text-white"
-                        )} />
+                        <Icon className="h-4 w-4 shrink-0" />
 
-                        {!isCollapsed && <span className="ml-3 truncate">{label}</span>}
+                        {!isCollapsed && <span className="truncate">{label}</span>}
 
-                        {!isCollapsed && isActive && (
-                          <span className="absolute right-3 h-1.5 w-1.5 rounded-full bg-pink-500 shadow-[0_0_8px_#ec4899]" />
-                        )}
-
-                        {/* Hover Tooltip when Collapsed */}
                         {isCollapsed && (
-                          <span className="absolute left-16 scale-0 group-hover:scale-100 rounded-xl bg-neutral-900 border border-white/10 px-3 py-2 text-xs font-bold text-white shadow-2xl backdrop-blur-md transition-all duration-200 pointer-events-none z-50 whitespace-nowrap">
+                          <span className="adm-nav-tooltip">
                             {label}
                           </span>
                         )}
@@ -708,7 +677,7 @@ export function AdminSidebar() {
       </nav>
 
       {/* Footer & Actions (Sandbox, Bug/Feedback, Cerrar Sesión en una misma fila) */}
-      <div className="border-t border-white/5 p-2.5 bg-black/40 space-y-2">
+      <div className="adm-sidebar-footer p-2.5 space-y-2">
         <div className="flex items-center justify-between gap-1.5">
           {/* 1. Modo Sandbox */}
           <div className="relative group flex-1">

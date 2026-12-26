@@ -59,7 +59,7 @@ function pathExists(raw) {
 // 1) Guías de Academy
 const academySrc = fs.readFileSync(academyFile, 'utf8');
 const guidesBlock = academySrc.slice(academySrc.indexOf('const guides: Guide[] = ['), academySrc.indexOf('const ROLES'));
-const academyIds = [...guidesBlock.matchAll(/\n  \{\n    id: "([^"]+)"/g)].map((m) => m[1]);
+const academyIds = [...guidesBlock.matchAll(/\{\s*\n\s*id: "([^"]+)"/g)].map((m) => m[1]);
 const guideRoutesBlock = academySrc.slice(academySrc.indexOf('const GUIDE_ROUTES'), academySrc.indexOf('export default function'));
 const guideRouteKeys = [...guideRoutesBlock.matchAll(/\n  "?([a-z0-9-]+)"?:\s*"([^"]+)"/g)].map((m) => ({ id: m[1], route: m[2] }));
 const guideRouteInline = [...guidesBlock.matchAll(/route: "([^"]+)"/g)].map((m) => m[1]);

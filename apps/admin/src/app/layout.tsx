@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Outfit } from "next/font/google";
 import "./globals.css";
+import "../styles/admin-shell.css";
 import { TRPCProvider } from "../lib/providers";
 import { ErrorBoundary, Toaster } from "@rabbitty/ui";
 import { PushRegistration } from "../components/PushRegistration";

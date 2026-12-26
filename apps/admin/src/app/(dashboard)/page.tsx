@@ -4,22 +4,10 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { trpc } from "../../lib/trpc-client";
 import { useBiometricLabel, useBiometricHint } from "../../lib/biometric-label";
-import { Card, Dialog, Button, Input, toast, cn } from "@rabbitty/ui";
-import { TrendingUp, DollarSign, ShoppingCart, UtensilsCrossed, ArrowUpRight, Activity, Building2, Lock, ArrowRight, ShieldAlert, Trash2, Fingerprint, Sparkles } from "lucide-react";
-import { motion, type Variants } from "framer-motion";
+import { Dialog, Button, Input, toast, cn } from "@rabbitty/ui";
+import { TrendingUp, DollarSign, ShoppingCart, UtensilsCrossed, Activity, Building2, Lock, ArrowRight, Trash2, Fingerprint, Sparkles, Users, BookOpen } from "lucide-react";
 import { useBranch } from "../../components/DashboardClientWrapper";
-import { BranchSelector } from "../../components/BranchSelector";
 import { OnboardingWizard } from "../../components/OnboardingWizard";
-
-const containerVariants: Variants = {
-  hidden: { opacity: 0 },
-  show: { opacity: 1, transition: { staggerChildren: 0.08 } },
-};
-
-const itemVariants: Variants = {
-  hidden: { opacity: 0, y: 20 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] } },
-};
 
 export default function AdminPage() {
   const bioLabel = useBiometricLabel();
@@ -107,473 +95,426 @@ export default function AdminPage() {
   const { data: dwell } = trpc.dwellAnalytics.getDwellStats.useQuery(undefined, { refetchInterval: 60000, retry: false });
 
   const stats = [
-    {
-      label: "Ventas hoy",
-      value: `$${totalRevenue.toFixed(2)}`,
-      icon: DollarSign,
-      colorClass: "text-emerald-400",
-      bgClass: "bg-emerald-500/10 border-emerald-500/20",
-      glow: "rgba(16,185,129,0.15)",
-      hoverGlow: "hover:border-emerald-500/30 hover:shadow-[0_0_25px_rgba(16,185,129,0.1)]",
-    },
-    {
-      label: "Órdenes activas",
-      value: openOrders.length,
-      icon: ShoppingCart,
-      colorClass: "text-amber-400",
-      bgClass: "bg-amber-500/10 border-amber-500/20",
-      glow: "rgba(245,158,11,0.15)",
-      hoverGlow: "hover:border-amber-500/30 hover:shadow-[0_0_25px_rgba(245,158,11,0.1)]",
-    },
-    {
-      label: "Mesas ocupadas",
-      value: `${occupiedTablesCount}/${activePhysicalTables.length}`,
-      icon: UtensilsCrossed,
-      colorClass: "text-blue-400",
-      bgClass: "bg-blue-500/10 border-blue-500/20",
-      glow: "rgba(59,130,246,0.15)",
-      hoverGlow: "hover:border-blue-500/30 hover:shadow-[0_0_25px_rgba(59,130,246,0.1)]",
-    },
-    {
-      label: "Órdenes pagadas",
-      value: paidOrdersToday,
-      icon: TrendingUp,
-      colorClass: "text-pink-400",
-      bgClass: "bg-pink-500/10 border-pink-500/20",
-      glow: "rgba(233,30,99,0.15)",
-      hoverGlow: "hover:border-pink-500/30 hover:shadow-[0_0_25px_rgba(233,30,99,0.1)]",
-    },
+    { label: "Ventas hoy", value: `$${totalRevenue.toFixed(2)}`, hint: `${paidOrdersToday} órdenes pagadas hoy`, icon: DollarSign, tone: "emerald" },
+    { label: "Órdenes activas", value: openOrders.length, hint: "En curso en el POS", icon: ShoppingCart, tone: "amber" },
+    { label: "Mesas ocupadas", value: `${occupiedTablesCount}/${activePhysicalTables.length}`, hint: "Mesas activas", icon: UtensilsCrossed, tone: "blue" },
+    { label: "Órdenes pagadas", value: paidOrdersToday, hint: "Cerradas hoy", icon: TrendingUp, tone: "pink" },
   ];
 
   return (
-    <div className="space-y-8 pb-10">
-      {/* 0b. Face ID opcional: si hay PIN pero no biometría, se avisa aquí. */}
+    <div className="adm-page pb-10">
+      {/* Avisos operativos (se conservan tal cual; solo cambia el estilo) */}
       {pinStatus?.hasAdminPin && businessBio && !businessBio.available && (
-        <div className="relative overflow-hidden rounded-3xl border border-emerald-500/25 bg-linear-to-r from-emerald-500/10 via-cyan-500/5 to-black/60 p-5 backdrop-blur-xl">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-start gap-4">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 shrink-0">
-                <Fingerprint className="h-5 w-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-black text-white m-0">
-                  Activa biometría para entrar al panel sin PIN
-                </h3>
-                <p className="text-xs text-gray-300 mt-1 max-w-2xl leading-relaxed m-0">
-                  El POS pedirá {bioHint} o el PIN
-                  cada vez que alguien quiera salir al panel. Con biometría no
-                  tienes que teclear el PIN frente al personal.
-                </p>
-              </div>
+        <div className="adm-banner" data-tone="emerald">
+          <div className="flex items-start gap-3">
+            <div className="adm-banner-icon">
+              <Fingerprint className="h-4 w-4" />
             </div>
-            <div className="flex shrink-0 flex-col items-end gap-2">
-              <Link
-                href="/settings?tab=security"
-                className="flex items-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black px-4 py-2.5 text-xs transition-all active:scale-95"
-              >
-                Activar {bioLabel}
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-              <Link href="/biometric-check" className="text-[10px] font-bold text-cyan-300 underline">
-                ¿No aparece? Ver diagnóstico
-              </Link>
+            <div>
+              <h3>Activa biometría para entrar al panel sin PIN</h3>
+              <p>
+                El POS pedirá {bioHint} o el PIN cada vez que alguien quiera salir al panel. Con
+                biometría no tienes que teclear el PIN frente al personal.
+              </p>
             </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <Link href="/settings?tab=security" className="adm-btn">
+              Activar {bioLabel} <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+            <Link href="/biometric-check" className="text-[11px] font-bold text-cyan-300 underline">
+              Diagnóstico
+            </Link>
           </div>
         </div>
       )}
 
-      {/* 0a. Rabbit Chair: aviso de la experiencia cuando hay créditos */}
       {chairStatus?.enabled && (chairCredits?.creditsRemaining ?? 0) > 0 && (
-        <div className="relative overflow-hidden rounded-3xl border border-red-500/25 bg-linear-to-r from-red-500/10 via-black/40 to-black/60 p-5 backdrop-blur-xl">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div className="flex items-start gap-4">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-red-500/30 bg-red-500/15 text-red-300">
-                <Sparkles className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="m-0 text-[10px] font-black uppercase tracking-[0.2em] text-red-400">Nuevo · Rabbit Chair</p>
-                <h3 className="m-0 mt-1 text-base font-black text-white">
-                  Tienes {chairCredits?.creditsRemaining} activaciones de La Silla
-                </h3>
-                <p className="m-0 mt-1 max-w-2xl text-xs leading-relaxed text-gray-300">
-                  Una silla, una luz y diez minutos. Configura el formato, el cupo y la carta; el POS te deja
-                  apartar lugar, sentar y marcar servido.
-                </p>
-              </div>
+        <div className="adm-banner" data-tone="red">
+          <div className="flex items-start gap-3">
+            <div className="adm-banner-icon">
+              <Sparkles className="h-4 w-4" />
             </div>
-            <Link
-              href="/marketing/rabbit-chair"
-              className="flex shrink-0 items-center gap-2 rounded-xl bg-red-500 px-4 py-2.5 text-xs font-black text-white transition-all hover:bg-red-400 active:scale-95"
-            >
-              Configurar La Silla
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            <div>
+              <h3>Rabbit Chair · tienes {chairCredits?.creditsRemaining} activaciones de La Silla</h3>
+              <p>
+                Una silla, una luz y diez minutos. Configura el formato, el cupo y la carta; el POS
+                te deja apartar lugar, sentar y marcar servido.
+              </p>
+            </div>
           </div>
+          <Link href="/marketing/rabbit-chair" className="adm-btn">
+            Configurar La Silla <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
       )}
 
-      {/* 0. Alerta de PIN de Administrador no configurado */}
       {pinStatus && !pinStatus.hasAdminPin && (
-        <div className="relative overflow-hidden rounded-3xl border border-amber-500/30 bg-linear-to-r from-amber-500/15 via-orange-500/10 to-black/60 p-6 backdrop-blur-xl shadow-[0_0_40px_rgba(245,158,11,0.12)] animate-in fade-in slide-in-from-top-4 duration-500">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-start gap-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/20 border border-amber-500/30 text-amber-400 shrink-0">
-                <Lock className="h-6 w-6" />
-              </div>
-              <div>
-                <h3 className="text-lg font-black text-white flex items-center gap-2">
-                  Aún no se ha generado un PIN de Administrador
-                  <span className="text-[10px] font-black uppercase tracking-wider text-amber-300 bg-amber-500/20 border border-amber-500/30 px-2.5 py-0.5 rounded-full">
-                    Seguridad Requerida
-                  </span>
-                </h3>
-                <p className="text-sm text-gray-300 mt-1 max-w-2xl leading-relaxed">
-                  Para proteger la operación de tu negocio, autorizar cancelaciones (Voids) en el POS y la salida al panel, configura un PIN de 4 dígitos o biometría antes de operar.
-                </p>
-              </div>
+        <div className="adm-banner" data-tone="amber">
+          <div className="flex items-start gap-3">
+            <div className="adm-banner-icon">
+              <Lock className="h-4 w-4" />
             </div>
-            <Link
-              href="/settings?tab=security"
-              className="flex items-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black px-5 py-3 text-sm transition-all shrink-0 active:scale-95 shadow-[0_0_20px_rgba(245,158,11,0.3)]"
-            >
-              Configurar PIN Ahora
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+            <div>
+              <h3>
+                Aún no se ha generado un PIN de Administrador{" "}
+                <span className="adm-chip" data-tone="amber">Seguridad requerida</span>
+              </h3>
+              <p>
+                Para proteger la operación de tu negocio, autorizar cancelaciones (Voids) en el POS y
+                la salida al panel, configura un PIN de 4 dígitos o biometría antes de operar.
+              </p>
+            </div>
           </div>
+          <Link href="/settings?tab=security" className="adm-btn is-primary">
+            Configurar PIN ahora <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
       )}
 
-      {/* 1. Top Banner Disruptivo */}
-      <div className="relative overflow-hidden rounded-3xl border border-white/5 bg-linear-to-br from-gray-900/60 to-black/80 p-8 shadow-2xl backdrop-blur-xl">
-        <div className="absolute top-0 right-0 h-48 w-48 rounded-full bg-pink-500/10 blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-pink-500">
-              <Activity className="h-3.5 w-3.5" /> En Vivo
-            </span>
-            <h1 className="text-4xl font-black tracking-tight text-transparent bg-clip-text bg-linear-to-r from-white via-gray-200 to-gray-500 mt-2">
-              Resumen Operativo
-            </h1>
-            <p className="text-gray-400 mt-1 text-sm font-medium">
-              Dashboard ejecutivo para la sucursal {currentDateStr ? `de ${currentDateStr}` : ""}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Indicador de Bóveda y Aprovisionamiento Bunz */}
-            <div className="rounded-2xl border border-pink-500/20 bg-linear-to-r from-pink-500/10 via-purple-500/10 to-transparent px-4 py-2.5 backdrop-blur-md flex items-center gap-3 shadow-[0_0_20px_rgba(233,30,99,0.1)]">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-pink-500/20 border border-pink-500/30 text-pink-400 font-black text-sm">
-                🐰
-              </div>
-              <div className="flex items-center gap-4 divide-x divide-white/10">
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] uppercase tracking-wider text-pink-300 font-black">Bunz para recibir</span>
-                    <span className="text-[9px] font-bold text-gray-400 bg-white/5 border border-white/10 px-1.5 py-0.2 rounded-full">
-                      {bunzInventory?.package || "Capacidad"}
-                    </span>
-                  </div>
-                  <p className="text-base font-black text-white leading-none mt-0.5">
-                    {(bunzInventory?.bunzBalance ?? 0).toLocaleString()} <span className="text-xs font-bold text-pink-400">BZ</span>
-                  </p>
-                </div>
-                <div className="pl-4">
-                  <span className="text-[10px] uppercase tracking-wider text-amber-300 font-black block">
-                    Entregados
-                    {(bunzInventory as any)?.resetAt && (
-                      <span className="ml-1 text-[8px] font-bold normal-case tracking-normal text-gray-500">
-                        desde reset
-                      </span>
-                    )}
-                  </span>
-                  <p
-                    className="text-base font-black text-white leading-none mt-0.5"
-                    title={
-                      (bunzInventory as any)?.resetAt
-                        ? `Histórico total: ${((bunzInventory as any)?.totalBunzMintedAllTime ?? 0).toLocaleString()} BZ`
-                        : undefined
-                    }
-                  >
-                    {((bunzInventory as any)?.totalBunzMinted ?? 0).toLocaleString()} <span className="text-xs font-bold text-amber-400">BZ</span>
-                  </p>
-                  <span className="text-[10px] uppercase tracking-wider text-emerald-300 font-black block mt-1.5">Redimidos</span>
-                  <p
-                    className="text-base font-black text-white leading-none mt-0.5"
-                    title={
-                      (bunzInventory as any)?.resetAt
-                        ? `Histórico total: ${((bunzInventory as any)?.totalBunzRedimidoAllTime ?? 0).toLocaleString()} BZ`
-                        : undefined
-                    }
-                  >
-                    {((bunzInventory as any)?.totalBunzRedimido ?? 0).toLocaleString()} <span className="text-xs font-bold text-emerald-400">BZ</span>
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <BranchSelector />
-            <div className="rounded-2xl border border-white/5 bg-white/5 px-4 py-2.5 backdrop-blur-md">
-              <span className="text-[10px] uppercase tracking-wider text-gray-500 font-bold">Estado del Servidor</span>
-              <div className="flex items-center gap-2 mt-0.5">
-                <span className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
-                <span className="text-xs font-bold text-gray-200">Sincronizado</span>
-              </div>
-            </div>
-          </div>
+      {/* Hero: título + bóveda Bunz + estado */}
+      <section className="adm-hero">
+        <div>
+          <span className="adm-eyebrow">
+            <Activity className="h-3.5 w-3.5" /> En vivo
+          </span>
+          <h1>Resumen operativo</h1>
+          <p>
+            {currentDateStr ? `Operación de la sucursal · ${currentDateStr}` : "Operación de la sucursal"}
+          </p>
         </div>
-      </div>
+        <div className="adm-hero-side">
+          <div className="adm-card" style={{ padding: "12px 14px" }}>
+            <div className="flex items-center gap-2" style={{ marginBottom: 8 }}>
+              <span className="adm-chip" data-tone="pink">🐰 Bunz</span>
+              <span className="adm-chip">{bunzInventory?.package || "Capacidad"}</span>
+            </div>
+            <div className="flex items-center gap-6">
+              <div>
+                <span className="text-[10px] uppercase tracking-wider font-bold" style={{ color: "var(--adm-text-3)" }}>
+                  Para recibir
+                </span>
+                <p className="m-0 text-lg font-black" style={{ color: "var(--adm-text)" }}>
+                  {(bunzInventory?.bunzBalance ?? 0).toLocaleString()} <span className="text-[11px] text-pink-400">BZ</span>
+                </p>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase tracking-wider font-bold" style={{ color: "var(--adm-text-3)" }}>
+                  Entregados
+                </span>
+                <p
+                  className="m-0 text-lg font-black"
+                  style={{ color: "var(--adm-text)" }}
+                  title={
+                    (bunzInventory as any)?.resetAt
+                      ? `Histórico total: ${((bunzInventory as any)?.totalBunzMintedAllTime ?? 0).toLocaleString()} BZ`
+                      : undefined
+                  }
+                >
+                  {((bunzInventory as any)?.totalBunzMinted ?? 0).toLocaleString()} <span className="text-[11px] text-amber-400">BZ</span>
+                </p>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase tracking-wider font-bold" style={{ color: "var(--adm-text-3)" }}>
+                  Redimidos
+                </span>
+                <p
+                  className="m-0 text-lg font-black"
+                  style={{ color: "var(--adm-text)" }}
+                  title={
+                    (bunzInventory as any)?.resetAt
+                      ? `Histórico total: ${((bunzInventory as any)?.totalBunzRedimidoAllTime ?? 0).toLocaleString()} BZ`
+                      : undefined
+                  }
+                >
+                  {((bunzInventory as any)?.totalBunzRedimido ?? 0).toLocaleString()} <span className="text-[11px] text-emerald-400">BZ</span>
+                </p>
+              </div>
+            </div>
+          </div>
+          <span className="adm-meta-pill">
+            <span className="h-2 w-2 rounded-full bg-green-500" /> Sincronizado
+          </span>
+        </div>
+      </section>
 
-      {/* 2. Stats Grid (Ventas hoy, Órdenes activas, Mesas ocupadas, Órdenes pagadas) */}
-      <motion.div
-        variants={containerVariants}
-        initial="hidden"
-        animate="show"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
-      >
+      {/* KPIs */}
+      <section className="adm-kpi-grid" aria-label="Métricas de hoy">
         {stats.map((stat) => {
           const Icon = stat.icon;
           return (
-            <motion.div key={stat.label} variants={itemVariants}>
-              <div
-                className={cn(
-                  "flex items-center gap-4 rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur-md transition-all duration-300 cursor-default",
-                  stat.hoverGlow
-                )}
-              >
-                <div className={cn("flex h-12 w-12 items-center justify-center rounded-xl border shrink-0", stat.bgClass)}>
-                  <Icon className={cn("h-6 w-6", stat.colorClass)} />
-                </div>
-                <div className="flex-1">
-                  <p className="text-2xl font-black tracking-tight text-white">{stat.value}</p>
-                  <p className="text-xs font-semibold text-gray-400 mt-0.5">{stat.label}</p>
-                </div>
-                <ArrowUpRight className="h-4 w-4 text-gray-600 self-start mt-0.5" />
+            <div key={stat.label} className="adm-kpi" data-tone={stat.tone}>
+              <div className="adm-kpi-top">
+                <span className="adm-kpi-label">{stat.label}</span>
+                <span className="adm-kpi-icon"><Icon className="h-4 w-4" /></span>
               </div>
-            </motion.div>
+              <p className="adm-kpi-value">{stat.value}</p>
+              <p className="adm-kpi-hint">{stat.hint}</p>
+            </div>
           );
         })}
-      </motion.div>
+      </section>
 
-      {/* 3. Multi-Store Section (Si aplica) */}
-      {crossStore && crossStore.branchCount > 1 && (
-        <motion.div variants={containerVariants} initial="hidden" animate="show">
-          <Card className="p-6 border border-white/5 bg-white/5 backdrop-blur-md hover:border-white/10 transition-all duration-300">
-            <div className="flex items-center gap-3 mb-5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-400">
-                <Building2 className="h-5 w-5" />
-              </div>
-              <div>
-                <h3 className="font-bold text-white text-base">Multi-Sucursal</h3>
-                <p className="text-xs text-gray-400">{crossStore.branchCount} sucursales activas</p>
-              </div>
+      {/* Órdenes activas + Mesas */}
+      <section className="adm-grid-2">
+        <div className="adm-card adm-card-pad flex flex-col">
+          <div className="adm-card-header">
+            <div>
+              <h2 className="adm-card-title">
+                <span className="h-2 w-2 rounded-full bg-amber-400" /> Órdenes activas
+              </h2>
+              <p className="adm-card-sub">Pedidos en curso en el POS; puedes anular con PIN de admin.</p>
             </div>
-            <div className="grid gap-4 sm:grid-cols-3 mb-6">
-              <div className="rounded-xl border border-white/5 bg-white/5 p-4 text-center">
-                <p className="text-2xl font-black text-white">{crossStore.totals.totalOrders}</p>
-                <p className="text-xs text-gray-400 mt-1">Órdenes totales</p>
-              </div>
-              <div className="rounded-xl border border-white/5 bg-white/5 p-4 text-center">
-                <p className="text-2xl font-black text-emerald-400">${crossStore.totals.totalRevenue.toFixed(2)}</p>
-                <p className="text-xs text-gray-400 mt-1">Ingresos totales</p>
-              </div>
-              <div className="rounded-xl border border-white/5 bg-white/5 p-4 text-center">
-                <p className="text-2xl font-black text-blue-400">{crossStore.totals.totalCustomers}</p>
-                <p className="text-xs text-gray-400 mt-1">Clientes únicos</p>
-              </div>
-            </div>
-            <div className="space-y-2">
-              {crossStore.branches.map((b) => (
-                <div key={b.branchId} className="flex items-center justify-between rounded-xl border border-white/5 bg-white/5 p-3 hover:border-white/10 transition-all">
-                  <p className="text-sm font-bold text-white">{b.branchName}</p>
-                  <div className="flex items-center gap-4 text-xs text-gray-400">
-                    <span>{b.totalOrders} órdenes</span>
-                    <span className="text-emerald-400 font-bold">${b.totalRevenue.toFixed(2)}</span>
-                    <span>{b.totalCustomers} clientes</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </motion.div>
-      )}
+            <span className="adm-chip" data-tone="amber">{openOrders.length} activas</span>
+          </div>
 
-      {/* 4. Bottom Grid (Órdenes Activas & Estado de Mesas) */}
-      <motion.div
-        variants={containerVariants}
-        initial="hidden"
-        animate="show"
-        className="grid grid-cols-1 gap-6 lg:grid-cols-2"
-      >
-        {/* Active Orders Widget */}
-        <motion.div variants={itemVariants}>
-          <div className="rounded-3xl border border-white/5 bg-white/5 p-6 backdrop-blur-md shadow-xl h-full flex flex-col">
-            <h3 className="text-lg font-bold text-white mb-5 flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-amber-500" />
-              Órdenes Activas
-            </h3>
-            {openOrders.length === 0 ? (
-              <div className="flex-1 flex flex-col items-center justify-center py-12 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/5 border border-white/5 text-gray-500 mb-3">
-                  <ShoppingCart className="h-6 w-6" />
-                </div>
-                <p className="text-sm font-semibold text-gray-400">Sin órdenes en curso</p>
-                <p className="text-xs text-gray-600 mt-1">Los pedidos aparecerán aquí tan pronto se generen en el POS.</p>
-              </div>
-            ) : (
-              <div className="space-y-3 flex-1 overflow-y-auto max-h-87.5 pr-1">
-                {openOrders.map((order) => {
-                  const title = order.tableNumber != null
-                    ? `Mesa ${order.tableNumber}${order.tableLocation ? ` (${order.tableLocation})` : ""}`
-                    : order.orderType === "DELIVERY"
-                    ? "A Domicilio"
-                    : order.orderType === "TO_GO"
-                    ? "Para Llevar"
-                    : "Mostrador";
-                  const isPending = ["PENDING", "OPEN", "IN_PROGRESS", "READY", "CASH_PAYMENT_REQUESTED"].includes(order.status);
-                  return (
-                    <div
-                      key={order.id}
-                      className="flex items-center justify-between rounded-xl px-4 py-3.5 bg-white/5 border border-white/5 hover:border-white/10 hover:bg-white/10 transition-all duration-300"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className={cn(
-                          "h-2 w-2 rounded-full animate-pulse",
-                          order.status === "CASH_PAYMENT_REQUESTED" ? "bg-emerald-400" : "bg-amber-500"
-                        )} />
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-sm text-gray-200">
-                              {title}
-                            </span>
-                            {order.customerName && (
-                              <span className="text-[10px] font-black text-pink-300 bg-pink-500/15 border border-pink-500/30 px-2 py-0.5 rounded-full">
-                                🐰 {order.customerName}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-[10px] text-gray-500 font-semibold mt-0.5">
-                            Iniciada: {new Date(order.createdAt ?? new Date()).toLocaleTimeString("es-MX", {
-                              timeZone: "America/Mexico_City",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                            {order.itemsCount > 0 ? ` • ${order.itemsCount} art.` : ""}
-                          </p>
+          {openOrders.length === 0 ? (
+            <div className="adm-empty flex-1">
+              <ShoppingCart />
+              <p className="m-0 font-semibold" style={{ color: "var(--adm-text-2)" }}>Sin órdenes en curso</p>
+              <p className="m-0">Los pedidos aparecerán aquí cuando se generen en el POS.</p>
+            </div>
+          ) : (
+            <div className="adm-list flex-1 overflow-y-auto pr-1" style={{ maxHeight: 360 }}>
+              {openOrders.map((order) => {
+                const title = order.tableNumber != null
+                  ? `Mesa ${order.tableNumber}${order.tableLocation ? ` (${order.tableLocation})` : ""}`
+                  : order.orderType === "DELIVERY"
+                  ? "A domicilio"
+                  : order.orderType === "TO_GO"
+                  ? "Para llevar"
+                  : "Mostrador";
+                const isPending = ["PENDING", "OPEN", "IN_PROGRESS", "READY", "CASH_PAYMENT_REQUESTED"].includes(order.status);
+                return (
+                  <div key={order.id} className="adm-list-row">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className={cn(
+                        "h-2 w-2 rounded-full shrink-0",
+                        order.status === "CASH_PAYMENT_REQUESTED" ? "bg-emerald-400" : "bg-amber-400"
+                      )} />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-bold text-[13px]" style={{ color: "var(--adm-text)" }}>{title}</span>
+                          {order.customerName && (
+                            <span className="adm-chip" data-tone="pink">🐰 {order.customerName}</span>
+                          )}
                         </div>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <div className="text-right">
-                          <span className="font-extrabold text-sm text-amber-500">${order.total.toFixed(2)}</span>
-                          <p className="text-[9px] uppercase tracking-wider text-gray-500 font-bold mt-0.5">
-                            {order.status === "CASH_PAYMENT_REQUESTED" ? "PIDE CUENTA" : order.status}
-                          </p>
-                        </div>
-                        {isPending && (
-                          <button
-                            type="button"
-                            onClick={() => handleVoidOrder(order.id, title, order.total)}
-                            disabled={cancellingOrderId === order.id}
-                            title="Anular y quitar orden"
-                            className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/25 transition-all cursor-pointer hover:scale-105 active:scale-95 disabled:opacity-50"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        )}
+                        <p className="m-0 text-[11px] mt-0.5" style={{ color: "var(--adm-text-3)" }}>
+                          {new Date(order.createdAt ?? new Date()).toLocaleTimeString("es-MX", {
+                            timeZone: "America/Mexico_City",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                          {order.itemsCount > 0 ? ` · ${order.itemsCount} art.` : ""}
+                          {" · "}
+                          {order.status === "CASH_PAYMENT_REQUESTED" ? "Pide cuenta" : order.status}
+                        </p>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </motion.div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="font-extrabold text-[13px] text-amber-400">${order.total.toFixed(2)}</span>
+                      {isPending && (
+                        <button
+                          type="button"
+                          onClick={() => handleVoidOrder(order.id, title, order.total)}
+                          disabled={cancellingOrderId === order.id}
+                          title="Anular y quitar orden"
+                          className="adm-icon-action is-danger"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
 
-        {/* Table Map Widget */}
-        <motion.div variants={itemVariants}>
-          <div className="rounded-3xl border border-white/5 bg-white/5 p-6 backdrop-blur-md shadow-xl h-full flex flex-col">
-            <div className="flex items-center justify-between mb-5">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-blue-500" />
-                Estado de Mesas
-              </h3>
-              <div className="flex items-center gap-3 text-[10px] font-bold text-gray-400">
-                <span className="flex items-center gap-1">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400" /> Libre ({activePhysicalTables.length - occupiedTablesCount})
-                </span>
-                <span className="flex items-center gap-1">
-                  <span className="h-2 w-2 rounded-full bg-amber-400" /> Ocupada ({occupiedTablesCount})
-                </span>
+        <div className="adm-card adm-card-pad flex flex-col">
+          <div className="adm-card-header">
+            <div>
+              <h2 className="adm-card-title">
+                <span className="h-2 w-2 rounded-full bg-blue-400" /> Estado de mesas
+              </h2>
+              <p className="adm-card-sub">{" "}Toca una mesa para abrir el POS.</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="adm-chip" data-tone="emerald">Libre {activePhysicalTables.length - occupiedTablesCount}</span>
+              <span className="adm-chip" data-tone="amber">Ocupada {occupiedTablesCount}</span>
+            </div>
+          </div>
+          {!tables ? (
+            <div className="adm-table-grid">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div key={i} className="h-[78px] animate-pulse rounded-xl" style={{ background: "var(--adm-surface-2)" }} />
+              ))}
+            </div>
+          ) : tables.length === 0 ? (
+            <div className="adm-empty flex-1">
+              <UtensilsCrossed />
+              <p className="m-0 font-semibold" style={{ color: "var(--adm-text-2)" }}>Sin mesas configuradas</p>
+              <p className="m-0">Configura el diseño de tu salón desde el POS.</p>
+            </div>
+          ) : (
+            <div className="adm-table-grid">
+              {tables.map((table) => {
+                const activeTab = activeTabsData?.activeTabs.find((t) => t.tableId === table.id);
+                const activeOrder = openOrders.find((o) => o.tableId === table.id);
+                const isOccupied = Boolean(activeTab || activeOrder);
+                const isCashRequested = activeTab?.cashRequested || activeOrder?.status === "CASH_PAYMENT_REQUESTED";
+                const tabTotal = activeTab?.total ?? activeOrder?.total ?? 0;
+                const customerName = activeTab?.customer?.name || activeOrder?.customerName;
+                return (
+                  <Link
+                    href="/pos"
+                    key={table.id}
+                    className={cn(
+                      "adm-table-tile",
+                      isCashRequested ? "is-cash" : isOccupied ? "is-occupied" : ""
+                    )}
+                  >
+                    <span className="adm-table-dot" />
+                    <strong>{table.number}</strong>
+                    <small>{(table as any).location || "Mesa"}</small>
+                    {isOccupied ? (
+                      <span className="adm-table-tile-tag">
+                        ${tabTotal.toFixed(0)}{customerName ? ` · ${customerName.split(" ")[0]}` : ""}
+                      </span>
+                    ) : (
+                      <span className="adm-table-tile-tag">👤 {table.capacity}</span>
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Multi-sucursal (si aplica) */}
+      {crossStore && crossStore.branchCount > 1 && (
+        <section className="adm-card adm-card-pad">
+          <div className="adm-card-header">
+            <div className="flex items-center gap-3">
+              <div className="adm-banner-icon"><Building2 className="h-4 w-4" /></div>
+              <div>
+                <h2 className="adm-card-title">Multi-sucursal</h2>
+                <p className="adm-card-sub">{crossStore.branchCount} sucursales activas</p>
               </div>
             </div>
-            {!tables ? (
-              <div className="grid grid-cols-4 gap-3">
-                {Array.from({ length: 8 }).map((_, i) => (
-                  <div key={i} className="h-16 animate-pulse rounded-2xl bg-white/5 border border-white/5" />
-                ))}
-              </div>
-            ) : tables.length === 0 ? (
-              <div className="flex-1 flex flex-col items-center justify-center py-12 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/5 border border-white/5 text-gray-500 mb-3">
-                  <UtensilsCrossed className="h-6 w-6" />
-                </div>
-                <p className="text-sm font-semibold text-gray-400">Sin mesas configuradas</p>
-                <p className="text-xs text-gray-600 mt-1">Configura el diseño de tu salón desde el POS.</p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
-                {tables.map((table) => {
-                  const activeTab = activeTabsData?.activeTabs.find((t) => t.tableId === table.id);
-                  const activeOrder = openOrders.find((o) => o.tableId === table.id);
-                  const isOccupied = Boolean(activeTab || activeOrder);
-                  const isCashRequested = activeTab?.cashRequested || activeOrder?.status === "CASH_PAYMENT_REQUESTED";
-                  const tabTotal = activeTab?.total ?? activeOrder?.total ?? 0;
-                  const customerName = activeTab?.customer?.name || activeOrder?.customerName;
-
-                  return (
-                    <Link
-                      href="/pos"
-                      key={table.id}
-                      className={cn(
-                        "rounded-2xl p-3.5 text-center text-sm font-bold border transition-all duration-300 flex flex-col items-center justify-center relative",
-                        isCashRequested
-                          ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-200 shadow-[0_0_20px_rgba(16,185,129,0.2)]"
-                          : isOccupied
-                          ? "border-amber-500/40 bg-amber-500/10 text-amber-200 shadow-[0_0_15px_rgba(245,158,11,0.12)]"
-                          : "border-white/5 bg-white/5 text-gray-300 hover:border-cyan-500/40 hover:bg-cyan-500/5 hover:text-cyan-300"
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "absolute top-2 right-2 h-2 w-2 rounded-full",
-                          isCashRequested
-                            ? "bg-emerald-400 animate-ping"
-                            : isOccupied
-                            ? "bg-amber-400 animate-pulse"
-                            : "bg-emerald-500/60"
-                        )}
-                      />
-                      <span className="block text-lg font-black leading-none">{table.number}</span>
-                      <span className="text-[9px] uppercase tracking-wider text-gray-400 block mt-1 truncate max-w-full">
-                        {(table as any).location || "Mesa"}
-                      </span>
-                      {isOccupied ? (
-                        <span className="mt-1.5 text-[10px] font-black text-amber-300 bg-black/40 px-2 py-0.5 rounded-full border border-amber-500/30 truncate max-w-full">
-                          ${tabTotal.toFixed(0)} {customerName ? `• ${customerName.split(" ")[0]}` : ""}
-                        </span>
-                      ) : (
-                        <span className="mt-1.5 text-[9px] font-bold text-emerald-400/80">
-                          Libre • 👤 {table.capacity}
-                        </span>
-                      )}
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
+            <div className="flex items-center gap-2">
+              <span className="adm-chip">{crossStore.totals.totalOrders} órdenes</span>
+              <span className="adm-chip" data-tone="emerald">${crossStore.totals.totalRevenue.toFixed(2)}</span>
+              <span className="adm-chip" data-tone="blue">{crossStore.totals.totalCustomers} clientes</span>
+            </div>
           </div>
-        </motion.div>
-      </motion.div>
+          <div className="adm-table-wrap">
+            <table className="adm-table">
+              <thead>
+                <tr>
+                  <th>Sucursal</th>
+                  <th>Órdenes</th>
+                  <th>Ingresos</th>
+                  <th>Clientes</th>
+                </tr>
+              </thead>
+              <tbody>
+                {crossStore.branches.map((b) => (
+                  <tr key={b.branchId}>
+                    <td style={{ color: "var(--adm-text)", fontWeight: 700 }}>{b.branchName}</td>
+                    <td>{b.totalOrders}</td>
+                    <td className="text-emerald-400 font-bold">${b.totalRevenue.toFixed(2)}</td>
+                    <td>{b.totalCustomers}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
-      {/* 5. Guía General / Onboarding Wizard AL FINAL DEL DASHBOARD */}
+      {/* Permanencia de Rabbitters */}
+      <section className="adm-card adm-card-pad">
+        <div className="adm-card-header">
+          <div>
+            <h2 className="adm-card-title">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" /> Permanencia de Rabbitters
+            </h2>
+            <p className="adm-card-sub">GPS + check-in · la sesión se cierra a los 90 min sin señal.</p>
+          </div>
+          <Link href="/marketing/audiences" className="adm-btn">Ver audiencias</Link>
+        </div>
+        <div className="adm-mini-grid">
+          <div className="adm-mini-stat">
+            <span>En el local ahora</span>
+            <strong>{dwell?.liveNow ?? 0}</strong>
+          </div>
+          <div className="adm-mini-stat">
+            <span>Visitas hoy</span>
+            <strong>{dwell?.sessionsToday ?? 0}</strong>
+          </div>
+          <div className="adm-mini-stat">
+            <span>Estancia promedio 7d</span>
+            <strong>{dwell?.avgDwell7d ?? 0} <small>min</small></strong>
+          </div>
+          <div className="adm-mini-stat">
+            <span>Recurrentes 7d</span>
+            <strong>{dwell?.repeatUsers7d ?? 0}</strong>
+          </div>
+        </div>
+        {(dwell?.lastSessions?.length ?? 0) > 0 && (
+          <div className="adm-list mt-3">
+            {dwell!.lastSessions.slice(0, 5).map((s: any) => (
+              <div key={s.id} className="adm-list-row" style={{ padding: "8px 12px" }}>
+                <span className="text-[12px] font-semibold" style={{ color: "var(--adm-text-2)" }}>
+                  {s.businessName || "Negocio"} · @{s.username || [s.firstName, s.lastName].filter(Boolean).join(" ") || "rabbitter"}
+                </span>
+                <span className="text-[11px]" style={{ color: "var(--adm-text-3)" }}>
+                  {s.source === "gps" ? "GPS" : "Check-in"} · {s.dwellMin} min · {new Date(s.startedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Accesos rápidos de operación */}
+      <section className="adm-card adm-card-pad">
+        <div className="adm-card-header">
+          <div>
+            <h2 className="adm-card-title">Accesos rápidos</h2>
+            <p className="adm-card-sub">Los módulos que más se usan en el día a día.</p>
+          </div>
+          <div className="flex gap-2">
+            <Link href="/academy" className="adm-btn"><BookOpen className="h-3.5 w-3.5" /> Guías</Link>
+            <Link href="/operations-manual" className="adm-btn">Manual</Link>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+          {[
+            { href: "/pos", label: "Abrir POS", desc: "Cobrar y mesas" },
+            { href: "/staff", label: "Personal & roles", desc: "Empleados y PIN" },
+            { href: "/cash-shifts", label: "Turnos de caja", desc: "Corte X / Z" },
+            { href: "/kitchen", label: "Cocina / KDS", desc: "Comandas en vivo" },
+          ].map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="adm-list-row no-underline"
+              style={{ padding: "12px 14px" }}
+            >
+              <span className="min-w-0">
+                <span className="block text-[12.5px] font-bold" style={{ color: "var(--adm-text)" }}>{item.label}</span>
+                <span className="block text-[11px]" style={{ color: "var(--adm-text-3)" }}>{item.desc}</span>
+              </span>
+              <ArrowRight className="h-4 w-4 shrink-0" style={{ color: "var(--adm-text-3)" }} />
+            </Link>
+          ))}
+        </div>
+      </section>
+
       <OnboardingWizard />
 
       {/* Modal de Anulación de Orden con PIN de Administrador */}
@@ -649,50 +590,6 @@ export default function AdminPage() {
           </div>
         </div>
       </Dialog>
-
-      {/* ── ⏱️ Permanencia de Rabbitters (presencia GPS + check-in) ── */}
-      <section className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.04] p-5">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-            <h2 className="text-sm font-black uppercase tracking-wider text-gray-400">Permanencia de Rabbitters</h2>
-          </div>
-          <span className="text-[10px] text-gray-500">GPS + check-in · sesión cerrada a los 90 min sin señal</span>
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-          <div className="rounded-xl bg-white/5 border border-white/5 px-3 py-2.5">
-            <p className="text-[10px] uppercase tracking-wider text-emerald-300 font-black">En el local ahora</p>
-            <p className="text-xl font-black text-white mt-0.5">{dwell?.liveNow ?? 0}</p>
-          </div>
-          <div className="rounded-xl bg-white/5 border border-white/5 px-3 py-2.5">
-            <p className="text-[10px] uppercase tracking-wider text-gray-400 font-black">Visitas hoy</p>
-            <p className="text-xl font-black text-white mt-0.5">{dwell?.sessionsToday ?? 0}</p>
-          </div>
-          <div className="rounded-xl bg-white/5 border border-white/5 px-3 py-2.5">
-            <p className="text-[10px] uppercase tracking-wider text-gray-400 font-black">Estancia promedio 7d</p>
-            <p className="text-xl font-black text-white mt-0.5">{dwell?.avgDwell7d ?? 0} <span className="text-xs text-gray-400">min</span></p>
-          </div>
-          <div className="rounded-xl bg-white/5 border border-white/5 px-3 py-2.5">
-            <p className="text-[10px] uppercase tracking-wider text-gray-400 font-black">Recurrentes 7d</p>
-            <p className="text-xl font-black text-white mt-0.5">{dwell?.repeatUsers7d ?? 0}</p>
-          </div>
-        </div>
-        {(dwell?.lastSessions?.length ?? 0) > 0 && (
-          <div className="space-y-1.5">
-            {dwell!.lastSessions.slice(0, 5).map((s: any) => (
-              <div key={s.id} className="flex items-center justify-between text-[12px] rounded-lg bg-white/[0.03] px-3 py-1.5">
-                <span className="text-gray-300 font-bold">
-                  {s.businessName || "Negocio"} · @{s.username || [s.firstName, s.lastName].filter(Boolean).join(" ") || "rabbitter"}
-                </span>
-                <span className="text-gray-500">
-                  {s.source === "gps" ? "📍" : "📷"} {s.dwellMin} min · {new Date(s.startedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
     </div>
   );
 }
