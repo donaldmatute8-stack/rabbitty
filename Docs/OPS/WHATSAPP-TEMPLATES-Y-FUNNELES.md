@@ -91,3 +91,10 @@ Siguiente nivel recomendado (cuando se publique): Search Console/Bing/IndexNow; 
 - **Notificaciones de chat**: ya son in-app + push + Telegram DM; WhatsApp queda para OTP, ciclo de negocio y Bunzy conversacional.
 - **Welcome-claim / bono de bienvenida**: no tiene opt-in explícito de marketing; no se manda plantilla MARKETING sin consentimiento.
 - **Pedidos/reservas/Bunz**: plantillas `order_status`, `reservation_confirmed`, `bunz_credited` listas en catálogo para siguiente fase (requieren preferencia de canal del usuario / plantilla aprobada).
+
+### Link corto para bio / descripción de WhatsApp
+`https://www.rabbitty.me/wa/<codigo>` (ej. `https://www.rabbitty.me/wa/marco`)
+
+- Registra `campaign_ref = wa:<codigo>:direct` en `qr_telemetry_events`.
+- Redirige a Bunzy con mensaje `[ref:wa_<codigo>]`.
+- Acepta además `?utm_campaign=...&utm_content=...&ref=<affiliate_slug>`.
