@@ -103,3 +103,18 @@ embudos landing/WhatsApp y SEO/GEO/AEO; y `Docs/OPS/BUNZY-OMNICANAL.md` para la 
 - Faltan las credenciales de Meta: `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`,
   `WHATSAPP_BUSINESS_ACCOUNT_ID` y `WHATSAPP_APP_SECRET`. Hasta entonces
   `/api/auth/otp/config` sigue devolviendo `whatsapp:false`.
+
+## URLs legales para Meta (2026-12-26)
+
+- **Privacy Policy URL:** https://www.rabbitty.me/privacy
+- **Terms of Service URL:** https://www.rabbitty.me/privacy#terminos (limpia tras deploy: https://www.rabbitty.me/terms)
+- **User Data Deletion URL:** https://www.rabbitty.me/data-deletion (página nueva dedicada; requiere deploy de landing. Interim live: https://www.rabbitty.me/privacy#privacidad)
+
+La página `/data-deletion` explica la baja desde la app (Perfil → Configuración → Eliminar cuenta permanentemente), solicitud por correo a privacidad@rabbitty.me (LFPDPPP, 20 días hábiles), datos de WhatsApp/Bunzy, y qué se elimina vs conserva por obligación legal.
+
+## Credenciales Meta cargadas desde `.env`
+
+- `WHATSAPP_APP_SECRET` creado en Vercel (app) desde `APP_SECRET`.
+- `NEXT_PUBLIC_WHATSAPP_NUMBER` creado en Vercel (landing) desde `BUNZY_NUMBER`.
+- Siguen pendientes en Vercel: `WHATSAPP_ACCESS_TOKEN` (System User), `WHATSAPP_PHONE_NUMBER_ID` y `WHATSAPP_BUSINESS_ACCOUNT_ID`.
+- `BUNZY_NUMBER_ID` del `.env` es un UUID de SignalWire (no es el Phone Number ID de Meta).
