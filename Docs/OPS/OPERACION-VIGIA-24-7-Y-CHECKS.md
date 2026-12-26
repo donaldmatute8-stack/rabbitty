@@ -54,12 +54,26 @@
 ### Auditoría de seguridad (`scripts/security-audit.mjs`)
 - **0 archivos sensibles versionados, 0 patrones de secreto** (`sk_live_`, `whsec_`, llaves
   privadas, tokens) en archivos tracked.
-- **Dependencias (`pnpm audit`):** 0 critical, 29 high, 24 moderate, 4 low (total); en
-  `--prod`: 8 high, 21 moderate. Módulos destacados: `tar` (varias advisories, dev/transitiva),
-  `zod`, `axios`, `parse5`, `websocket-driver`, `domutils`, `fast-xml-parser`.
-- **No se auto-actualizó** el lockfile para no romper sin pruebas; acción recomendada:
-  sprint de actualización de dependencias (parchear `zod`/`axios`/`parse5`/`websocket-driver`
-  y revisar `tar` en build tooling), correr CI + Maestro + build y repetir auditoría.
+- **Brechas corregidas (high/critical → 0):**
+  - `overrides` actualizados: `axios ^1.23.0`, `zod 4.6.7`, `websocket-driver 0.8.3`,
+    `tar 8.2.1` (antes 1.20.0 / 3.25.76 / 0.8.2 / 7.5.24).
+  - Dependencias directas: `axios ^1.23.0` (telegram-miniapp), `zod ^4.6.7`
+    (telegram-miniapp y `packages/api`).
+  - `cheerio` eliminado de `packages/api` y `apps/admin`; el import de menú UberEats
+    (`importUberEatsMenu` en `packages/api/src/routers/admin.ts`) se reescribió con
+    extracción JSON‑LD + fallback HTML sin dependencias (eliminaba también los
+    overrides `domutils`/`parse5`, que rompían cheerio al actualizarlos).
+  - Ajustes de tipos Zod 4: `z.record(z.any())`/`z.record(z.unknown())` →
+    `z.record(z.string(), ...)` en `notifications.ts`, `fastapi-bridge.ts` y
+    `telegram-miniapp/src/app/api/business/campaigns/route.ts`.
+- **Estado final (`pnpm audit`):** **0 critical, 0 high, 15 moderate, 4 low** (total);
+  en `--prod`: 0 high/critical, 13 moderate, 3 low. Módulos moderados restantes:
+  `baseline-browser-mapping`, `brace-expansion`, `cron-parser`, `esbuild`,
+  `fast-xml-parser`, `glob`, `minimatch`, `postcss-selector-parser`, `uuid` (dev/build
+  o transitivas sin exploit directo; no se hizo auto-fix masivo).
+- **Verificado tras el cambio:** `pnpm install` ok; typechecks `@rabbitty/api`,
+  `apps/admin`, `telegram-miniapp` y `apps/pos` OK; suite API 383 passed/4 skipped;
+  build producción `telegram-miniapp` OK; `security-audit.mjs` rc=0.
 - No usar Sentry ni herramientas pagas; este script + CI + ops-health cubren lo gratuito.
 
 ### Accesibilidad continua
@@ -69,6 +83,10 @@
   la app consumidor/admin).
 
 ## 3. Accesos y llaves para tu vigía 24/7
+
+> **Documento exportable listo para entregar al vigía:**
+> [`HANDOFF-VIGIA-24-7.md`](./HANDOFF-VIGIA-24-7.md) (autocontenido: variables,
+> comandos, salida, frecuencia, escalamiento y qué NO darle).
 
 ### Darle (mínimo privilegio)
 | Dato | Uso | Nota |
@@ -111,8 +129,12 @@ node scripts/vigia-check.mjs
    estén verdes y con secrets; revisar alertas reales del bot ops en producción.
 3. Ejecutar un restore drill **desde el último dump S3 de producción** en local (mismo
    script con `RESTORE_DUMP_FILE`) y documentar fecha/resultado.
-4. Planificar actualización de dependencias con vulnerabilidades high (sin auto-fix masivo).
+4. Revisar periódicamente los moderados restantes (15 moderate/4 low; 0 high/critical)
+   y actualizarlos en un sprint con regresión, sin auto-fix masivo.
 5. Mantener `scripts/portal-smoke.mjs` + `scripts/load-smoke.mjs` como pre-release;
    ampliar a app consumidor/admin cuando se rediseñen.
 6. Revisar los 6 warnings de invariantes en producción tras deploy (no confundir con
    staging, donde varios son esperados por entorno local).
+7. Ampliar flujos Maestro a lo que falta por requerir device/seed pago: membresías
+   compra/renovación, redención real de cupones, transferencia de Bunz, ratings,
+   OTP/SMS real, Android/iPad/TMA.

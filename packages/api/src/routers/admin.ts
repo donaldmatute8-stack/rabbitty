@@ -17,7 +17,6 @@ import {
   rejectRecoveryProposal,
 } from "../services/mcceRecovery";
 import { recoveryMode } from "../services/mcce";
-import * as cheerio from "cheerio";
 
 /** Resuelve el negocio (afiliado) del contexto actual. */
 async function resolveAffiliateId(ctx: Context): Promise<string> {
@@ -1259,72 +1258,73 @@ export const adminRouter = router({
         }
 
         const html = await response.text();
-        const $ = cheerio.load(html);
 
-        // Intento de extraer el schema JSON-LD que contiene el menú
-        const jsonLdScripts = $('script[type="application/ld+json"]').toArray();
+        // Extracción sin dependencias: JSON-LD de menú y fallback HTML básico.
+        const stripHtml = (input: string) =>
+          input
+            .replace(/<script[\s\S]*?<\/script>/gi, " ")
+            .replace(/<style[\s\S]*?<\/style>/gi, " ")
+            .replace(/<[^>]+>/g, " ")
+            .replace(/&nbsp;/gi, " ")
+            .replace(/&amp;/gi, "&")
+            .replace(/&quot;/gi, '"')
+            .replace(/&#39;/g, "'")
+            .replace(/\s+/g, " ")
+            .trim();
+
         let menuData: any = null;
-
-        for (const script of jsonLdScripts) {
+        const jsonLdRe = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+        let ldMatch: RegExpExecArray | null;
+        while ((ldMatch = jsonLdRe.exec(html))) {
           try {
-            const data = JSON.parse($(script).html() || "{}");
-            // Usualmente el schema principal de Restaurant tiene hasMenu
-            if (data["@type"] === "Restaurant" && data.hasMenu) {
-              menuData = data.hasMenu;
-              break;
-            } else if (data["@type"] === "Menu") {
-              menuData = data;
-              break;
+            const data = JSON.parse(ldMatch[1] || "{}");
+            const candidates = Array.isArray(data) ? data : Array.isArray(data?.["@graph"]) ? data["@graph"] : [data];
+            for (const candidate of candidates) {
+              if (candidate?.["@type"] === "Restaurant" && candidate.hasMenu) {
+                menuData = candidate.hasMenu;
+                break;
+              }
+              if (candidate?.["@type"] === "Menu") {
+                menuData = candidate;
+                break;
+              }
             }
-          } catch (e) {
+            if (menuData) break;
+          } catch {
             continue;
           }
         }
 
-        // Si falló el JSON-LD estricto, aplicamos una extracción "Mock" inteligente o fallback
+        // Si falló el JSON-LD, extracción básica de encabezados + listas.
         if (!menuData || !menuData.hasMenuSection) {
-          // Extraer desde el estado inicial de la app en la página de Uber si existe
-          const fallbackData = html.match(/window\.__INITIAL_STATE__\s*=\s*({.+?});/);
-          if (fallbackData && fallbackData[1]) {
-             // Es demasiado grande para parsear fácilmente, usaremos un mock inteligente de las categorías que sí pudimos scrapear por tags HTML
-          }
-          
-          // Extracción por clases CSS/DOM real si no hay JSON-LD
           const categories: { name: string; items: any[] }[] = [];
-          
-          // UberEats normalmente envuelve las categorías en listas o divs con headers
-          $('ul, [data-testid="rich-text"]').each((i: number, el: any) => {
-            const heading = $(el).prev('h2').text().trim() || $(el).find('h2').first().text().trim();
-            if (heading && heading.length < 40 && !heading.includes("Uber")) {
-              const items: any[] = [];
-              
-              // Buscar elementos que parezcan productos (li o divs con rol listitem)
-              $(el).find('li, [role="listitem"]').each((j: number, itemEl: any) => {
-                const textContent = $(itemEl).text();
-                // Buscar precios con regex
-                const priceMatch = textContent.match(/\$?\s*(\d+[.,]\d{2})/);
-                const price = priceMatch && priceMatch[1] ? parseFloat(priceMatch[1].replace(',', '.')) : 0;
-                
-                // Buscar nombres (generalmente están en un span o div prominente al inicio)
-                const possibleNames = $(itemEl).find('span, div').filter((k: number, e: any) => {
-                  const t = $(e).text().trim();
-                  return t.length > 2 && t.length < 60 && !t.match(/\$?\s*(\d+[.,]\d{2})/);
-                }).first().text().trim();
-                
-                if (possibleNames && price > 0) {
-                  items.push({
-                    name: possibleNames,
-                    price,
-                    description: textContent.replace(possibleNames, '').replace(priceMatch && priceMatch[0] ? priceMatch[0] : '', '').substring(0, 255).trim()
-                  });
-                }
-              });
-
-              if (items.length > 0) {
-                categories.push({ name: heading, items });
+          const sectionRe = /<h2[^>]*>([\s\S]*?)<\/h2>\s*<ul[^>]*>([\s\S]*?)<\/ul>/gi;
+          let sectionMatch: RegExpExecArray | null;
+          while ((sectionMatch = sectionRe.exec(html))) {
+            const heading = stripHtml(sectionMatch[1] || "");
+            if (!heading || heading.length >= 40 || /Uber/i.test(heading)) continue;
+            const items: any[] = [];
+            const liRe = /<li[^>]*>([\s\S]*?)<\/li>/gi;
+            let liMatch: RegExpExecArray | null;
+            while ((liMatch = liRe.exec(sectionMatch[2] || ""))) {
+              const textContent = stripHtml(liMatch[1] || "");
+              const priceMatch = textContent.match(/\$?\s*(\d+[.,]\d{2})/);
+              const price = priceMatch && priceMatch[1] ? parseFloat(priceMatch[1].replace(',', '.')) : 0;
+              const name = textContent
+                .replace(priceMatch && priceMatch[0] ? priceMatch[0] : '', '')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .slice(0, 80);
+              if (name && price > 0) {
+                items.push({
+                  name,
+                  price,
+                  description: textContent.substring(0, 255).trim(),
+                });
               }
             }
-          });
+            if (items.length > 0) categories.push({ name: heading, items });
+          }
 
           if (categories.length === 0) {
             throw new Error("No pudimos extraer el menú automáticamente debido a las protecciones de UberEats. Intenta copiar y pegar los platillos.");

@@ -257,7 +257,7 @@ export const fastapiBridgeRouter = router({
     .input(
       z.object({
         event: z.string(),
-        data: z.record(z.any()),
+        data: z.record(z.string(), z.any()),
       })
     )
     .mutation(async ({ ctx, input }) => {

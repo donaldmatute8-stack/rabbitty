@@ -13,10 +13,19 @@ Commits locales sobre `main` (no empujados aún):
 - `52f10b69` — `orders.bunzPaid`, `07` con cancelación, fixes del portal
   (`itemsCount`, `ledger`, tasa ≤ `BUNZ_MAX_PCT`), mapa/auditoría del portal.
 - `55c09a2d` — docs de promos ≥100 % y plan de rediseño UX/UI.
-- Cambios de esta pasada (pendientes de commit al cierre): Fase 0 portal
-  (Clientes API/página, Configuración datos/horario/Rabbitty Pay/PIN, guards,
-  `BusinessBottomNav`), fixes de arquitectura (servicio `businessClients`,
-  mantenimiento) y limpieza `orders.bunzPaid` sin write extra.
+- `e2a60c44` — Fase 0 portal: guards, nav móvil propia, Clientes (API/servicio/
+  página/modal), Configuración (datos/horario/PIN/Rabbitty Pay), fixes de
+  arquitectura (`businessClients`, mantenimiento) y `orders.bunzPaid`.
+- `0f409b0b` — sistema visual v2 completo en `/business`: `business-portal.css`,
+  `BusinessUI`, `BusinessBottomNav`, dashboard nuevo, `/business/more`,
+  `/business/campaigns`, `/business/ledger`, Clientes/Configuración y pase global.
+- `9c1a1614` — operación/vigía: `GET /api/internal/ops-status` read-only,
+  `scripts/vigia-check.mjs`, `restore-drill.mjs`, `load-smoke.mjs`,
+  `security-audit.mjs`, `portal-crud-smoke.mjs`, flujos Maestro 14–16 y docs OPS.
+- **Cambios de seguridad (commit al cierre de esta pasada):** overrides
+  `axios ^1.23.0`, `zod 4.6.7`, `websocket-driver 0.8.3`, `tar 8.2.1`; `cheerio`
+  eliminado y `importUberEatsMenu` reescrito sin dependencias; ajustes Zod 4
+  (`z.record`). `pnpm audit`: **0 high/critical**, 15 moderate, 4 low.
 
 Archivos/áreas afectadas:
 - `telegram-miniapp`: portal `/business/*`, `/api/business/*`,
@@ -32,12 +41,18 @@ Archivos/áreas afectadas:
 | Check | Resultado |
 |---|---|
 | Maestro iOS flujos `01`→`13` | 13/13 `rc=0` |
+| Maestro iOS flujos `14`→`16` (perfil, deseos, chat Bunzy) | 3/3 `rc=0` |
 | Suite API completa (`@rabbitty/api test`) | 48 archivos passed, 1 skipped · 383 tests passed, 4 skipped |
-| Typecheck `@rabbitty/api`, `apps/admin` | OK |
+| Typecheck `@rabbitty/api`, `apps/admin`, `telegram-miniapp`, `apps/pos` | OK (tras actualización de dependencias) |
 | Build producción `telegram-miniapp` staging | OK |
 | Schema guard staging (`restaurant` y `core`) | OK, sin desajustes |
-| Portal Fase 0 (Playwright móvil/escritorio) | 200 en rutas; guards, nav, Clientes/Settings OK |
-| A11y/carga smoke portal | Sin overflow horizontal; Clientes/Settings 0 labels faltantes; pendientes visuales en dashboard/offers/orders (ver plan UX) |
+| Portal `/business` v2 (Playwright móvil/escritorio) | 200 en rutas; guards, nav, dashboard, Clientes/Settings, ofertas, campañas, libro |
+| `scripts/portal-smoke.mjs` | rc=0, `a11yFailures: []`, 0 labels faltantes, 0 targets pequeños, minFont 12 px |
+| `scripts/portal-crud-smoke.mjs` | rc=0: crear/pausar oferta, guardar datos y horario, buscar cliente, pausar/reanudar campaña; datos limpiados |
+| Vigía (`scripts/vigia-check.mjs`) local | rc=0; app/admin ok; 0 críticos, 14 ok, 6 warn de staging |
+| Restore drill (`scripts/restore-drill.mjs`) | 202 tablas, conteos idénticos, base scratch borrada |
+| Carga smoke (`scripts/load-smoke.mjs`) local | 18,658 req, 0 errores (concurrencia 20, 8 s) |
+| Auditoría seguridad (`scripts/security-audit.mjs`) | rc=0; 0 secretos versionados; 0 high/critical, 15 moderate, 4 low |
 | Webhook Stripe staging (firma + replay) | 200 / duplicate, orden `COMPLETED`, intent `SUCCEEDED`, cashback reconciliado (+5) |
 | Onboarding Connect test | Link generado con cuenta test Connect; onboarding real de Express pendiente de UI Stripe |
 | Rabbitty Pay `/pay/setup` + `/verify` | OK sandbox; card available; application fee 1 % |
@@ -118,39 +133,54 @@ y validaciones estén listos antes del cliente web.
 ## 7. Go-Live / “Rabbitty listo para usuarios y escalar”
 
 ### Qué ya está cubierto (staging)
-- **App iOS:** 13 flujos Maestro (login, home, notificaciones, negocio/menú,
+- **App iOS:** 16 flujos Maestro (login, home, notificaciones, negocio/menú,
   perfil, escaneo, pedido/checkout + cancelación, wallet, wishlist, settings,
-  mapa, membresías/cupones, pago con Bunz).
+  mapa, membresías/cupones, pago con Bunz, secciones de perfil, alta/baja de
+  deseo y chat de Bunzy).
 - **Pagos/Bunz:** caja + POS admin, pago con Bunz, Rabbitty Pay sandbox
   (`setup`/`verify` y webhook con firma/replay + reconciliación), A+B tope 40 %,
   campañas rechazadas > tope, libros, obligaciones, MCCE shadow, snapshot ciclo,
   notificaciones/outbox.
-- **Portal negocio:** Fase 0 funcional (nav móvil propia, guards, Clientes,
-  Configuración datos/horario/Rabbitty Pay/PIN, fixes de pedidos/libro/tasa).
+- **Portal negocio:** sistema visual v2 completo en `/business` (dashboard,
+  ofertas, pedidos, clientes, campañas, libro, configuración con datos/horario/
+  PIN/Rabbitty Pay, más, reportes, contabilidad, escáner, turnos, marketplace,
+  canjes); CRUD smoke y a11y en verde.
+- **Operación/escala:** `ops-health` + cron GitHub, `/api/health?strict=1`,
+  `GET /api/internal/ops-status` read-only para el vigía, `vigia-check.mjs`,
+  `restore-drill.mjs` (202 tablas/conteos idénticos), `load-smoke.mjs` (18,658
+  req/0 errores local), `security-audit.mjs` (0 secretos; 0 high/critical),
+  `portal-smoke.mjs` con a11y, auto-rollback y respaldos S3 con retención.
 - **Calidad:** suite API 383 tests, typechecks, build staging, schema-guard,
-  Playwright rutas/interacciones, smoke de carga 25 concurrentes sin fallos.
+  Playwright rutas/CRUD/a11y.
 
 ### Bloqueantes/decisiones que siguen abiertos para decir “listo para escalar”
-1. **Push nativo real y cámara/QR físico** sin probar (dejados al último por
-   decisión de Marco; antes de release hay que probarlos o feature-flag).
-2. **Rabbitty Pay producción:** validar llaves live, onboarding real Express,
-   webhooks Connect productivos y un cobro live mínimo controlado; en iOS el
-   gesto final “Swipe para pagar” no está automatizado con Maestro.
-3. **Portal visual/UX:** plan de rediseño iniciado (nav/Clientes/Settings);
-   falta completar el sistema visual y pantallas restantes; Clientes ya tiene
-   backend, Settings cubre datos/horario/PIN/Rabbitty Pay; faltan onboarding
-   Stripe UI, equipo/sucursales si se requieren.
-4. **App consumidor:** membresías compra/renovación, cupones/QR, deseos,
-   referidos, transferencias, ratings, chat/Bunzy, login real OTP/SMS,
-   deep links, eliminación de cuenta, offline/errores, Android/iPad/TMA.
-5. **Operación/escala:** monitoreo/alertas, backups/restore drill, pruebas de
-   carga/stress, auditoría de seguridad, accesibilidad final, rollback probado.
-6. **Producción:** push/deploy pendientes de autorización; dato `mardelbull`
-   pendiente de aplicar en prod; smoke y monitoreo post-deploy.
+1. **Push nativo y cámara/QR físico:** quedan como pendientes/verificados por
+   decisión de Marco (el scanner ya está validado desde admin y usuario
+   Rabbitter); plan y requisitos en `PLAN-PRUEBAS-FISICAS-PUSH-Y-CAMARA.md`.
+2. **Rabbitty Pay producción:** llaves live ya existen; validar en deploy
+   onboarding real Express, webhooks Connect productivos y un cobro live mínimo
+   controlado; en iOS el gesto final “Swipe para pagar” no está automatizado.
+3. **App consumidor (automatización pendiente por device/seed):** membresías
+   compra/renovación, redención real de cupones, transferencia de Bunz, ratings,
+   OTP/SMS real, Android/iPad/TMA. (Deseos, referidos, historial, logros,
+   seguridad y chat Bunzy ya tienen flujo Maestro.)
+4. **Producción / deploy (pendiente de autorización explícita):**
+   - push a GitHub y deploy admin (Railway) + app (Vercel prebuilt);
+   - configurar `OPS_READONLY_TOKEN` en Railway `rabbitty-admin` y entregar al
+     vigía el `HANDOFF-VIGIA-24-7.md`;
+   - confirmar secrets de workflows (`CRON_SECRET`, `ADMIN_APP_URL`) y que
+     `CI`, `Ops Health Invariants` y `Database Backups` estén verdes;
+   - aplicar email `mardelbull` → `mistaco@protonmail.com` (solo si se confirma);
+   - restaurar drill con el último dump S3 de producción en local (mismo script
+     con `RESTORE_DUMP_FILE`);
+   - smoke post-deploy y revisar logs 10–15 min.
+5. **Moderados de dependencias:** 15 moderate/4 low restantes (dev/build o
+   transitivas); actualizar en sprint con regresión, sin auto-fix masivo.
+6. **Onboarding Stripe UI** del portal y equipo/sucursales si se requieren.
 
 **Veredicto:** listo para staging/demo interna y para iniciar el deploy
-controlado cuando Marco lo autorice; **aún no** para declarar “listo para
-usuarios y escalar” sin cerrar 1–5 y ejecutar el deploy + smoke.
+controlado cuando Marco lo autorice; tras el deploy + smoke + checklist de
+producción, listo para Go-Live controlado.
 
 ## 8. Comandos exactos (NO ejecutados aún)
 

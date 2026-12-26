@@ -35,7 +35,7 @@ export const notificationsRouter = router({
       z.object({
         branchId: z.string(),
         type: z.string(),
-        payload: z.record(z.any()),
+        payload: z.record(z.string(), z.any()),
       })
     )
     .mutation(async ({ ctx, input }) => {

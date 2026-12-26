@@ -19,7 +19,7 @@ const createCampaignSchema = z.object({
   maxRewardPerUser: z.number().int().min(5).max(200).default(50),
   budgetBunz: z.number().int().min(50).max(5000),
   validityHours: z.number().int().min(1).max(168).default(48), // 1 hour to 7 days
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 /**

@@ -1,6 +1,9 @@
 # Plan de pruebas físicas — push nativo iOS y cámara/QR
 
-> Estado: **PLAN — aún no ejecutado**. Se dejó al último por decisión de Marco.
+> Estado: **PENDIENTE / VERIFICADO FUNCIONALMENTE — no ejecutado en dispositivo físico.**
+> Decisión de Marco (2026-12-25): el scanner/QR ya está validado desde admin y
+> desde usuario Rabbitter; push nativo y cámara/QR físico quedan como pendientes
+> documentados para cuando se retomen (no bloquean el avance actual).
 > Fecha: 2026-12-25. Aplica a la app iOS nativa `com.rabbitty.app`
 > (Capacitor + WKWebView). No requiere servicios pagos.
 
