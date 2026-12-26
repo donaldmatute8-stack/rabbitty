@@ -5,12 +5,13 @@ import React, { useState, createContext, useContext, useEffect, useRef } from "r
 import { useRouter, usePathname } from "next/navigation";
 import { AdminSidebar } from "./AdminSidebar";
 import { BranchSelector } from "./BranchSelector";
+import { useGodAdmin } from "../lib/use-god-admin";
 import { CommandMenu } from "./CommandMenu";
 import { SandboxBanner } from "./SandboxBanner";
 import { trpc } from "../lib/trpc-client";
 import { toast } from "@rabbitty/ui";
 import Link from "next/link";
-import { TerminalSquare, TabletSmartphone, Smartphone, MessageSquare, X, Sparkles, RotateCw, CreditCard, Eye, Megaphone, LifeBuoy, Bell, HelpCircle, BookOpen, Compass, BookMarked, MessageCircle } from "lucide-react";
+import { TerminalSquare, TabletSmartphone, Smartphone, MessageSquare, X, Sparkles, RotateCw, CreditCard, Eye, Megaphone, LifeBuoy, Bell, HelpCircle, BookOpen, Compass, BookMarked, MessageCircle, Crown, Store } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { ScannerPairModal } from "./ScannerPairModal";
 import ReadinessBar from "./ReadinessBar";
@@ -183,6 +184,9 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
       text: "¡Hola! 🐰 Soy Bunzy Co-Pilot. Estoy conectado a los datos en vivo de tu sucursal (caja, ventas y lealtad). ¿En qué te puedo asesorar hoy?",
     },
   ]);
+
+  const { isGod, impersonating } = useGodAdmin();
+  const showGodNav = isGod && !impersonating;
 
   const [helpOpen, setHelpOpen] = useState(false);
   const helpRef = useRef<HTMLDivElement | null>(null);
@@ -565,7 +569,7 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
           <div className="relative z-10 flex flex-col h-screen overflow-hidden min-w-0 w-full">
             {/* Executive Top Bar */}
             <SandboxBanner />
-            <header className="adm-topbar">
+            <header className={`adm-topbar ${showGodNav ? "has-god" : ""}`}>
               <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 <button
                   onClick={() => setIsCollapsed(!isCollapsed)}
@@ -661,6 +665,28 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
                 <span className="adm-tip-wrap" data-tip="Cambiar sucursal">
                   <BranchSelector />
                 </span>
+                {showGodNav && (
+                  <>
+                    <Link
+                      href="/god"
+                      className={`adm-topbar-btn adm-god-btn ${pathname === "/god" || (pathname.startsWith("/god/") && !pathname.startsWith("/god/tenants")) ? "is-active" : ""}`}
+                      data-tip="God Admin · Centro de mando"
+                      aria-label="God Admin"
+                    >
+                      <Crown className="h-4 w-4 shrink-0" />
+                      <span className="adm-god-label">God Admin</span>
+                    </Link>
+                    <Link
+                      href="/god/tenants"
+                      className={`adm-topbar-btn ${pathname.startsWith("/god/tenants") ? "is-active" : ""}`}
+                      data-tip="Ver tenants y vista de prueba"
+                      aria-label="Ver tenants"
+                    >
+                      <Store className="h-4 w-4 shrink-0" />
+                      <span className="adm-god-label">Tenants</span>
+                    </Link>
+                  </>
+                )}
                 <div className="adm-help-wrap" ref={helpRef}>
                   <button
                     type="button"

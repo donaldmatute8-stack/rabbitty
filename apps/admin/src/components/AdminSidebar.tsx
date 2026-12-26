@@ -10,6 +10,7 @@ import { useSidebar, useBranch } from "./DashboardClientWrapper";
 import RestaurantSwitcher from "./RestaurantSwitcher";
 import { AdminFeedbackModal } from "./AdminFeedbackModal";
 import { trpc } from "../lib/trpc-client";
+import { useGodAdmin } from "../lib/use-god-admin";
 
 type MenuItem = {
   href: string;
@@ -88,11 +89,10 @@ const godPillars: MenuPillar[] = [
     title: "God · Plataforma",
     icon: Crown,
     items: [
-      { href: "/", label: "Resumen Operativo", icon: LayoutDashboard },
+      { href: "/", label: "Operación (panel del negocio)", icon: Store },
       { href: "/god", label: "Centro de Mando God", icon: Crown, badge: "Hub" },
       { href: "/god/ruta", label: "Ruta & Historial", icon: Route, badge: "Nuevo" },
       { href: "/god/validacion", label: "Validación económica", icon: FileSearch },
-      { href: "/god/tenants", label: "Tenants & Vista Prueba", icon: Store },
       { href: "/god/comisiones", label: "Comisión de plataforma", icon: Percent, badge: "God" },
       { href: "/god/soporte", label: "Soporte", icon: LifeBuoy, badge: "Chat" },
       { href: "/god/rabbit-chair", label: "Rabbit Chair", icon: Sparkles, badge: "Invite" },
@@ -129,31 +129,6 @@ const godPillars: MenuPillar[] = [
     ],
   },
 ];
-
-// Detecta (en cliente) si la sesión actual es God Admin con 2FA verificada
-function useGodMode() {
-  const [godMode, setGodMode] = useState<{ isGod: boolean; impersonating: string | null }>({ isGod: false, impersonating: null });
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const [twoFa, imp] = await Promise.all([
-          fetch("/api/auth/2fa/verify").then((r) => r.json()),
-          fetch("/api/admin/impersonate").then((r) => r.json()),
-        ]);
-        if (cancelled) return;
-        setGodMode({
-          isGod: Boolean(twoFa?.required && twoFa?.verified),
-          impersonating: imp?.impersonating?.businessName ?? null,
-        });
-      } catch {
-        // sin sesión / sin red — vista normal
-      }
-    })();
-    return () => { cancelled = true; };
-  }, []);
-  return godMode;
-}
 
 const menuPillars: MenuPillar[] = [
   {
@@ -295,9 +270,8 @@ const marketingPillars: MenuPillar[] = [
 export function AdminSidebar() {
   const pathname = usePathname();
   const { isCollapsed, setIsCollapsed } = useSidebar();
-  const { isGod, impersonating } = useGodMode();
+  const { isGod, impersonating } = useGodAdmin();
   // En God Mode el sidebar muestra la navegación God; con 1 clic alterna a la vista afiliado.
-  const [sidebarView, setSidebarView] = useState<"god" | "affiliate">("god");
   const [workspaceArea, setWorkspaceArea] = useState<"operation" | "marketing">(() =>
     pathname.startsWith("/marketing") ? "marketing" : "operation"
   );
@@ -308,7 +282,12 @@ export function AdminSidebar() {
     }
   }, [pathname]);
 
-  const effectiveView: "god" | "affiliate" = impersonating ? "affiliate" : isGod ? sidebarView : "affiliate";
+  // God Admin es una sección propia (/god/*): su sidebar aparece solo ahí.
+  const effectiveView: "god" | "affiliate" = impersonating
+    ? "affiliate"
+    : isGod && pathname.startsWith("/god")
+    ? "god"
+    : "affiliate";
   const pillarsToRender =
     effectiveView === "god"
       ? godPillars
@@ -500,20 +479,6 @@ export function AdminSidebar() {
     setFeedbackOpen(true);
   };
 
-  // Toggle God Mode ↔ Vista Afiliado (solo para God Admin, fuera de impersonación)
-  const showGodToggle = isGod && !impersonating;
-  const godToggle = (
-    <button
-      type="button"
-      onClick={() => setSidebarView((v) => (v === "god" ? "affiliate" : "god"))}
-      className={cn("adm-god-toggle", effectiveView === "god" && "is-active")}
-      title={effectiveView === "god" ? "Cambiar a Vista Afiliado (Ka13 y páginas operativas)" : "Volver a God Mode"}
-    >
-      <Crown className="h-3.5 w-3.5" />
-      {effectiveView === "god" ? "God Mode" : "Vista Afiliado"}
-    </button>
-  );
-
   const handleLogout = async () => {
     try {
       await signOut({ redirect: false });
@@ -561,22 +526,6 @@ export function AdminSidebar() {
           {isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
         </button>
       </div>
-
-      {showGodToggle && !isCollapsed && (
-        <div className="px-3 pt-3">{godToggle}</div>
-      )}
-      {showGodToggle && isCollapsed && (
-        <div className="flex justify-center pt-3">
-          <button
-            type="button"
-            onClick={() => setSidebarView((v) => (v === "god" ? "affiliate" : "god"))}
-            className={cn("adm-workspace-collapsed", effectiveView === "god" && "is-active")}
-            title={effectiveView === "god" ? "God Mode (clic: Vista Afiliado)" : "Vista Afiliado (clic: God Mode)"}
-          >
-            <Crown className="h-4 w-4" />
-          </button>
-        </div>
-      )}
 
       {/* Workspace Switcher: Operación (Affiliates) ↔ Marketing Studio */}
       {effectiveView === "affiliate" && !isCollapsed && (

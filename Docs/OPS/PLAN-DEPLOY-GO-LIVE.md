@@ -28,6 +28,14 @@ Commits locales sobre `main` (no empujados aún):
   `axios ^1.23.0`, `zod 4.6.7`, `websocket-driver 0.8.3`, `tar 8.2.1`; `cheerio`
   eliminado y `importUberEatsMenu` reescrito sin dependencias; ajustes Zod 4
   (`z.record`). `pnpm audit`: **0 high/critical**, 15 moderate, 4 low.
+- **Rediseño `apps/admin` completado en local (2026-12-25, sin push):** shell
+  `admin-shell.css`, navegación sin duplicados, Equipo & dispositivos con tabs,
+  Ayuda en topbar, Dashboard overview, Personal, Dinero, Turnos de Caja, Menú,
+  Inventario, Configuración, Plano del local (`/table-layout`), Academia,
+  CommandMenu con 38 guías, tooltips, iPad/márgenes, scrollbar original y God
+  Admin separado con botón propio + botón Tenants. QA local: build admin rc=0,
+  smoke 16 rutas desktop/iPad sin errores/overflow. **Deploy pendiente de
+  autorización explícita de Marco.**
 - **Guías, Bunzy y Opción A (commit al cierre de esta pasada):**
   - decisión Opción A registrada: `/business` queda móvil-first; `apps/admin`
     conserva POS/KDS/back-office; plan aparte en `PLAN-REDISENO-ADMIN.md`

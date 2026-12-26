@@ -23,8 +23,13 @@
 > paleta horizontal por categorías, lienzo amplio + inspector lateral, pointer
 > events para touch/iPad, auto-grid de mesas legacy y fix de doble offset),
 > Inventario rediseñado, Configuración con hero + tabs, y Reportes/Auditoría
-> armonizado vía CSS. Pendiente: validación visual, pantallas restantes
-> (God/Marketing finas), QA formal y deploy.
+> armonizado vía CSS.
+> **Cierre de pulido (2026-12-25):** God Admin separado del sidebar (sin toggle
+> «God Mode/Vista Afiliado»): sección propia `/god/*` con su navegación, botón
+> **God Admin** en el header y botón separado **Tenants** (`/god/tenants`) solo
+> para God Admin con 2FA y fuera de impersonación; Marketing/God revisados,
+> smoke de 16 rutas desktop + iPad sin errores ni overflow. Pendiente: validación
+> visual final de Marco, deploy cuando lo autorice y smoke/checklist productivo.
 
 ---
 

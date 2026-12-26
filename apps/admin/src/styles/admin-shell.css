@@ -1905,3 +1905,36 @@ button.adm-kpi.is-active {
   border: 0;
   font-family: inherit;
 }
+
+/* ── God Admin: entrada propia y botón separado de Tenants ───────────────── */
+.adm-topbar-btn.is-active {
+  background: var(--adm-surface-3);
+  border-color: var(--adm-border-strong);
+  color: var(--adm-text);
+}
+.adm-god-btn {
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.32);
+  background: rgba(245, 158, 11, 0.08);
+}
+.adm-god-btn:hover {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.5);
+  color: #fde68a;
+}
+.adm-god-btn.is-active {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #fef3c7;
+}
+.adm-topbar.has-god .adm-topbar-title {
+  display: none;
+}
+.adm-topbar.has-god .adm-command-trigger {
+  max-width: 170px;
+}
+@media (max-width: 1400px) {
+  .adm-god-label {
+    display: none;
+  }
+}
