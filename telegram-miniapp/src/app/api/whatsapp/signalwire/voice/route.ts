@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
-  buildVoiceGatherXml,
+  buildVoiceRecordXml,
   isSignalWireVoiceConfigured,
   publicAppUrl,
   verifySignalWireVoiceRequest,
@@ -15,7 +15,8 @@ export const dynamic = 'force-dynamic';
  * En el Dashboard de SignalWire, en el número dedicado a WhatsApp:
  *   Voice → When a call comes in → LaML Webhooks → esta URL.
  * Si no hay WHATSAPP_VOICE_WEBHOOK_SECRET ni SIGNALWIRE_SIGNING_KEY, no responde.
- * Contesta con <Gather> sin hablar antes para escuchar el código que lee Meta.
+ * Contesta con <Record transcribe="true"> para grabar la llamada y recibir
+ * TranscriptionText en el callback (más fiable con la voz sintética de Meta).
  */
 async function handle(req: NextRequest) {
   if (!isSignalWireVoiceConfigured()) {
@@ -28,12 +29,18 @@ async function handle(req: NextRequest) {
     return new NextResponse('No autorizado', { status: 403 });
   }
 
-  const action = new URL(`${publicAppUrl()}/api/whatsapp/signalwire/voice/collect`);
+  const inbound = new URLSearchParams(rawBody);
+  const callback = new URL(`${publicAppUrl()}/api/whatsapp/signalwire/voice/transcribe`);
   const secret = url.searchParams.get('secret');
-  if (secret) action.searchParams.set('secret', secret);
-  // Conservar otros params de SignalWire no hace daño; solo pasamos el secreto.
+  if (secret) callback.searchParams.set('secret', secret);
+  const to = inbound.get('To') || url.searchParams.get('To') || '';
+  const from = inbound.get('From') || url.searchParams.get('From') || '';
+  const callSid = inbound.get('CallSid') || url.searchParams.get('CallSid') || '';
+  if (to) callback.searchParams.set('to', to);
+  if (from) callback.searchParams.set('from', from);
+  if (callSid) callback.searchParams.set('callSid', callSid);
 
-  return new NextResponse(buildVoiceGatherXml(action.toString()), {
+  return new NextResponse(buildVoiceRecordXml(callback.toString()), {
     status: 200,
     headers: { 'content-type': 'text/xml; charset=utf-8', 'cache-control': 'no-store' },
   });

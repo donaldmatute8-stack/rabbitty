@@ -121,6 +121,20 @@ export function buildVoiceGatherXml(actionUrl: string): string {
 </Response>`;
 }
 
+/**
+ * cXML robusto para la llamada de Meta: graba la llamada completa y pide
+ * transcripción. El <Gather input="speech"> no disparó el callback con la voz
+ * sintética de Meta; <Record> + transcribeCallback sí entrega TranscriptionText.
+ */
+export function buildVoiceRecordXml(transcribeCallbackUrl: string): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Record transcribe="true" transcribeCallback="${escapeXml(transcribeCallbackUrl)}" playBeep="false" maxLength="45" timeout="10" finishOnKey="#" trim="trim-silence" />
+  <Say language="es-MX">No recibí la grabación.</Say>
+  <Hangup/>
+</Response>`;
+}
+
 export function buildVoiceResultXml(received: boolean): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
