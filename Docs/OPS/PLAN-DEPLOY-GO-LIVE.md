@@ -379,3 +379,23 @@ Ejecutado con backup previo, rollback identificado y smoke posterior.
   del outbox (su in-app ya está entregado).
 - Entrega privada de `ops-readonly-token.txt` e `impresos-admin-key.txt` al vigía/Marco;
   no commitear valores.
+
+## Deploy 2026-12-26 (tarde) — acceso de negocio, OTP y distancia inicial
+
+Commit `67c8e891` (push a `origin/main`).
+
+- **Admin (Railway):** `rabbitty-admin`, deployment
+  `bf8df37e-95da-40c2-a0c8-7b4b8fcc6266`, estado Online; `/api/health?strict=1`
+  200 core+restaurant OK. Fix de `lat/lng` ausentes en
+  `/api/internal/reads?kind=bunz`: sin coordenadas el label queda `Cerca` (antes
+  `11599.7 km`); con coordenadas reales calcula km.
+- **App (Vercel):** `dpl_5xMGesVQKphwGPM4wEMEZEJ7dMoq`, alias `app.rabbitty.me`,
+  health `commit:"67c8e89"` OK, smoke OK. Rollback anterior:
+  `dpl_4qEvTzLRwyL7NUt3YjWxwoDZGaRY`.
+- `/business` sin sesión redirige a `/business/login` (verificado con Playwright:
+  título “Acceso de negocio” y selector de canal para correo); en nativo sigue
+  bloqueado por el layout de `/business` (Apple 2.1/3.1.1).
+- OTP: onboarding usa `data.message`; `otp/send` busca Telegram por correo;
+  WhatsApp no se ofrece (sin proveedor configurado).
+- Pendiente de pruebas físicas: envío real de OTP por cada canal con usuario de
+  prueba y captura en dispositivo nativo.
