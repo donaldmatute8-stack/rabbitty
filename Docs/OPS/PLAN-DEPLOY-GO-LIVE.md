@@ -399,3 +399,20 @@ Commit `67c8e891` (push a `origin/main`).
   WhatsApp no se ofrece (sin proveedor configurado).
 - Pendiente de pruebas físicas: envío real de OTP por cada canal con usuario de
   prueba y captura en dispositivo nativo.
+
+## Deploy 2026-12-26 (noche) — Bunzy omnicanal, WhatsApp, plantillas, legal y SEO/GEO/AEO
+
+Commit `805c0df5` (push a `origin/main`).
+
+- **App (Vercel):** `dpl_G2SHi6sJ1m6JYP7Xh6GQF3Fg9afa`, alias `app.rabbitty.me`, health `commit:"805c0df"` OK, smoke OK. Rollback anterior: `dpl_5xMGesVQKphwGPM4wEMEZEJ7dMoq`.
+- **Landing (Vercel):** `dpl_AoUhDeQNJ94P92A1HbygkxnUGqf3`, alias `www.rabbitty.me`, `/` y `/impresos` 200. Rollback anterior: `dpl_DXxqPuUCwtDZ1qxUbKiwHqYnW6S9`.
+- **Admin (Railway):** `rabbitty-admin`, deployment `31d3b723-9382-4976-b938-163de1970955`, Online; `/api/health?strict=1` 200.
+- **Verificación post-deploy:**
+  - `/privacy`, `/privacy#terminos`, `/terms` (redirect) y `/data-deletion` → 200.
+  - `/robots.txt`, `/llms.txt`, `/sitemap.xml` → 200.
+  - Meta webhook handshake con `WHATSAPP_VERIFY_TOKEN` → 200; token incorrecto → 403.
+  - SignalWire voice webhook con `?secret=` → 200 con `<Gather>`; sin secreto → 403.
+  - `/api/bunzy/public` responde 400 sin mensaje (ruta activa).
+  - `/api/auth/otp/config` sigue `whatsapp:false` hasta cargar `WHATSAPP_ACCESS_TOKEN` y `WHATSAPP_PHONE_NUMBER_ID`.
+- **Variables aplicadas:** `WHATSAPP_APP_SECRET` (app), `NEXT_PUBLIC_WHATSAPP_NUMBER` (landing); tokens generados en `~/.local/share/rabbitty-backups/whatsapp-env.txt` (600, no commitear).
+- **Pendiente de Meta:** `WHATSAPP_ACCESS_TOKEN` (System User), `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_ACCOUNT_ID`, y configurar Voice Webhook de SignalWire + webhook de Meta.

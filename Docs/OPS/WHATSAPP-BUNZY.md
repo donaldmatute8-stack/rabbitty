@@ -118,3 +118,14 @@ La página `/data-deletion` explica la baja desde la app (Perfil → Configuraci
 - `NEXT_PUBLIC_WHATSAPP_NUMBER` creado en Vercel (landing) desde `BUNZY_NUMBER`.
 - Siguen pendientes en Vercel: `WHATSAPP_ACCESS_TOKEN` (System User), `WHATSAPP_PHONE_NUMBER_ID` y `WHATSAPP_BUSINESS_ACCOUNT_ID`.
 - `BUNZY_NUMBER_ID` del `.env` es un UUID de SignalWire (no es el Phone Number ID de Meta).
+
+## Estado desplegado (2026-12-26 noche)
+
+App `app.rabbitty.me` y landing `www.rabbitty.me` ya sirven los endpoints nuevos:
+- `https://www.rabbitty.me/privacy` (Privacy)
+- `https://www.rabbitty.me/terms` → `/privacy#terminos` (Terms)
+- `https://www.rabbitty.me/data-deletion` (User Data Deletion)
+- Webhook Meta: `https://app.rabbitty.me/api/whatsapp/webhook`
+- Voz SignalWire: URL con `?secret=` en `whatsapp-env.txt` (o sin secreto si se agrega `SIGNALWIRE_SIGNING_KEY`).
+- Webhook Meta verificado 200 con el verify token; voz respondió 200 con `<Gather>` y 403 sin secreto.
+- `whatsapp:false` en `/api/auth/otp/config` hasta agregar `WHATSAPP_ACCESS_TOKEN` y `WHATSAPP_PHONE_NUMBER_ID`.
