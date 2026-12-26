@@ -30,7 +30,7 @@ const KNOWLEDGE_BASE: KnowledgeItem[] = [
   {
     category: 'affiliates',
     keywords: ['afiliar', 'afiliado', 'afiliados', 'restaurante', 'cafeteria', 'mi negocio', 'sumar mi local', 'pos', 'terminal restaurante', 'vender con rabbitty', 'alta negocio'],
-    answer: '🏢 **Afiliar tu comercio a Rabbitty:**\n\n• Premia el consumo de tus clientes y atrae comensales recurrentes.\n• Recibes acceso a **Rabbitty POS** (en iPad o Mac) y tu kit oficial de bienvenida con material QR para mostrador y mesas.\n• Inicia tu registro en https://rabbitty.me/affiliates o contáctanos por Telegram en **@rabbittyhub**.',
+    answer: '🏢 **Afiliar tu comercio a Rabbitty:**\n\n• Premia el consumo de tus clientes y atrae comensales recurrentes.\n• Recibes acceso a **Rabbitty POS** (en iPad o Mac) y tu kit oficial de bienvenida con material QR para mostrador y mesas.\n• Inicia tu registro en https://rabbitty.me/negocios. Si tienes dudas, escríbenos en https://rabbitty.me/support.',
   },
   {
     category: 'affiliate_admin',
@@ -104,6 +104,40 @@ export async function POST(req: Request) {
     }
 
     const clean = query.toLowerCase().trim();
+
+    // 0. Fuente única: Bunzy de la app (canonical + RAG + FAQs). Si el servicio
+    //    no responde, cae al conocimiento local para no dejar la landing sin chat.
+    const appUrl = (
+      process.env.RABBITTY_APP_URL ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      'https://app.rabbitty.me'
+    ).replace(/\/+$/, '');
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15_000);
+      const proxyRes = await fetch(`${appUrl}/api/bunzy/public`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(ip && ip !== 'unknown' ? { 'x-forwarded-for': ip } : {}),
+        },
+        body: JSON.stringify({ message: query }),
+        signal: controller.signal,
+        cache: 'no-store',
+      });
+      clearTimeout(timer);
+      const proxyData = (await proxyRes.json().catch(() => null)) as
+        | { success?: boolean; reply?: string; source?: string }
+        | null;
+      if (proxyRes.ok && proxyData?.success && typeof proxyData.reply === 'string' && proxyData.reply.trim()) {
+        return NextResponse.json({
+          reply: proxyData.reply,
+          source: proxyData.source || 'bunzy_canonical',
+        });
+      }
+    } catch {
+      // Fallback local más abajo.
+    }
 
     // 1. Scoring semántico / ponderado por palabras clave
     let bestMatch: KnowledgeItem | null = null;

@@ -6,6 +6,7 @@ type BusinessRow = typeof ownedBusinesses.$inferSelect;
 type MessageRow = typeof messages.$inferSelect;
 import { isBusinessOpen } from '@/lib/chat';
 import { SUPPORT_KNOWLEDGE, matchFaq } from './support-content';
+import { BUNZY_PUBLIC_LINKS, buildBunzyChannelPrompt, type BunzyChannel } from '@rabbitty/api/services/bunzyCanonical';
 import { buildNicheCatalogPrompt } from './niche-catalog';
 
 // RAG Fase 0 (Bunzy Supreme): búsqueda semántica con citas sobre knowledgeChunks
@@ -87,6 +88,8 @@ export interface BunzyInput {
   content: string;
   lat?: number | null;
   lng?: number | null;
+  /** Canal de origen: misma verdad, comportamiento propio (app vs WhatsApp). */
+  channel?: 'app' | 'whatsapp';
 }
 
 const STOPWORDS = new Set([
@@ -315,7 +318,14 @@ async function loadContext(input: BunzyInput): Promise<BunzyContext> {
   };
 }
 
-function buildSystemPrompt(ctx: BunzyContext, lat?: number | null, lng?: number | null): string {  const userLine = ctx.user
+function buildSystemPrompt(
+  ctx: BunzyContext,
+  lat?: number | null,
+  lng?: number | null,
+  channel: 'app' | 'whatsapp' = 'app',
+): string {
+  const channelKey: BunzyChannel = channel === 'whatsapp' ? 'whatsapp_rabbitter' : 'app_rabbitter';
+  const userLine = ctx.user
     ? `DATOS DEL USUARIO: se llama ${ctx.user.firstName || 'Rabbitter'}, tiene ${ctx.user.balance} bunz disponibles, ${ctx.user.hops} hops${ctx.user.levelName ? `, nivel "${ctx.user.levelName}" (x${ctx.user.multiplier} bunz)` : ''}.`
     : 'DATOS DEL USUARIO: no disponibles.';
 
@@ -324,8 +334,9 @@ function buildSystemPrompt(ctx: BunzyContext, lat?: number | null, lng?: number 
       ? 'El usuario compartió su ubicación; prioriza negocios más cercanos.'
       : 'El usuario no compartió ubicación; no inventes distancias.';
 
-  return `Eres Bunzy 🐰, el concierge oficial, hiperconectado y carismático de Rabbitty.
-Tu misión es guiar al usuario a los mejores lugares (cafés, restaurantes, bares, fitness), ayudar a reservar, a pedir por ti o dar contacto, y explicar cómo acumular bunz.
+  return `${buildBunzyChannelPrompt(channelKey)}
+
+Tu misión como concierge es guiar al usuario a los mejores lugares (cafés, restaurantes, bares, fitness), ayudar a reservar, a pedir por ti o dar contacto, y explicar cómo acumular bunz.
 Hablas con un tono mexicano moderno, amigable, fresco y directo ("¡Qué onda!", "¡De lujo!"). Siempre escribe "bunz" en minúsculas.
 ${userLine}
 ${locationLine}
@@ -632,6 +643,7 @@ async function runOpenAI(
   history: ChatMessage[],
   lat?: number | null,
   lng?: number | null,
+  channel: 'app' | 'whatsapp' = 'app',
 ): Promise<string | null> {
   const OpenAI = (await import('openai')).default;
   const openai = new OpenAI({
@@ -693,7 +705,7 @@ async function runOpenAI(
   ];
 
   const conversationMessages: import('openai/resources/chat/completions').ChatCompletionMessageParam[] = [
-    { role: 'system', content: buildSystemPrompt(ctx, lat, lng) },
+    { role: 'system', content: buildSystemPrompt(ctx, lat, lng, channel) },
     ...history,
   ];
 
@@ -773,6 +785,7 @@ async function runOllama(
   history: ChatMessage[],
   lat?: number | null,
   lng?: number | null,
+  channel: 'app' | 'whatsapp' = 'app',
 ): Promise<string | null> {
   const OLLAMA_URL = process.env.OLLAMA_API_URL;
   if (!OLLAMA_URL) return null;
@@ -788,7 +801,7 @@ async function runOllama(
       },
       body: JSON.stringify({
         model: process.env.OLLAMA_MODEL || 'qwen2.5:7b',
-        messages: [{ role: 'system', content: buildSystemPrompt(ctx, lat, lng) }, ...history],
+        messages: [{ role: 'system', content: buildSystemPrompt(ctx, lat, lng, channel) }, ...history],
         stream: false,
       }),
       signal: controller.signal,
@@ -1019,12 +1032,12 @@ export async function generateBunzyReply(input: BunzyInput): Promise<BunzyReply>
   let text: string | null = null;
   if (process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY !== 'dummy_key_for_build') {
     try {
-      text = await runOpenAI(input.content, ctx, history, input.lat, input.lng);
+      text = await runOpenAI(input.content, ctx, history, input.lat, input.lng, input.channel || 'app');
     } catch (err) {
       console.error('[Bunzy OpenAI Error]:', err);
     }
   }
-  if (!text) text = await runOllama(ctx, history, input.lat, input.lng);
+  if (!text) text = await runOllama(ctx, history, input.lat, input.lng, input.channel || 'app');
   const fallback = heuristicReply(input.content, ctx, input.lat, input.lng);
   if (!text) return fallback;
 
@@ -1040,5 +1053,135 @@ export async function generateBunzyReply(input: BunzyInput): Promise<BunzyReply>
     suggestions,
     options: fallback.options,
     orderDraft: fallback.orderDraft,
+  };
+}
+
+export interface BunzyGuestInput {
+  content: string;
+  channel?: 'whatsapp' | 'landing';
+  /** Si existe, se usa el historial de la conversación (lead de WhatsApp). */
+  conversationId?: string | null;
+}
+
+/**
+ * Bunzy para quien aún no tiene cuenta Rabbitty (lead de WhatsApp / soporte
+ * público de la landing). Usa la misma identidad canónica, FAQs y RAG, pero
+ * sin datos de cuenta ni acciones in-app; su objetivo es orientar y convertir
+ * con enlaces oficiales.
+ */
+export async function generateBunzyGuestReply(
+  input: BunzyGuestInput,
+): Promise<{ content: string; suggestions: string[] }> {
+  const channelKey: BunzyChannel = input.channel === 'landing' ? 'landing_support' : 'whatsapp_lead';
+  const content = input.content.trim();
+  if (!content) {
+    return { content: '🐰 ¿En qué te ayudo con Rabbitty?', suggestions: ['¿Qué son los Bunz?', 'Quiero afiliar mi negocio', 'Descargar app'] };
+  }
+
+  const history: ChatMessage[] = input.conversationId
+    ? await loadHistory(input.conversationId)
+    : [];
+  const messages: ChatMessage[] =
+    history.length > 0 && history[history.length - 1].role === 'user'
+      ? history
+      : [...history, { role: 'user', content }];
+
+  let kbContext = '';
+  try {
+    const hits = await searchKnowledge(content, { limit: 3 });
+    if (hits.length > 0) {
+      kbContext = `\n\nCONOCIMIENTO OFICIAL RECUPERADO (RAG — úsalo antes que tu memoria, cita la fuente):\n${hits
+        .map((h) => `· [Fuente: ${h.sourceType} ${h.sourceId} · relevancia ${(h.score * 100).toFixed(0)}%] ${h.content}`)
+        .join('\n')}`;
+    }
+  } catch {
+    /* sin RAG */
+  }
+
+  const faq = matchFaq(content);
+  const system = `${buildBunzyChannelPrompt(channelKey)}
+
+CONOCIMIENTO OFICIAL DE RABBITTY:
+${SUPPORT_KNOWLEDGE}${faq ? `\n\nFAQ RELACIONADA:\nP: ${faq.q}\nR: ${faq.a}` : ''}${kbContext}
+
+REGLAS DE RESPUESTA:
+- Responde en español, máximo ~120 palabras, texto plano (en WhatsApp usa *negrita* simple; nada de tablas).
+- No inventes precios, montos, fechas, saldos ni negocios. Si no sabes, comparte ${BUNZY_PUBLIC_LINKS.support}.
+- Cierra con un solo CTA claro y correcto según la intención: descargar app (${BUNZY_PUBLIC_LINKS.download}), afiliar negocio (${BUNZY_PUBLIC_LINKS.businessOnboarding}) o soporte (${BUNZY_PUBLIC_LINKS.support}).
+- Si la persona dice que ya tiene cuenta o pregunta por su saldo/datos, pídele iniciar sesión en ${BUNZY_PUBLIC_LINKS.app} con su mismo número; nunca inventes datos de cuenta.`;
+
+  const openAiKey = process.env.OPENAI_API_KEY;
+  if (openAiKey && openAiKey !== 'dummy_key_for_build') {
+    try {
+      const OpenAI = (await import('openai')).default;
+      const openai = new OpenAI({
+        apiKey: openAiKey,
+        timeout: Number(process.env.OPENAI_TIMEOUT_MS) || 15000,
+        maxRetries: 1,
+      });
+      const completion = await openai.chat.completions.create({
+        model: 'gpt-4o-mini',
+        messages: [
+          { role: 'system', content: system },
+          ...messages.map((m) => ({ role: m.role, content: m.content })),
+        ],
+        max_tokens: 320,
+        temperature: 0.6,
+      });
+      const text = completion.choices[0]?.message?.content?.trim();
+      if (text) {
+        return { content: text, suggestions: ['Descargar app', 'Afiliar mi negocio', 'Hablar con soporte'] };
+      }
+    } catch (err) {
+      console.error('[BunzyGuest OpenAI Error]:', err);
+    }
+  }
+
+  const ollamaUrl = process.env.OLLAMA_API_URL;
+  if (ollamaUrl) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), Number(process.env.OLLAMA_TIMEOUT_MS) || 20000);
+      const res = await fetch(ollamaUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(process.env.OLLAMA_API_KEY ? { Authorization: `Bearer ${process.env.OLLAMA_API_KEY}` } : {}),
+        },
+        body: JSON.stringify({
+          model: process.env.OLLAMA_MODEL || 'qwen2.5:7b',
+          messages: [{ role: 'system', content: system }, ...messages],
+          stream: false,
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+      if (res.ok) {
+        const data = (await res.json()) as { message?: { content?: string } };
+        const text = data.message?.content?.trim();
+        if (text) {
+          return { content: text, suggestions: ['Descargar app', 'Afiliar mi negocio', 'Hablar con soporte'] };
+        }
+      }
+    } catch {
+      /* fallback estático */
+    }
+  }
+
+  if (faq) {
+    return {
+      content: `🐰 ${faq.q}\n\n${faq.a}\n\nDescarga Rabbitty en ${BUNZY_PUBLIC_LINKS.download} o afilia tu negocio en ${BUNZY_PUBLIC_LINKS.businessOnboarding}.`,
+      suggestions: ['Descargar app', 'Afiliar mi negocio', 'Hablar con soporte'],
+    };
+  }
+
+  return {
+    content:
+      `🐰 ¡Hola! Soy Bunzy, el asistente oficial de Rabbitty.\n\n` +
+      `En Rabbitty ganas *Bunz* (puntos de lealtad, no dinero) cuando consumes en negocios afiliados y los canjeas en la red.\n` +
+      `📲 Descarga la app e inicia sesión con tu número: ${BUNZY_PUBLIC_LINKS.download}\n` +
+      `🏪 ¿Tienes un negocio? Afílialo aquí: ${BUNZY_PUBLIC_LINKS.businessOnboarding}\n` +
+      `💬 ¿Dudas? ${BUNZY_PUBLIC_LINKS.support}`,
+    suggestions: ['¿Qué son los Bunz?', 'Quiero afiliar mi negocio', 'Descargar app'],
   };
 }

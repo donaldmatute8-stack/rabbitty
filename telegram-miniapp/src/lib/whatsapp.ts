@@ -160,6 +160,62 @@ export async function sendWhatsAppText(opts: {
  * OTP por WhatsApp: requiere una plantilla de categoría AUTHENTICATION aprobada.
  * El código va dos veces (body + botón copy_code, que Meta expone como sub_type url).
  */
+/** Envía cualquier plantilla aprobada (UTILITY / MARKETING) con parámetros de body. */
+export async function sendWhatsAppTemplate(opts: {
+  to: string;
+  name: string;
+  language?: string;
+  bodyParams?: string[];
+  headerParams?: string[];
+  buttonUrlSuffix?: string;
+  buttonIndex?: string;
+  phoneNumberId?: string | null;
+}): Promise<WhatsAppSendResult> {
+  const to = normalizeWhatsAppPhone(opts.to);
+  const name = (opts.name || '').trim();
+  if (!to || !name) return { ok: false, error: 'invalid_whatsapp_template' };
+  if (!isWhatsAppConfigured()) return { ok: false, error: 'whatsapp_not_configured' };
+
+  const components: Array<Record<string, unknown>> = [];
+  if (opts.headerParams?.length) {
+    components.push({
+      type: 'header',
+      parameters: opts.headerParams.map((text) => ({ type: 'text', text })),
+    });
+  }
+  if (opts.bodyParams?.length) {
+    components.push({
+      type: 'body',
+      parameters: opts.bodyParams.map((text) => ({ type: 'text', text })),
+    });
+  }
+  if (opts.buttonUrlSuffix !== undefined) {
+    components.push({
+      type: 'button',
+      sub_type: 'url',
+      index: opts.buttonIndex || '0',
+      parameters: [{ type: 'text', text: opts.buttonUrlSuffix }],
+    });
+  }
+
+  return graphSend(
+    {
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to,
+      type: 'template',
+      template: {
+        name,
+        language: {
+          code: (opts.language || process.env.WHATSAPP_OTP_TEMPLATE_LANG || 'es_MX').trim(),
+        },
+        ...(components.length > 0 ? { components } : {}),
+      },
+    },
+    opts.phoneNumberId,
+  );
+}
+
 export async function sendWhatsAppOtp(opts: {
   to: string;
   code: string;

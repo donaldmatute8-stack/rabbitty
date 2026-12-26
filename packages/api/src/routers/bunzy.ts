@@ -2,6 +2,7 @@ import { z } from "zod";
 import { router, protectedProcedure, resolveBranchId } from "../trpc";
 import { SUPPORT_PLAYBOOK } from "../services/supportThread";
 import { BUNZY_SYSTEM_DIRECTORY } from "../services/bunzySystemDirectory";
+import { buildBunzyChannelPrompt } from "../services/bunzyCanonical";
 import { TRPCError } from "@trpc/server";
 import { ollamaEndpoint, ollamaHeaders } from "../services/ollama";
 import {
@@ -378,6 +379,8 @@ export const bunzyRouter = router({
 
       // ─── 2. SYSTEM PROMPT CON IDENTITY Y REGLAS DE NEGOCIO ───────────────
       const systemPrompt = `
+${buildBunzyChannelPrompt("admin_affiliate")}
+
 Eres Bunzy 🐰, el Co-Pilot e Inteligencia Estratégica oficial de Rabbitty para restaurantes y comercios.
 Modo actual: ${input.mode}.
 Tono: Profesional, fresco, mexicano, directo y altamente resolutivo.

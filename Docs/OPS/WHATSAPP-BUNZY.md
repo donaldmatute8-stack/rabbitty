@@ -86,3 +86,20 @@ Seguridad/identidad:
 - OTP por WhatsApp llega como plantilla y el código verifica en `/api/auth/otp/verify` (mismo flujo de siempre).
 
 > Nota: WhatsApp Cloud API tiene su esquema de precios por conversación/plantilla de Meta; no asumir costo cero. Este canal evita el costo por SMS directo y el enrutamiento por carrier, pero la tarifa vigente de Meta debe revisarse antes de escalar.
+
+## Plantillas, embudos y canales (actualizado)
+
+Ver `Docs/OPS/WHATSAPP-TEMPLATES-Y-FUNNELES.md` para catálogo de plantillas fuera de 24 h,
+embudos landing/WhatsApp y SEO/GEO/AEO; y `Docs/OPS/BUNZY-OMNICANAL.md` para la fuente
+única de Bunzy por canal.
+
+## Variables ya configuradas en Vercel (2026-12-26)
+
+- `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_VOICE_WEBHOOK_SECRET`, `WHATSAPP_API_VERSION=v23.0`,
+  `WHATSAPP_OTP_TEMPLATE_NAME=rabbitty_otp`, `WHATSAPP_OTP_TEMPLATE_LANG=es_MX` y
+  `WHATSAPP_OTP_TEMPLATE_BUTTON=1` quedaron creadas en producción y preview.
+- El valor de los tokens generados y la URL de voz con `?secret=` están en
+  `~/.local/share/rabbitty-backups/whatsapp-env.txt` (modo 600, no commitear).
+- Faltan las credenciales de Meta: `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`,
+  `WHATSAPP_BUSINESS_ACCOUNT_ID` y `WHATSAPP_APP_SECRET`. Hasta entonces
+  `/api/auth/otp/config` sigue devolviendo `whatsapp:false`.

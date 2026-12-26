@@ -92,7 +92,19 @@ const EXTENDED_FAQS = [
   },
 ];
 
+const FAQ_JSON_LD = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: EXTENDED_FAQS.map((faq) => ({
+    '@type': 'Question',
+    name: faq.q,
+    acceptedAnswer: { '@type': 'Answer', text: faq.a },
+  })),
+};
+
 export default function SupportPage() {
+  const whatsappRaw = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '';
+  const whatsappNumber = whatsappRaw && whatsappRaw !== '5213312345678' ? whatsappRaw : '';
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: '1',
@@ -249,6 +261,10 @@ export default function SupportPage() {
 
   return (
     <div className="min-h-screen bg-[#07070F] text-white selection:bg-[#E91E63] selection:text-white">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(FAQ_JSON_LD) }}
+      />
       {/* Background Glows */}
       <div className="fixed top-0 left-1/4 w-96 h-96 bg-[#E91E63]/10 rounded-full blur-[140px] pointer-events-none" />
       <div className="fixed bottom-10 right-1/4 w-96 h-96 bg-[#9C27B0]/10 rounded-full blur-[140px] pointer-events-none" />
@@ -316,6 +332,29 @@ export default function SupportPage() {
                   <span>Chatear en @rabbittyhub</span>
                 </a>
               </div>
+
+              {/* WhatsApp Support (solo aparece cuando hay número configurado) */}
+              {whatsappNumber && (
+                <div className="p-6 rounded-3xl bg-[#101018] border border-[#25D366]/30 hover:border-[#25D366]/60 transition-colors flex flex-col justify-between">
+                  <div>
+                    <div className="w-10 h-10 rounded-2xl bg-[#25D366]/15 text-[#25D366] flex items-center justify-center mb-4">
+                      <SendHorizontal size={22} />
+                    </div>
+                    <h3 className="text-base font-bold text-white mb-1">WhatsApp con Bunzy</h3>
+                    <p className="text-xs text-white/60 leading-relaxed mb-4">
+                      Chatea con Bunzy por WhatsApp para dudas sobre Bunz, tu cuenta o afiliar tu negocio.
+                    </p>
+                  </div>
+                  <a
+                    href={`https://wa.me/${whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent('Hola Bunzy, tengo una duda sobre Rabbitty')}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#25D366] text-black font-extrabold text-xs hover:bg-[#1fb958] transition-colors shadow-lg shadow-[#25D366]/20"
+                  >
+                    <span>Abrir WhatsApp</span>
+                  </a>
+                </div>
+              )}
 
               {/* Email Support */}
               <div className="p-6 rounded-3xl bg-[#101018] border border-white/10 hover:border-white/20 transition-colors flex flex-col justify-between">

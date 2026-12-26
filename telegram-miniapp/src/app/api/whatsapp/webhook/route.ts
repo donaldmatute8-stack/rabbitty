@@ -2,7 +2,7 @@ import { after, NextRequest, NextResponse } from 'next/server';
 import { and, eq, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { conversations, messages, users } from '@/db/schema';
-import { generateBunzyReply } from '@/lib/bunzy';
+import { generateBunzyGuestReply, generateBunzyReply } from '@/lib/bunzy';
 import {
   isWhatsAppWebhookConfigured,
   normalizeWhatsAppPhone,
@@ -56,9 +56,6 @@ type WhatsAppWebhookPayload = {
     changes?: Array<{ field?: string; value?: WhatsAppChangeValue }>;
   }>;
 };
-
-const UNKNOWN_USER_REPLY =
-  '🐰 ¡Hola! Soy Bunzy, tu concierge de Rabbitty. Aún no encuentro una cuenta vinculada a este número. Regístrate o inicia sesión en Rabbitty con este mismo número y vuelve a escribirme para ayudarte con tus bunz, comercios y recompensas. https://app.rabbitty.me';
 
 const NON_TEXT_REPLY =
   '🐰 Por ahora solo puedo leer mensajes de texto o ubicación. Escríbeme qué necesitas y con gusto te ayudo.';
@@ -163,6 +160,88 @@ async function findUserByPhone(from: string) {
   return user ?? null;
 }
 
+async function handleLeadMessage(params: {
+  from: string;
+  waMessageId: string;
+  extracted: ReturnType<typeof extractMessageContent>;
+  phoneNumberId: string | null;
+}): Promise<void> {
+  const { from, waMessageId, extracted, phoneNumberId } = params;
+  const leadId = `wa_lead:${from}`;
+  const conversation = await findOrCreateBunzyConversation(leadId);
+  if (!conversation) {
+    await sendWhatsAppText({
+      to: from,
+      body:
+        '🐰 ¡Hola! Soy Bunzy, el asistente oficial de Rabbitty. Descarga la app e inicia sesión con este mismo número: ' +
+        'https://rabbitty.me/download · ¿Tienes negocio? https://rabbitty.me/negocios',
+      phoneNumberId,
+    });
+    return;
+  }
+
+  const [leadMessage] = await db
+    .insert(messages)
+    .values({
+      conversationId: conversation.id,
+      senderId: leadId,
+      content: extracted.content,
+      type: extracted.lat != null && extracted.lng != null ? 'LOCATION' : 'TEXT',
+      metadata: {
+        channel: 'WHATSAPP',
+        lead: true,
+        waMessageId,
+        ...(extracted.lat != null && extracted.lng != null
+          ? { lat: extracted.lat, lng: extracted.lng }
+          : {}),
+      },
+      clientMessageId: `wa:${waMessageId}`,
+    })
+    .onConflictDoNothing({ target: [messages.conversationId, messages.clientMessageId] })
+    .returning();
+  if (!leadMessage) return;
+
+  await db
+    .update(conversations)
+    .set({ lastMessageAt: new Date(), updatedAt: new Date() })
+    .where(eq(conversations.id, conversation.id))
+    .catch(() => {});
+
+  let replyText: string;
+  try {
+    const reply = await generateBunzyGuestReply({
+      content: extracted.content,
+      channel: 'whatsapp',
+      conversationId: conversation.id,
+    });
+    replyText = reply.content;
+  } catch (err) {
+    console.error('[WhatsApp Webhook] guest reply error:', err instanceof Error ? err.message : err);
+    replyText =
+      '🐰 ¡Hola! Soy Bunzy de Rabbitty. Descarga la app en https://rabbitty.me/download e inicia sesión con este número, o afilia tu negocio en https://rabbitty.me/negocios.';
+  }
+
+  await db
+    .insert(messages)
+    .values({
+      conversationId: conversation.id,
+      senderId: 'bot',
+      content: replyText,
+      type: 'TEXT',
+      clientMessageId: `bot:wa:${waMessageId}`,
+    })
+    .onConflictDoNothing({ target: [messages.conversationId, messages.clientMessageId] });
+
+  await db
+    .update(conversations)
+    .set({ lastMessageAt: new Date(), updatedAt: new Date() })
+    .where(eq(conversations.id, conversation.id))
+    .catch(() => {});
+
+  const sent = await sendWhatsAppText({ to: from, body: replyText, phoneNumberId });
+  if (!sent.ok) console.error('[WhatsApp Webhook] lead reply send failed:', sent.error);
+}
+
 async function findOrCreateBunzyConversation(userId: string) {
   const existing = await db.query.conversations.findFirst({
     where: or(
@@ -217,8 +296,9 @@ async function handleInboundMessage(
   }
 
   const user = await findUserByPhone(from);
+
   if (!user) {
-    await sendWhatsAppText({ to: from, body: UNKNOWN_USER_REPLY, phoneNumberId });
+    await handleLeadMessage({ from, waMessageId, extracted, phoneNumberId });
     return;
   }
 
@@ -264,6 +344,7 @@ async function handleInboundMessage(
       content: extracted.content,
       lat: extracted.lat,
       lng: extracted.lng,
+      channel: 'whatsapp',
     });
 
     const botMetadata = reply.metadata
