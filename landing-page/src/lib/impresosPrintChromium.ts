@@ -24,9 +24,12 @@ const MM = 2.834645669;
  * Pack oficial de Chromium para @sparticuz/chromium-min.
  * Sobrescribible con `CHROMIUM_PACK_URL` si se aloja en otro CDN.
  */
+const CHROMIUM_PACK_VERSION = "v158.0.0";
 const CHROMIUM_PACK_URL =
   process.env.CHROMIUM_PACK_URL ||
-  "https://github.com/Sparticuz/chromium/releases/download/v158.0.0/chromium-v158.0.0-pack.x64.tar";
+  `https://github.com/Sparticuz/chromium/releases/download/${CHROMIUM_PACK_VERSION}/chromium-${CHROMIUM_PACK_VERSION}-pack.${
+    process.arch === "arm64" ? "arm64" : "x64"
+  }.tar`;
 
 function localChromePath(): string | null {
   const candidates = [
