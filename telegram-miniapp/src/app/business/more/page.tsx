@@ -8,6 +8,7 @@ import {
   CalendarCheck,
   ClipboardCheck,
   CreditCard,
+  ExternalLink,
   Megaphone,
   Settings,
   ShieldCheck,
@@ -83,6 +84,12 @@ export default function MorePage() {
           <ActionTile href="/business/charge" icon={CreditCard} title="Cobrar con tarjeta" subtitle="Genera un cobro Rabbitty Pay" />
         ) : null}
         <ActionTile href="/business/settings" icon={Settings} title="Ajustes del negocio" subtitle="Datos, horario, PIN y Rabbitty Pay" />
+        <ActionTile
+          href={(process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.rabbitty.me').replace(/\/$/, '')}
+          icon={ExternalLink}
+          title="Panel avanzado (Admin)"
+          subtitle="POS, cocina, inventario, empleados y configuración completa"
+        />
       </div>
     </BusinessPage>
   );

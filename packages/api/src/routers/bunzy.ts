@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { router, protectedProcedure, resolveBranchId } from "../trpc";
 import { SUPPORT_PLAYBOOK } from "../services/supportThread";
+import { BUNZY_SYSTEM_DIRECTORY } from "../services/bunzySystemDirectory";
 import { TRPCError } from "@trpc/server";
 import { ollamaEndpoint, ollamaHeaders } from "../services/ollama";
 import {
@@ -441,6 +442,8 @@ COCINA Y ESTACIONES:
 CAPACIDAD DE SOPORTE, REPORTE DE BUGS Y FEEDBACK:
 - Si el usuario reporta un problema, error técnico, fallo en pantalla o sugiere una mejora, agradécele y dile que quedó registrado en su hilo de Soporte, donde el equipo lo verá.
 - No prometas tiempos exactos ni inventes números de ticket.
+
+${BUNZY_SYSTEM_DIRECTORY}
 
 ${SUPPORT_PLAYBOOK}
 `;

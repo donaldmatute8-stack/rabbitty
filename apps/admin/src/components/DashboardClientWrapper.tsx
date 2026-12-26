@@ -29,6 +29,51 @@ const BranchContext = createContext<{
 export const useSidebar = () => useContext(SidebarContext);
 export const useBranch = () => useContext(BranchContext);
 
+/**
+ * Convierte rutas internas (/staff, /academy?guide=...) y URLs http(s) en
+ * enlaces clicables dentro de las respuestas de Bunzy. El resto queda igual.
+ */
+function BunzyLinkified({ text, onNavigate }: { text: string; onNavigate?: () => void }) {
+  const re = /(https?:\/\/[^\s)]+)|(\/[a-zA-Z][a-zA-Z0-9\-_/?=&%#]*)/g;
+  const nodes: React.ReactNode[] = [];
+  let last = 0;
+  let match: RegExpExecArray | null;
+  let key = 0;
+  while ((match = re.exec(text)) !== null) {
+    const raw = match[0];
+    const isUrl = Boolean(match[1]);
+    if (!isUrl) {
+      const prev = match.index > 0 ? text[match.index - 1] : "";
+      if (prev && !/[\s(¿¡"']/.test(prev)) continue;
+    }
+    let token = raw;
+    let trailing = "";
+    while (/[.,;:)]$/.test(token)) {
+      trailing = token.slice(-1) + trailing;
+      token = token.slice(0, -1);
+    }
+    if (!token) continue;
+    if (match.index > last) nodes.push(text.slice(last, match.index));
+    if (isUrl) {
+      nodes.push(
+        <a key={`l${key++}`} href={token} target="_blank" rel="noopener noreferrer" className="text-pink-300 underline break-all">
+          {token}
+        </a>,
+      );
+    } else {
+      nodes.push(
+        <Link key={`l${key++}`} href={token} onClick={onNavigate} className="text-pink-300 underline break-all">
+          {token}
+        </Link>,
+      );
+    }
+    if (trailing) nodes.push(trailing);
+    last = match.index + raw.length;
+  }
+  if (last < text.length) nodes.push(text.slice(last));
+  return <>{nodes.length > 0 ? nodes : text}</>;
+}
+
 export function DashboardClientWrapper({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -74,19 +119,24 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
     },
   ]);
 
-  // Acceso directo desde el POS o el menú: /?chat=support abre este drawer
-  // en la pestaña de soporte (sin redirigir a otra app ni a Telegram).
+  // Accesos directos: /?chat=support abre Soporte; /?chat=bunzy&ask=... abre
+  // el Co-Pilot con la pregunta prellenada; también acepta official/customers/notices.
+  // Se re-evalúa al cambiar de ruta para funcionar desde enlaces internos (p. ej. Academy).
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
-      if (params.get("chat") === "support") {
+      const chat = params.get("chat");
+      if (chat === "support" || chat === "bunzy" || chat === "official" || chat === "customers" || chat === "notices") {
         setChatDrawerOpen(true);
-        setDrawerTab("support");
+        setDrawerTab(chat);
+        if (chat !== "support") setActiveCustomerChat(null);
       }
+      const ask = params.get("ask");
+      if (ask) setBunzyInput(ask.slice(0, 600));
     } catch {
       /* sin window (SSR) */
     }
-  }, []);
+  }, [pathname]);
 
   const [branchId, setBranchId] = useState("b1");
   const [twoFaChecked, setTwoFaChecked] = useState(false);
@@ -741,7 +791,9 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
                                     )}
                                   </div>
                                 )}
-                                <p className="m-0 whitespace-pre-wrap">{msg.text}</p>
+                                <div className="m-0 whitespace-pre-wrap">
+                                  <BunzyLinkified text={msg.text} onNavigate={() => setChatDrawerOpen(false)} />
+                                </div>
                               </div>
                             </div>
                           ))}
@@ -802,6 +854,42 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
                               <span>✨ Rabbitty Mood Telemetría</span>
                               <span className="text-[10px] text-purple-400 font-mono">En Vivo →</span>
                             </Link>
+                          </div>
+                        </div>
+
+                        {/* Guías y documentación */}
+                        <div className="pt-3 border-t border-white/10 space-y-2">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-2">Guías y documentación:</p>
+                          <div className="grid grid-cols-2 gap-2">
+                            <Link
+                              href="/academy"
+                              onClick={() => setChatDrawerOpen(false)}
+                              className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white border border-white/10 text-xs font-bold text-center no-underline"
+                            >
+                              📘 Academy
+                            </Link>
+                            <Link
+                              href="/operations-manual"
+                              onClick={() => setChatDrawerOpen(false)}
+                              className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white border border-white/10 text-xs font-bold text-center no-underline"
+                            >
+                              🧾 Manual operativo
+                            </Link>
+                            <Link
+                              href="/academy?guide=mapa-admin"
+                              onClick={() => setChatDrawerOpen(false)}
+                              className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white border border-white/10 text-xs font-bold text-center no-underline"
+                            >
+                              🗺️ Mapa del admin
+                            </Link>
+                            <a
+                              href="https://app.rabbitty.me/support/docs"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white border border-white/10 text-xs font-bold text-center no-underline"
+                            >
+                              📚 Docs de la app
+                            </a>
                           </div>
                         </div>
                       </div>
@@ -1074,7 +1162,7 @@ export function DashboardClientWrapper({ children }: { children: React.ReactNode
                       <div className="flex items-center gap-2">
                         <input
                           type="text"
-                          placeholder="Pregúntale a Bunzy sobre tu caja, ventas o lealtad..."
+                          placeholder="Pregunta a Bunzy: caja, ventas, módulos, guías o docs..."
                           value={bunzyInput}
                           onChange={(e) => setBunzyInput(e.target.value)}
                           onKeyDown={(e) => {

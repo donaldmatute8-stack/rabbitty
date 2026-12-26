@@ -26,6 +26,18 @@ Commits locales sobre `main` (no empujados aún):
   `axios ^1.23.0`, `zod 4.6.7`, `websocket-driver 0.8.3`, `tar 8.2.1`; `cheerio`
   eliminado y `importUberEatsMenu` reescrito sin dependencias; ajustes Zod 4
   (`z.record`). `pnpm audit`: **0 high/critical**, 15 moderate, 4 low.
+- **Guías, Bunzy y Opción A (commit al cierre de esta pasada):**
+  - decisión Opción A registrada: `/business` queda móvil-first; `apps/admin`
+    conserva POS/KDS/back-office; plan aparte en `PLAN-REDISENO-ADMIN.md`
+    (post-deploy, no bloquea este lote);
+  - entrada “Panel avanzado (Admin)” en `/business/more` (usa
+    `NEXT_PUBLIC_ADMIN_URL`, fallback `https://admin.rabbitty.me`);
+  - 6 guías nuevas en Academy (31→37), buscador, deep link `?guide=`,
+    “Abrir módulo” y “Preguntar a Bunzy”; FAQ/docs de app actualizados
+    (35→38 FAQs, 24→26 docs);
+  - Bunzy recibe directorio de 74+ módulos, 37 guías y 7 docs
+    (`bunzySystemDirectory.ts`) y el drawer vuelve clicables rutas/URLs;
+  - scripts `admin-nav-check.mjs` y `guides-check.mjs`.
 
 Archivos/áreas afectadas:
 - `telegram-miniapp`: portal `/business/*`, `/api/business/*`,
@@ -40,11 +52,13 @@ Archivos/áreas afectadas:
 
 | Check | Resultado |
 |---|---|
-| Maestro iOS flujos `01`→`13` | 13/13 `rc=0` |
-| Maestro iOS flujos `14`→`16` (perfil, deseos, chat Bunzy) | 3/3 `rc=0` |
-| Suite API completa (`@rabbitty/api test`) | 48 archivos passed, 1 skipped · 383 tests passed, 4 skipped |
-| Typecheck `@rabbitty/api`, `apps/admin`, `telegram-miniapp`, `apps/pos` | OK (tras actualización de dependencias) |
+| Maestro iOS flujos `01`→`16` (suite completa) | **16/16 `rc=0`** (incluye 14 perfil, 15 deseos, 16 chat Bunzy) |
+| Suite API completa (`@rabbitty/api test`) | 49 archivos passed, 1 skipped · 388 tests passed, 4 skipped (incluye 5 tests nuevos de `bunzySystemDirectory`) |
+| Typecheck `@rabbitty/api`, `apps/admin`, `telegram-miniapp`, `apps/pos` | OK |
 | Build producción `telegram-miniapp` staging | OK |
+| Build producción `apps/admin` | OK (`next build` rc=0) |
+| `scripts/admin-nav-check.mjs` | rc=0: 70 hrefs internos sidebar + 40 Command Menu, 0 rotas; críticas `/pos`, `/kiosk`, `/comandero`, `/kitchen`, `/staff`, `/staff/shifts`, `/settings/terminals` presentes |
+| `scripts/guides-check.mjs` | rc=0: 37 guías Academy = 37 índice Bunzy, 0 rutas rotas, 0 duplicados; KB esperado 64 chunks |
 | Schema guard staging (`restaurant` y `core`) | OK, sin desajustes |
 | Portal `/business` v2 (Playwright móvil/escritorio) | 200 en rutas; guards, nav, dashboard, Clientes/Settings, ofertas, campañas, libro |
 | `scripts/portal-smoke.mjs` | rc=0, `a11yFailures: []`, 0 labels faltantes, 0 targets pequeños, minFont 12 px |
@@ -79,6 +93,18 @@ pasa. Aun así, el predeploy de `rabbitty-admin` debe correr `db:predeploy`
 7. **Agregar `OPS_READONLY_TOKEN`** en Railway `rabbitty-admin` (token dedicado
    read-only para `/api/internal/ops-status` y el vigía 24/7; no reutilizar
    `CRON_SECRET`). Ver `OPERACION-VIGIA-24-7-Y-CHECKS.md`.
+8. **Verificar `NEXT_PUBLIC_ADMIN_URL`** en el build de la app (Vercel): debe
+   apuntar a `https://admin.rabbitty.me` para que el botón “Panel avanzado
+   (Admin)” de `/business/more` abra el admin correcto (fallback ya es prod).
+9. **Re-seed del KB de Bunzy** tras desplegar la app (cambiaron FAQs/docs):
+   ```bash
+   curl -sS -X POST https://app.rabbitty.me/api/bunzy/kb \
+     -H "x-bunzy-kb-secret: $BUNZY_KB_SECRET" \
+     -H "Content-Type: application/json" \
+     -d '{"action":"seed-support"}'
+   ```
+   Debe responder `ok: true`, `seeded >= 64` chunks y certificación semántica;
+   opcional `node scripts/bunzy-rag-smoke.mjs`.
 
 ## 4. Orden de despliegue (cuando se autorice)
 
@@ -116,6 +142,13 @@ y validaciones estén listos antes del cliente web.
 - Verificar portal negocio en web con cuenta de prueba/dueño real:
   `/business`, `/business/offers`, `/business/orders`, `/business/settings` cargan;
   `rewardCapPct=40`, libros con datos reales.
+- Verificar `/business/more` muestra “Panel avanzado (Admin)” y abre
+  `https://admin.rabbitty.me` (nueva pestaña).
+- Verificar `/academy` (37 guías, buscador, `?guide=mapa-admin`),
+  `/?chat=bunzy&ask=¿Dónde doy de alta a un empleado?` abre el drawer con
+  enlaces clicables y `/?chat=support` sigue abriendo Soporte.
+- Tras el re-seed del KB de Bunzy (precondición 9), confirmar `ok: true` y que
+  `/support/faq` incluye las nuevas preguntas del Portal/Bunzy/Stripe.
 - Revisar logs de Vercel/Railway por 10–15 min (errores 500, schema, Stripe).
 - No correr flujos que cobren ni creen pedidos reales en producción sin
   autorización; para Rabbitty Pay live, usar únicamente un cobro mínimo
@@ -156,27 +189,38 @@ y validaciones estén listos antes del cliente web.
 ### Bloqueantes/decisiones que siguen abiertos para decir “listo para escalar”
 1. **Push nativo y cámara/QR físico:** quedan como pendientes/verificados por
    decisión de Marco (el scanner ya está validado desde admin y usuario
-   Rabbitter); plan y requisitos en `PLAN-PRUEBAS-FISICAS-PUSH-Y-CAMARA.md`.
+   Rabbitter); **fuera de esta etapa**. Plan y requisitos en
+   `PLAN-PRUEBAS-FISICAS-PUSH-Y-CAMARA.md`.
 2. **Rabbitty Pay producción:** llaves live ya existen; validar en deploy
    onboarding real Express, webhooks Connect productivos y un cobro live mínimo
    controlado; en iOS el gesto final “Swipe para pagar” no está automatizado.
 3. **App consumidor (automatización pendiente por device/seed):** membresías
    compra/renovación, redención real de cupones, transferencia de Bunz, ratings,
    OTP/SMS real, Android/iPad/TMA. (Deseos, referidos, historial, logros,
-   seguridad y chat Bunzy ya tienen flujo Maestro.)
+   seguridad, chat Bunzy, perfil y pago con Bunz ya tienen flujo Maestro; suite
+   01→16 en verde.)
 4. **Producción / deploy (pendiente de autorización explícita):**
    - push a GitHub y deploy admin (Railway) + app (Vercel prebuilt);
    - configurar `OPS_READONLY_TOKEN` en Railway `rabbitty-admin` y entregar al
      vigía el `HANDOFF-VIGIA-24-7.md`;
+   - confirmar `NEXT_PUBLIC_ADMIN_URL` en Vercel (botón Panel avanzado);
+   - re-seed del KB de Bunzy (`seed-support`) y verificación semántica;
    - confirmar secrets de workflows (`CRON_SECRET`, `ADMIN_APP_URL`) y que
      `CI`, `Ops Health Invariants` y `Database Backups` estén verdes;
    - aplicar email `mardelbull` → `mistaco@protonmail.com` (solo si se confirma);
-   - restaurar drill con el último dump S3 de producción en local (mismo script
+   - restore drill con el último dump S3 de producción en local (mismo script
      con `RESTORE_DUMP_FILE`);
    - smoke post-deploy y revisar logs 10–15 min.
 5. **Moderados de dependencias:** 15 moderate/4 low restantes (dev/build o
    transitivas); actualizar en sprint con regresión, sin auto-fix masivo.
 6. **Onboarding Stripe UI** del portal y equipo/sucursales si se requieren.
+7. **Rediseño de `apps/admin` (Opción A):** planificado en
+   `PLAN-REDISENO-ADMIN.md`; se ejecuta por fases **después** del deploy/Go,
+   empezando por baseline (`admin-nav-check`, typecheck, build, smoke POS) y
+   luego shell/tokens/overview; no bloquea este deploy.
+8. **Re-seed del KB de Bunzy** cada vez que cambien `FAQS`/`DOC_SECTIONS` en
+   `telegram-miniapp/src/lib/support-content.ts`; `guides-check.mjs` avala la
+   sincronización de guías del admin con Bunzy.
 
 **Veredicto:** listo para staging/demo interna y para iniciar el deploy
 controlado cuando Marco lo autorice; tras el deploy + smoke + checklist de

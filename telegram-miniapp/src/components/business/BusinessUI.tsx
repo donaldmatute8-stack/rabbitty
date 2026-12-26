@@ -67,8 +67,8 @@ export function ActionTile({
   title: string;
   subtitle?: string;
 }) {
-  return (
-    <Link href={href} className="bp-tile">
+  const content = (
+    <>
       <span className="bp-tile-icon">
         <Icon size={22} strokeWidth={2.2} />
       </span>
@@ -77,6 +77,18 @@ export function ActionTile({
         {subtitle ? <span className="bp-tile-subtitle block">{subtitle}</span> : null}
       </span>
       <span aria-hidden style={{ color: 'var(--text-muted)', fontSize: 20 }}>›</span>
+    </>
+  );
+  if (/^https?:\/\//i.test(href)) {
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" className="bp-tile">
+        {content}
+      </a>
+    );
+  }
+  return (
+    <Link href={href} className="bp-tile">
+      {content}
     </Link>
   );
 }

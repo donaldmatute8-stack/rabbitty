@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Card } from "@rabbitty/ui";
-import { BookOpen, ChevronRight, Building2, DollarSign, Monitor, Store, Award, Megaphone, Cake, QrCode, Gift, Store as StoreIcon, Salad, Truck, Receipt as ReceiptIcon, Clock, Users, Sparkles, Activity, Compass, Headphones, Flame, Ticket, Coins, KeyRound } from "lucide-react";
+import { BookOpen, ChevronRight, Building2, DollarSign, Monitor, Store, Award, Megaphone, Cake, QrCode, Gift, Store as StoreIcon, Salad, Truck, Receipt as ReceiptIcon, Clock, Users, Sparkles, Activity, Compass, Headphones, Flame, Ticket, Coins, KeyRound, Search, MessageCircle, ExternalLink, Link2 } from "lucide-react";
 
 type GuideRole = "all" | "admin" | "pos" | "marketing" | "phygital";
 
@@ -13,6 +14,8 @@ interface Guide {
   desc: string;
   role: GuideRole;
   content: string;
+  route?: string;
+  keywords?: string[];
 }
 
 const guides: Guide[] = [
@@ -636,7 +639,212 @@ Permite a tus clientes pagar su cuenta 100% con Bunz desde su App (botón "Pagar
 
 ### Y notificaciones:
 El push worker notifica a tu POS al instante cuando la cuenta fue liquidada por cualquier vía (funciona también en tu app móvil del owner).`,
-    },];
+    },
+  {
+    id: "mapa-admin",
+    icon: Compass,
+    label: "Mapa del Admin y Portal de Negocio",
+    desc: "Dónde está cada cosa: Admin completo, portal /business en el celular, Command Menu (⌘K) y Bunzy",
+    role: "all",
+    route: "/",
+    keywords: ["mapa", "inicio", "portal", "business", "navegacion", "command menu", "ayuda", "admin", "panel"],
+    content: `## Mapa del Admin y Portal de Negocio
+
+Rabbitty tiene dos superficies que se complementan:
+
+### 1) Portal de Negocio (/business) — para el día a día desde el celular
+- Es la versión sencilla y móvil-first para el dueño: dashboard, ofertas, pedidos, clientes, campañas, libro Bunz, contabilidad, reportes, configuración y más.
+- Entra desde la app o en https://app.rabbitty.me/business. En "Más opciones" encuentras el acceso "Panel avanzado (Admin)" cuando necesites configuración profunda.
+
+### 2) Admin completo (este panel) — para operar y configurar a fondo
+- **Operación En Vivo:** Dashboard (/), Cocina / KDS (/kitchen), Kiosko (/kiosk), Turnos y Reloj (/staff/shifts), Mapa de Mesas (/table-layout), Reservaciones (/reservations), Reputación (/ratings), Terminales POS (/settings/terminals), Reloj checador (/settings/checkin).
+- **Dinero & Contabilidad:** Resumen de dinero (/money), Turnos de Caja (/cash-shifts), Reportes (/reports), Cuadre & Auditoría (/reports/audit), Reembolsos (/refunds), Gastos (/expenses), Conciliaciones (/conciliaciones), Rieles de cobro (/payments), Facturación CFDI (/settings/billing).
+- **Carta & Productos:** Platillos & Menú (/menu), Tienda & Envíos (/store), Recetas (/recipes), Inventario (/inventory), Órdenes de compra (/purchases), Proveedores (/suppliers), Precios Dinámicos (/pricing), Menú Digital TV (/menu-boards).
+- **Lealtad & Membresías:** Cashback Bunz (/loyalty), Membresías (/memberships), Nichos (/niches), Catering (/catering), Guías & Academy (/academy), Ayuda & Soporte (/?chat=support), Manual Operativo (/operations-manual).
+- **Configuración:** Mi restaurante & POS (/restaurants), Mi negocio (/perfil-negocio), Pasarela & Stripe Connect (/settings?tab=payments), Personal & Roles (/staff), Impresoras (/printers), Hardware (/hardware), Sincronización POS (/restaurant-sync), Ajustes & Seguridad (/settings).
+- **Marketing Studio** (arriba del menú): campañas, mood, atmósfera, audiencias, referidos, cumpleaños y QR.
+- **God Mode** (solo God Admin con 2FA): centro de mando, tenants, economía, ecosistema y soporte.
+
+### Atajos que ahorran tiempo
+- **Command Menu:** pulsa ⌘K (Mac) o Ctrl+K (Windows) en cualquier pantalla para buscar módulos, guías y acciones.
+- **Bunzy Co-Pilot:** botón "Bunzy" en la barra superior; responde con datos vivos de tu sucursal y te da enlaces a módulos, guías y docs.
+- **POS y Kiosko:** botones directos en la barra superior. Cada dispositivo debe estar vinculado como terminal (Ajustes → Terminales).
+- **Soporte:** pestaña Soporte del drawer de Bunzy o /?chat=support; también /academy y /operations-manual.`,
+  },
+  {
+    id: "primeros-pasos",
+    icon: KeyRound,
+    label: "Primeros pasos de un negocio",
+    desc: "De cero a la primera venta y el primer corte de caja en 8 pasos, con enlaces directos",
+    role: "admin",
+    route: "/onboarding",
+    keywords: ["primeros pasos", "onboarding", "empezar", "configurar", "alta", "nuevo negocio", "checklist"],
+    content: `## Primeros pasos de un negocio
+
+Sigue este orden para dejar el negocio operando sin huecos:
+
+### 1) Perfil y datos del negocio
+- **Configuración → Mi negocio** (/perfil-negocio): nombre, "Acerca de", dirección, horario, logo, % de cashback y datos fiscales.
+- Completa la **Barra de Preparación (Readiness)** del Dashboard: te marca qué falta.
+
+### 2) Menú y productos
+- **Carta & Productos → Platillos & Menú** (/menu): categorías, productos, precios, fotos y modificadores.
+- Opcional: Recetas & Costos (/recipes), Inventario (/inventory) y Proveedores (/suppliers).
+
+### 3) Equipo y accesos
+- **Configuración → Personal & Roles** (/staff): crea empleados con nombre, correo, rol y PIN de 4 dígitos.
+- Roles: Propietario/Admin/Gerente (todo), Cajero (cobra y caja), Mesero (pedidos), Cocina (solo KDS).
+- El acceso al panel es sin contraseña (enlace mágico por correo o Telegram). Ver guía "Accesos del panel".
+
+### 4) Terminales y dispositivos
+- **Configuración → Terminales** (/settings/terminals): vincula la caja principal (/pos/link), define tipo (Caja/Comandero/KDS), gaveta y estación.
+- Imprime desde iPad solo con la app nativa Rabbitty POS (Bluetooth); en Mac/Web usa la impresora configurada en /printers o /hardware.
+
+### 5) Caja y cobros
+- **Configuración → Pasarela & Stripe Connect** (/settings?tab=payments): conecta tu cuenta bancaria para cobrar con tarjeta y recibir depósitos directos.
+- **Dinero → Turnos de Caja** (/cash-shifts): abre turno con fondo inicial y tu PIN; sin turno abierto no se cobra en efectivo.
+- Ver guía "Cobros, Rabbitty Pay y Stripe Connect".
+
+### 6) Lealtad, membresías y marketing
+- **Lealtad → Cashback Bunz** (/loyalty): define tu porcentaje de recompensa (mínimo 2%, máximo 50%).
+- **Membresías** (/memberships): crea planes y publícalos si quieres venderlos desde la app.
+- **Marketing Studio** (/marketing): campañas, audiencias, QR de mesas y automatizaciones.
+
+### 7) Primer cobro y primer corte
+- En el POS (/pos): identifica al Rabbitter (QR o teléfono), cobra en efectivo/tarjeta/Bunz y entrega ticket con QR de reclamo.
+- Al final del día: Corte X (previo), retiros permitidos y Corte Z con PIN de cajero y supervisor.
+- Revisa **Cuadre & Auditoría** (/reports/audit) y **Turnos de Caja** (/cash-shifts).
+
+### 8) Soporte y aprendizaje
+- **Guías & Academy** (/academy), **Manual Operativo** (/operations-manual) y **Ayuda & Soporte** (/?chat=support).
+- Pregunta a **Bunzy** en la barra superior o usa ⌘K para navegar.`,
+  },
+  {
+    id: "cobros-rabbitty-pay",
+    icon: Ticket,
+    label: "Cobros, Rabbitty Pay y Stripe Connect",
+    desc: "Conecta tu cuenta bancaria, cobra con tarjeta o QR en mesa y entiende tus depósitos",
+    role: "pos",
+    route: "/settings?tab=payments",
+    keywords: ["stripe", "connect", "rabbitty pay", "cobros", "tarjeta", "pagos", "payout", "deposito", "qr", "mesa", "apple pay", "google pay"],
+    content: `## Cobros, Rabbitty Pay y Stripe Connect
+
+### Conectar tu cuenta de cobro
+1. Ve a **Configuración → Pasarela & Stripe Connect** (/settings?tab=payments) o usa el botón de Bunzy "Conectar Stripe & Pagos en Mesa".
+2. Completa el onboarding de Stripe Connect (datos del negocio y cuenta bancaria/CLABE). Lo hace el dueño o un Admin.
+3. Cuando la cuenta queda habilitada (chargesEnabled y payoutsEnabled), los cobros con tarjeta se activan y el dinero se deposita directamente en tu cuenta bancaria según el calendario de Stripe.
+
+### Formas de cobrar
+- **POS con tarjeta:** en /pos elige el método Tarjeta con la terminal integrada o lectura manual; el cobro queda en la orden y en el corte de caja. En /payments ves los rieles de cobro disponibles.
+- **Rabbitty Pay (link/QR):** genera un cobro con tarjeta desde el Portal de Negocio (/business/charge en LITE) o desde el flujo de pago (/pay/...). El cliente paga con Apple Pay/Google Pay/tarjeta desde su teléfono.
+- **QR en mesa / Kiosko:** el cliente escanea el QR de la mesa o del kiosko (/kiosk), pide y paga desde su teléfono; la orden llega al POS y a cocina (KDS). En kiosko el pago se hace por Rabbitty Pay si la cuenta está conectada.
+- **Efectivo y Bunz:** disponibles en el POS aunque no tengas Stripe conectado. Los pagos con Bunz no generan cashback.
+
+### Qué revisar cada día
+- **Turnos de Caja** (/cash-shifts): movimientos y cortes de efectivo.
+- **Reportes** (/reports) y **Cuadre & Auditoría** (/reports/audit): ventas por método, IVA, diferencias.
+- **Pagos** (/payments): estado de los rieles y cobros con tarjeta.
+- Si una cuenta Stripe no está conectada o le falta verificación, los cobros con tarjeta permanecen apagados; Bunzy te lo indica en su contexto y puedes reconectar desde la misma pantalla.
+
+### Comisiones y depósitos
+- Rabbitty cobra la comisión de plataforma configurada sobre el cobro (p. ej. 1% en Rabbitty Pay) y Stripe aplica sus tarifas de procesamiento; el resto se deposita a tu cuenta Connect.
+- Los reembolsos (/refunds) se gestionan desde el admin y se reflejan en el corte y en la pasarela.
+- No prometas depósitos instantáneos: el tiempo depende de Stripe y de la verificación de tu cuenta.`,
+  },
+  {
+    id: "facturacion-cfdi",
+    icon: ReceiptIcon,
+    label: "Facturación CFDI con tu PAC",
+    desc: "Conecta tu propio PAC, timbra desde el POS y entiende qué cubre (y qué no) Rabbitty",
+    role: "admin",
+    route: "/settings/billing",
+    keywords: ["cfdi", "factura", "facturacion", "sat", "pac", "timbrar", "rfc", "fiscal"],
+    content: `## Facturación CFDI con tu PAC
+
+### Cómo funciona (estado real)
+- Cada negocio conecta **su propia cuenta de PAC** (Proveedor Autorizado de Certificación) en **Configuración → Facturación CFDI** (/settings/billing).
+- Tú pagas los timbres directamente a tu proveedor. Rabbitty **no cobra timbres ni timbra con su certificado**.
+- Si no has conectado tu PAC, la facturación está **APAGADA**: las solicitudes se rechazan con un mensaje claro y no se generan comprobantes simulados.
+
+### Pasos para activarla
+1. Ten a la mano tu RFC, razón social, régimen fiscal, código postal y credenciales de tu PAC (usuario/contraseña o token, según el proveedor).
+2. Entra a /settings/billing y captura las credenciales. Se guardan cifradas y no se muestran de nuevo en texto plano.
+3. Configura tus datos fiscales en **Mi negocio** (/perfil-negocio → pestaña Sucursal) para que salgan correctos en el comprobante.
+4. Haz una factura de prueba desde el POS o desde el flujo de facturación y verifica que el timbre y el XML/PDF se generen.
+
+### Facturas y notas
+- Revisa tus comprobantes emitidos y solicitudes en **Facturación CFDI** (/settings/billing) y en **Facturas** (/invoices).
+- Si un cliente pide factura después de la compra, puede solicitarse desde el ticket/orden según el flujo del POS; verifica que el PAC esté conectado antes de prometerla.
+- Para cancelaciones o ajustes usa el flujo de facturación; no edites datos fiscales de una factura ya timbrada.
+
+### Qué NO hace Rabbitty
+- No es tu contador ni tu PAC: no emite asesoría fiscal ni timbra sin tus credenciales.
+- No incluye facturación "de regalo": sin PAC configurado no hay cfdi.`,
+  },
+  {
+    id: "conciliaciones-bunz",
+    icon: Coins,
+    label: "Conciliaciones y libro Bunz",
+    desc: "Revisa Bunz otorgados y canjeados, corrige diferencias y entiende tu libro contable",
+    role: "admin",
+    route: "/conciliaciones",
+    keywords: ["conciliacion", "conciliaciones", "ledger", "libro", "bunz", "ajuste", "diferencia", "auditoria", "obligaciones"],
+    content: `## Conciliaciones y libro Bunz
+
+### Qué es el libro Bunz (ledger)
+- Cada emisión (EARN) y canje (SPEND) de Bunz queda en asientos contables auditables con su referencia de orden.
+- En el Portal de Negocio (/business/ledger) y en el admin puedes revisar el libro y detectar huecos o diferencias.
+- La capacidad/recompensa máxima está acotada por el tope del sistema (BUNZ_MAX_PCT, 40%): las tasas de recompensa o campañas no pueden superarlo.
+
+### Conciliación de Bunz (cuando algo no cuadra)
+1. **Detecta:** una orden cobrada sin Bunz acreditados, o Bunz acreditados de menos.
+2. **Revisa en el admin:** **Dinero → Conciliaciones** (/conciliaciones) o el libro del negocio (/business/ledger); localiza la orden y el monto esperado vs acreditado.
+3. **Propone el ajuste:** el negocio revisa y decide; queda el registro de quién, cuándo y cuánto.
+4. **Autorización Rabbitty:** el equipo autoriza la entrega. Los Bunz se acreditan con la misma llave de la orden original, así que **nunca se duplican**.
+5. **Aviso al cliente:** al rabbitter le llega la notificación de Bunz actualizados y el movimiento se refleja en su billetera.
+
+### Buenas prácticas
+- No prometas Bunz "por venir" ni los regales fuera del flujo: solo se emiten por consumo pagado, campañas aprobadas o bonos con pozo.
+- Registra ajustes por el flujo de conciliación, no por transferencias manuales sin trazabilidad.
+- Revisa **Obligaciones** y el **libro** semanalmente; ante dudas abre un ticket en **Soporte** (/?chat=support) con folio de orden y monto.
+- Para el detalle de reglas de capacidad y recuperación, consulta la guía "Capacidad y recuperación".`,
+  },
+  {
+    id: "bunzy-copilot",
+    icon: Sparkles,
+    label: "Bunzy Co-Pilot y ayuda",
+    desc: "Pregúntale a Bunzy con datos vivos, recibe enlaces a módulos, guías y docs, y llega a soporte",
+    role: "all",
+    route: "/?chat=bunzy",
+    keywords: ["bunzy", "copilot", "ayuda", "soporte", "guias", "docs", "preguntas", "asistente", "ia"],
+    content: `## Bunzy Co-Pilot y ayuda
+
+### Qué es
+Bunzy es el Co-Pilot del Admin. Se abre con el botón **Bunzy** de la barra superior y está conectado a datos vivos de tu sucursal: estado de caja, ventas recientes, Stripe Connect, saldo y recompensa Bunz.
+
+### Qué puedes preguntarle
+- **Operación:** "¿Cómo está mi caja?", "¿Cuántas ventas llevo hoy?", "¿Cómo cierro el turno?".
+- **Dónde está algo:** "¿Dónde doy de alta a un empleado?", "¿Dónde veo el cuadre?", "¿Cómo concilio Bunz?".
+- **Guías y docs:** pídele la guía o el enlace y te responde con el módulo (/staff, /reports/audit, /academy?guide=...) o la documentación correspondiente.
+- **Campañas:** puede proponer una campaña; **tú revisas y confirmas** antes de aplicarla. Nunca mueve saldos ni cobra por su cuenta.
+
+### Cómo pedirle mejor
+1. Menciona el módulo o el problema concreto ("POS no imprime en iPad", "quiero cambiar mi % de cashback").
+2. Si es un error o mejora, Bunzy lo registra en tu hilo de **Soporte** (pestaña Soporte del mismo drawer o /?chat=support).
+3. Revisa las pestañas del drawer: **Co-Pilot**, **Bunzy** (canal oficial), **Clientes**, **Soporte** y **Avisos**.
+
+### Enlaces útiles
+- **Guías interactivas:** /academy (búscalas o abre una directo con /academy?guide=empleados-roles).
+- **Manual operativo y caja:** /operations-manual (imprimible).
+- **Documentación para clientes:** https://app.rabbitty.me/support/docs y https://app.rabbitty.me/support/faq.
+- **Soporte humano:** hilo 1:1 en tu negocio; incluye negocio, sucursal, pantalla y mensaje de error.
+
+### Límites
+- Bunzy no es asesor fiscal/contable vinculante y no sustituye el soporte humano.
+- No compartas contraseñas, llaves ni datos sensibles en el chat.
+- Si Bunzy no sabe algo, abre Soporte; no inventa montos ni fechas.`,
+  },
+];
 
 const ROLES: { key: GuideRole; label: string }[] = [
   { key: "all", label: "Todas" },
@@ -653,48 +861,153 @@ const ROLE_BADGES: Record<string, { label: string; color: string }> = {
   marketing: { label: "Marketing", color: "text-purple-400 bg-purple-500/10 border-purple-500/20" },
 };
 
+// Módulo real al que lleva cada guía (el botón "Abrir módulo" del lector).
+const GUIDE_ROUTES: Record<string, string> = {
+  "memberships-wishlist": "/memberships",
+  comandero: "/comandero",
+  poa: "/marketing/atmosphere",
+  "vibe-passport": "/marketing/atmosphere",
+  "sonic-room": "/marketing/atmosphere",
+  "vibe-graph": "/marketing/atmosphere",
+  catering: "/catering",
+  "dynamic-pricing": "/pricing",
+  "menu-boards": "/menu-boards",
+  "multi-store": "/restaurants",
+  "rabbit-chair": "/marketing/rabbit-chair",
+  "empleados-roles": "/staff",
+  "terminales-cajas": "/settings/terminals",
+  "accesos-admin": "/settings",
+  "pos-basics": "/pos",
+  inventory: "/inventory",
+  suppliers: "/suppliers",
+  expenses: "/expenses",
+  "staff-shifts": "/staff/shifts",
+  "qr-payments": "/payments",
+  loyalty: "/loyalty",
+  "capacity-recovery": "/settings/recovery",
+  memberships: "/memberships",
+  campaigns: "/marketing/campaigns",
+  birthdays: "/marketing/automations/birthdays",
+  referrals: "/marketing/referrals",
+  "cash-cut": "/cash-shifts",
+  "financial-reports": "/reports",
+  "kiosk-guide": "/kiosk",
+  "kds-kitchen": "/kitchen",
+  customers: "/marketing/audiences",
+  "pagos-con-bunz": "/settings",
+};
+
 export default function AcademyPage() {
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(() => {
+    if (typeof window !== "undefined") {
+      const g = new URLSearchParams(window.location.search).get("guide");
+      if (g && guides.some((x) => x.id === g)) return g;
+    }
+    return null;
+  });
   const [roleFilter, setRoleFilter] = useState<GuideRole>(() => {
-    // Deep-link desde Marketing Studio: /academy?role=marketing|pos|admin|phygital
+    // Deep-link: /academy?role=marketing|pos|admin|phygital
     if (typeof window !== "undefined") {
       const q = new URLSearchParams(window.location.search).get("role");
       if (q && ["all", "admin", "pos", "marketing", "phygital"].includes(q)) return q as GuideRole;
     }
     return "all";
   });
+  const [query, setQuery] = useState<string>(() => {
+    if (typeof window !== "undefined") {
+      return new URLSearchParams(window.location.search).get("q") ?? "";
+    }
+    return "";
+  });
+  const [copied, setCopied] = useState(false);
 
-  const filtered = roleFilter === "all" ? guides : guides.filter((g) => g.role === roleFilter);
-  const guide = filtered.find((g) => g.id === selected);
+  const filtered = guides.filter((g) => {
+    const roleOk = roleFilter === "all" || g.role === roleFilter;
+    const q = query.trim().toLowerCase();
+    if (!q) return roleOk;
+    const haystack = [g.label, g.desc, g.id, ...(g.keywords ?? []), g.content].join(" ").toLowerCase();
+    return roleOk && haystack.includes(q);
+  });
+  const guide = guides.find((g) => g.id === selected);
+
+  const selectGuide = (id: string | null) => {
+    setSelected(id);
+    setCopied(false);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (id) url.searchParams.set("guide", id);
+      else url.searchParams.delete("guide");
+      window.history.replaceState(null, "", url.toString());
+    }
+  };
 
   if (guide) {
     const Icon = guide.icon;
     const badge = ROLE_BADGES[guide.role];
+    const route = guide.route || GUIDE_ROUTES[guide.id];
+    const copyLink = async () => {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set("guide", guide.id);
+        await navigator.clipboard.writeText(url.toString());
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1800);
+      } catch {
+        /* clipboard no disponible */
+      }
+    };
     return (
       <div className="space-y-6">
-        <button onClick={() => setSelected(null)} className="text-sm text-pink-400 hover:text-pink-300 flex items-center gap-1">
+        <button onClick={() => selectGuide(null)} className="text-sm text-pink-400 hover:text-pink-300 flex items-center gap-1">
           <ChevronRight className="h-4 w-4 rotate-180" /> Volver a guías
         </button>
         <Card className="border border-white/5 bg-white/5 p-8 backdrop-blur-md">
-          <div className="flex items-center gap-4 mb-6">
+          <div className="flex items-center gap-4 mb-5">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-pink-500/10 text-pink-400">
               <Icon className="h-7 w-7" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-2xl font-black text-white">{guide.label}</h1>
                 {badge && <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${badge.color}`}>{badge.label}</span>}
               </div>
               <p className="text-sm text-gray-400 mt-1">{guide.desc}</p>
             </div>
           </div>
+
+          <div className="flex flex-wrap items-center gap-2 mb-6">
+            {route && (
+              <Link
+                href={route}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-pink-500/30 bg-pink-500/15 px-3 py-2 text-xs font-bold text-pink-300 hover:bg-pink-500/25 transition-colors"
+              >
+                <ExternalLink className="h-3.5 w-3.5" /> Abrir módulo
+              </Link>
+            )}
+            <Link
+              href={`/?chat=bunzy&ask=${encodeURIComponent(`¿Cómo uso ${guide.label}?`)}`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-gray-200 hover:bg-white/10 transition-colors"
+            >
+              <MessageCircle className="h-3.5 w-3.5" /> Preguntar a Bunzy
+            </Link>
+            <button
+              type="button"
+              onClick={copyLink}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-gray-300 hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <Link2 className="h-3.5 w-3.5" /> {copied ? "Enlace copiado" : "Copiar enlace"}
+            </button>
+          </div>
+
           <div className="prose prose-invert max-w-none">
             {guide.content.split("\n").map((line, i) => {
               if (line.startsWith("## ")) return <h2 key={i} className="text-lg font-bold text-white mt-6 mb-3">{line.slice(3)}</h2>;
               if (line.startsWith("### ")) return <h3 key={i} className="text-base font-bold text-pink-400 mt-4 mb-2">{line.slice(4)}</h3>;
               if (line.startsWith("- **")) {
                 const parts = line.split("**:");
-                return <li key={i} className="text-sm text-gray-300 ml-4 mb-1"><strong className="text-white">{parts[0].slice(3)}</strong>{parts[1]}</li>;
+                if (parts.length > 1) {
+                  return <li key={i} className="text-sm text-gray-300 ml-4 mb-1"><strong className="text-white">{parts[0].slice(3)}</strong>{parts.slice(1).join("**:")}</li>;
+                }
               }
               if (line.startsWith("- ")) return <li key={i} className="text-sm text-gray-300 ml-4 mb-1">{line.slice(2)}</li>;
               if (line.trim() === "") return null;
@@ -718,16 +1031,27 @@ export default function AcademyPage() {
             Academy
           </h1>
           <p className="text-gray-400 mt-2 text-sm font-medium">
-            {filtered.length} guías interactivas para todas las funcionalidades de Rabbitty
+            {guides.length} guías interactivas para todas las funcionalidades de Rabbitty
           </p>
         </div>
+      </div>
+
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Buscar guías: caja, empleados, membresías, CFDI, Bunzy…"
+          aria-label="Buscar guías"
+          className="w-full rounded-2xl border border-white/10 bg-white/5 py-3 pl-10 pr-4 text-sm text-white placeholder:text-gray-500 focus:border-pink-500/40 focus:outline-none"
+        />
       </div>
 
       <div className="flex flex-wrap gap-2">
         {ROLES.map((r) => (
           <button
             key={r.key}
-            onClick={() => { setSelected(null); setRoleFilter(r.key); }}
+            onClick={() => { selectGuide(null); setRoleFilter(r.key); }}
             className={`px-4 py-2 rounded-full text-xs font-bold transition-all ${
               roleFilter === r.key
                 ? "bg-pink-500/20 text-pink-400 border border-pink-500/30"
@@ -737,6 +1061,15 @@ export default function AcademyPage() {
             {r.label}
           </button>
         ))}
+        {(query.trim() || roleFilter !== "all") && (
+          <button
+            type="button"
+            onClick={() => { setQuery(""); setRoleFilter("all"); }}
+            className="px-3 py-2 rounded-full text-xs font-bold text-gray-400 hover:text-white border border-white/10 bg-transparent cursor-pointer"
+          >
+            Limpiar filtros
+          </button>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -745,7 +1078,7 @@ export default function AcademyPage() {
           return (
             <button
               key={id}
-              onClick={() => setSelected(id)}
+              onClick={() => selectGuide(id)}
               className="group text-left"
             >
               <Card className="border border-white/5 bg-white/5 p-5 backdrop-blur-md hover:border-pink-500/30 hover:bg-white/10 transition-all h-full w-full">
@@ -767,7 +1100,7 @@ export default function AcademyPage() {
       {filtered.length === 0 && (
         <div className="text-center py-12 text-gray-500">
           <BookOpen className="h-12 w-12 mx-auto mb-3 opacity-30" />
-          <p>Sin guías para este rol.</p>
+          <p>Sin guías para esta búsqueda. Prueba con otra palabra o limpia los filtros.</p>
         </div>
       )}
     </div>

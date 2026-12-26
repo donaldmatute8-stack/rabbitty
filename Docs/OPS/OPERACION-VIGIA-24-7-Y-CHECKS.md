@@ -19,6 +19,9 @@
 | Carga smoke | **Nuevo** `scripts/load-smoke.mjs` (sin k6, solo Node) | Probado local: 20 concurrencia, 8 s, 18,658 req, 0 errores |
 | Auditoría seguridad | **Nuevo** `scripts/security-audit.mjs` | Probado; hallazgos de dependencias abajo |
 | Accesibilidad continua | **Nuevo** `scripts/portal-smoke.mjs` (a11y incluida) | Probado: `a11yFailures: []` |
+| Integridad de navegación Admin | **Nuevo** `scripts/admin-nav-check.mjs` | Probado: 70 hrefs internos + 40 comandos, 0 rutas rotas; POS/staff/terminales presentes |
+| Integridad de guías/Bunzy | **Nuevo** `scripts/guides-check.mjs` | Probado: 37 guías Academy = 37 en índice Bunzy; 0 duplicados |
+| Suite E2E app | Maestro iOS `01`→`16` | **16/16 `rc=0`** (suite completa) |
 | Auditoría de sitio estática | `scripts/audit-site` (sirve bundle read-only con Basic Auth/token) | Existe; para compartir reportes sin acceso a DB |
 
 ## 2. Resultados de los checks de esta pasada (staging/local)
@@ -81,6 +84,21 @@
   o texto <12 px; resultado actual: 0 fallos, 0 targets pequeños, minFont 12 px.
 - Recomendado correrlo antes de cada release del portal (y extenderlo cuando se rediseñe
   la app consumidor/admin).
+
+### Integridad Admin, guías y Bunzy (nuevo)
+- `node scripts/admin-nav-check.mjs` → rc=0: 70 hrefs internos del sidebar y 40
+  comandos del Command Menu resuelven a páginas reales; entradas críticas
+  (`/pos`, `/kiosk`, `/comandero`, `/kitchen`, `/staff`, `/staff/shifts`,
+  `/settings/terminals`, `/menu`, `/money`, `/reports/audit`, `/cash-shifts`,
+  `/inventory`, `/memberships`, `/loyalty`, `/academy`, `/operations-manual`)
+  presentes y accesos por rol POS/KITCHEN intactos.
+- `node scripts/guides-check.mjs` → rc=0: 37 guías Academy sincronizadas con
+  `ADMIN_GUIDE_INDEX` de Bunzy, 0 rutas rotas, 38 FAQs + 26 docs (64 chunks KB).
+- Bunzy Co-Pilot recibe `BUNZY_SYSTEM_DIRECTORY` (módulos + guías + docs) en su
+  prompt; el drawer muestra enlaces clicables y soporta
+  `/?chat=bunzy&ask=...`.
+- **Acción al deploy:** re-seed del KB de Bunzy (`seed-support`) por cambios en
+  FAQs/docs; documentado en `PLAN-DEPLOY-GO-LIVE.md`.
 
 ## 3. Accesos y llaves para tu vigía 24/7
 

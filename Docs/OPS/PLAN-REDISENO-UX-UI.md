@@ -1,7 +1,9 @@
 # Plan de rediseño UX/UI — Portal de Negocio y sistema visual
 
 > **Estado: Fases 0, 1 y 2 del PORTAL DE NEGOCIO ejecutadas (2026-12-25).
-> Rediseño visual de app consumidor/admin/landing queda como fase posterior.**
+> Decisión de Marco: Opción A — `/business` queda como portal móvil del dueño y
+> `apps/admin` se rediseña aparte, después del deploy, con su propio plan
+> (`Docs/OPS/PLAN-REDISENO-ADMIN.md`). App consumidor/landing quedan como están.**
 > Fecha: 2026-12-25. Este plan aterriza el mapa/auditoría de
 > `Docs/OPS/MAPA-PORTAL-NEGOCIO-Y-REDISENO.md`.
 > Ejecutado: `business-portal.css` + `BusinessUI`, shell responsive con sidebar
