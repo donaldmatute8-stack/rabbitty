@@ -943,7 +943,9 @@ function ImpresosContent() {
 
   useEffect(() => {
     if (!selectedBusinessId) return;
+    if (!isAuthorized) return; // no intentar persistir antes de autenticar
     if (authMode === 'temp') return; // acceso temporal: solo vista/impresión
+    if (authMode === 'admin' && !adminKey && !qrSessionId) return;
     const bunz = clampWelcomeBunz(welcomeBunz);
     if (persistTimer.current) clearTimeout(persistTimer.current);
     persistTimer.current = setTimeout(() => {
@@ -965,8 +967,7 @@ function ImpresosContent() {
         .catch(() => {});
     }, 900);
     return () => { if (persistTimer.current) clearTimeout(persistTimer.current); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [welcomeBunz, selectedBusinessId]);
+  }, [welcomeBunz, selectedBusinessId, isAuthorized, authMode, adminKey, qrSessionId]);
 
   // 🔒 Lock del selector: afiliados y accesos temporales con scope solo ven SU negocio
   const selectorLocked = authMode === 'affiliate' || (authMode === 'temp' && Boolean(tempScopeBusinessId));
