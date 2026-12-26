@@ -93,8 +93,15 @@ Siguiente nivel recomendado (cuando se publique): Search Console/Bing/IndexNow; 
 - **Pedidos/reservas/Bunz**: plantillas `order_status`, `reservation_confirmed`, `bunz_credited` listas en catálogo para siguiente fase (requieren preferencia de canal del usuario / plantilla aprobada).
 
 ### Link corto para bio / descripción de WhatsApp
-`https://www.rabbitty.me/wa/<codigo>` (ej. `https://www.rabbitty.me/wa/marco`)
+`https://www.rabbitty.me/wa/<codigo>` (códigos internos de campaña)
 
 - Registra `campaign_ref = wa:<codigo>:direct` en `qr_telemetry_events`.
 - Redirige a Bunzy con mensaje `[ref:wa_<codigo>]`.
 - Acepta además `?utm_campaign=...&utm_content=...&ref=<affiliate_slug>`.
+
+### Link general de Bunzy para perfil de WhatsApp Business
+`https://www.rabbitty.me/bunzy`
+
+- Registra `campaign_ref = wa:bunzy_profile:bunzy:profile:bunzy:profile_link` en `qr_telemetry_events`.
+- Redirige a `https://www.rabbitty.me/?utm_source=whatsapp&utm_medium=profile&utm_campaign=bunzy&utm_content=profile_link`.
+- Variantes: `?dest=app`, `?dest=download`, `?dest=negocios`.

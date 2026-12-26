@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 
-function cleanToken(value: string | null | undefined, fallback = ''): string {
+export function cleanToken(value: string | null | undefined, fallback = ''): string {
   const clean = (value || '')
     .trim()
     .toLowerCase()
@@ -21,6 +21,29 @@ function deviceType(ua: string): string {
  * Redirige a wa.me con tracking en `qr_telemetry_events`.
  * Acepta `/wa?src=...` o `/wa/<codigo>`; el código del path gana como src.
  */
+export async function logWaClick(req: NextRequest, campaignRef: string): Promise<void> {
+  if (!sql) return;
+  const ua = (req.headers.get('user-agent') || '').slice(0, 500);
+  const ip =
+    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    req.headers.get('x-real-ip') ||
+    'unknown';
+  const referrer = (req.headers.get('referer') || '').slice(0, 500);
+  try {
+    // La tabla ya existe (la crea el admin). No pedir CREATE: el rol de
+    // landing no tiene permiso de esquema y abortaría el INSERT.
+    await sql`
+      INSERT INTO qr_telemetry_events (
+        campaign_ref, device_type, user_agent, ip_address, referrer
+      ) VALUES (
+        ${campaignRef}, ${deviceType(ua)}, ${ua}, ${ip}, ${referrer}
+      )
+    `;
+  } catch (err) {
+    console.error('[WA TRACK] no se pudo registrar clic:', err instanceof Error ? err.message : err);
+  }
+}
+
 export async function redirectToBunzyWhatsApp(
   req: NextRequest,
   codeOverride?: string,
@@ -42,27 +65,7 @@ export async function redirectToBunzyWhatsApp(
   const refTag = affiliate ? `affiliate_${affiliate}` : `wa_${src}`;
   const campaignRef = `wa:${src}${campaign ? `:${campaign}` : ''}${medium ? `:${medium}` : ''}${content ? `:${content}` : ''}`;
 
-  if (sql) {
-    const ua = (req.headers.get('user-agent') || '').slice(0, 500);
-    const ip =
-      req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-      req.headers.get('x-real-ip') ||
-      'unknown';
-    const referrer = (req.headers.get('referer') || '').slice(0, 500);
-    try {
-      // La tabla ya existe (la crea el admin). No pedir CREATE: el rol de
-      // landing no tiene permiso de esquema y abortaría el INSERT.
-      await sql`
-        INSERT INTO qr_telemetry_events (
-          campaign_ref, device_type, user_agent, ip_address, referrer
-        ) VALUES (
-          ${campaignRef}, ${deviceType(ua)}, ${ua}, ${ip}, ${referrer}
-        )
-      `;
-    } catch (err) {
-      console.error('[WA TRACK] no se pudo registrar clic:', err instanceof Error ? err.message : err);
-    }
-  }
+  await logWaClick(req, campaignRef);
 
   const text = `Hola Bunzy 🐰 Vengo de ${src === 'general' ? 'Rabbitty' : src} y quiero información. [ref:${refTag}]`;
   const waUrl = `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
