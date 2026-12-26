@@ -1,6 +1,6 @@
 import { db } from '@/db';
 import { messages, ownedBusinesses, users, levels } from '@/db/schema';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, notInArray } from 'drizzle-orm';
 
 type BusinessRow = typeof ownedBusinesses.$inferSelect;
 type MessageRow = typeof messages.$inferSelect;
@@ -288,8 +288,12 @@ async function loadContext(input: BunzyInput): Promise<BunzyContext> {
   let ownedBusinessName: string | null = null;
   let ownedBusinessStatus: string | null = null;
   try {
+    // Un negocio ARCHIVED/REJECTED no valida al usuario como afiliado activo.
     const bizRow = await db.query.ownedBusinesses.findFirst({
-      where: eq(ownedBusinesses.ownerId, input.userId),
+      where: and(
+        eq(ownedBusinesses.ownerId, input.userId),
+        notInArray(ownedBusinesses.status, ['ARCHIVED', 'REJECTED']),
+      ),
       columns: { id: true, name: true, status: true },
     });
     isAdminSide = Boolean(bizRow);
@@ -336,7 +340,11 @@ function buildSystemPrompt(
   const identityBits: string[] = ['Rabbitter'];
   if (ctx.userRole === 'ADMIN') identityBits.push('God Admin/fundador de Rabbitty');
   else if (ctx.userRole === 'AFFILIATE' || ctx.isAdminSide) identityBits.push('Afiliado/negocio');
-  if (ctx.isAdminSide) {
+  const hasActiveBusinessIdentity =
+    ctx.isAdminSide === true &&
+    ctx.ownedBusinessStatus !== 'ARCHIVED' &&
+    ctx.ownedBusinessStatus !== 'REJECTED';
+  if (hasActiveBusinessIdentity) {
     identityBits.push(
       `dueño de negocio propio${ctx.ownedBusinessName ? ` "${ctx.ownedBusinessName}"` : ''}${ctx.ownedBusinessStatus ? ` (estado ${ctx.ownedBusinessStatus})` : ''}`,
     );
