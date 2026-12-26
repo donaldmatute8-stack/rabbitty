@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { trpc } from "../../../lib/trpc-client";
 import { Card, Badge, Button, Dialog, Input, Select, toast } from "@rabbitty/ui";
-import { Plus, Pencil, Trash2, Users, Shield, Crown, UtensilsCrossed, CreditCard, User, Hash } from "lucide-react";
+import { Plus, Pencil, Trash2, Users, Shield, Crown, UtensilsCrossed, CreditCard, User, Hash, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@rabbitty/ui";
 import { TeamTabs } from "../../../components/TeamTabs";
 
@@ -42,6 +42,7 @@ export default function StaffPage() {
   const [form, setForm] = useState<StaffForm>(defaultForm);
   const [delete_, setDelete] = useState<{ id: string; name: string } | null>(null);
   const [filterRole, setFilterRole] = useState<string>("ALL");
+  const [showGuide, setShowGuide] = useState(false);
 
   const openEdit = (m: NonNullable<typeof staff>[number]) => {
     setForm({ name: m.name, email: m.email, role: m.role, pinCode: "", hourlyRate: String((m as { hourlyRate?: number }).hourlyRate ?? ""), commissionPct: String((m as { commissionPct?: number }).commissionPct ?? ""), isActive: m.isActive !== false });
@@ -91,36 +92,49 @@ export default function StaffPage() {
         </div>
       </section>
 
-      {/* Cómo se opera */}
+      {/* Cómo se opera (colapsado por defecto; disponible si se requiere) */}
       <section className="adm-card adm-card-pad">
-        <div className="adm-card-header">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="adm-card-title">Cómo se opera</h2>
-            <p className="adm-card-sub">La persona se da de alta aquí; el dispositivo se vincula como terminal en Ajustes → Terminales.</p>
+            <h2 className="adm-card-title">¿Cómo se opera?</h2>
+            <p className="adm-card-sub">Guía rápida de alta de empleado, terminal y apertura de turno.</p>
           </div>
-          <div className="flex gap-2">
-            <a href="/settings/terminals" className="adm-btn">Terminales</a>
-            <a href="/academy?guide=empleados-roles" className="adm-btn">Academy</a>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowGuide((v) => !v)}
+            className="adm-btn"
+            aria-expanded={showGuide}
+          >
+            {showGuide ? "Ocultar guía" : "Ver guía"}
+            {showGuide ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </button>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-[12px]">
-          <div className="rounded-xl border p-3.5" style={{ borderColor: "var(--adm-border)", background: "var(--adm-surface-2)" }}>
-            <p className="m-0 font-bold text-white">1. Da de alta a la persona</p>
-            <p className="m-0 mt-1" style={{ color: "var(--adm-text-2)" }}>Nombre, correo, rol y un PIN de 4 dígitos. El PIN es personal: no se repite entre empleados.</p>
-          </div>
-          <div className="rounded-xl border p-3.5" style={{ borderColor: "var(--adm-border)", background: "var(--adm-surface-2)" }}>
-            <p className="m-0 font-bold text-white">2. Vincula la terminal</p>
-            <p className="m-0 mt-1" style={{ color: "var(--adm-text-2)" }}>En el dispositivo (iPad/Mac/celular) entra a <span className="font-mono">/pos/link</span> con la cuenta del negocio y ponle nombre: “Caja 1”.</p>
-          </div>
-          <div className="rounded-xl border p-3.5" style={{ borderColor: "var(--adm-border)", background: "var(--adm-surface-2)" }}>
-            <p className="m-0 font-bold text-white">3. El cajero abre turno</p>
-            <p className="m-0 mt-1" style={{ color: "var(--adm-text-2)" }}>En el POS elige su nombre y teclea su PIN. Sin turno no puede cobrar ni anular.</p>
-          </div>
-          <div className="rounded-xl border p-3.5" style={{ borderColor: "var(--adm-border)", background: "var(--adm-surface-2)" }}>
-            <p className="m-0 font-bold text-white">4. Control desde Ajustes</p>
-            <p className="m-0 mt-1" style={{ color: "var(--adm-text-2)" }}>Ajustes → Terminales: tipo (Caja/Comandero/KDS), estación, cerrar turno y revocar el dispositivo.</p>
-          </div>
+        {showGuide && (
+          <div className="mt-4 space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-[12px]">
+            <div className="rounded-xl border p-3.5" style={{ borderColor: "var(--adm-border)", background: "var(--adm-surface-2)" }}>
+              <p className="m-0 font-bold text-white">1. Da de alta a la persona</p>
+              <p className="m-0 mt-1" style={{ color: "var(--adm-text-2)" }}>Nombre, correo, rol y un PIN de 4 dígitos. El PIN es personal: no se repite entre empleados.</p>
+            </div>
+            <div className="rounded-xl border p-3.5" style={{ borderColor: "var(--adm-border)", background: "var(--adm-surface-2)" }}>
+              <p className="m-0 font-bold text-white">2. Vincula la terminal</p>
+              <p className="m-0 mt-1" style={{ color: "var(--adm-text-2)" }}>En el dispositivo (iPad/Mac/celular) entra a <span className="font-mono">/pos/link</span> con la cuenta del negocio y ponle nombre: “Caja 1”.</p>
+            </div>
+            <div className="rounded-xl border p-3.5" style={{ borderColor: "var(--adm-border)", background: "var(--adm-surface-2)" }}>
+              <p className="m-0 font-bold text-white">3. El cajero abre turno</p>
+              <p className="m-0 mt-1" style={{ color: "var(--adm-text-2)" }}>En el POS elige su nombre y teclea su PIN. Sin turno no puede cobrar ni anular.</p>
+            </div>
+            <div className="rounded-xl border p-3.5" style={{ borderColor: "var(--adm-border)", background: "var(--adm-surface-2)" }}>
+              <p className="m-0 font-bold text-white">4. Control desde Ajustes</p>
+              <p className="m-0 mt-1" style={{ color: "var(--adm-text-2)" }}>Ajustes → Terminales: tipo (Caja/Comandero/KDS), estación, cerrar turno y revocar el dispositivo.</p>
+            </div>
         </div>
+            <div className="flex flex-wrap gap-3 text-[11px] font-bold">
+              <a href="/settings/terminals" className="text-cyan-300 underline">Abrir Ajustes → Terminales</a>
+              <a href="/academy?guide=empleados-roles" className="text-cyan-300 underline">Guías y Academy</a>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Filtro por rol */}

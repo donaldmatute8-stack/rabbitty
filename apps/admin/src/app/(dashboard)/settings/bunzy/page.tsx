@@ -31,7 +31,7 @@ export default function BunzyPreferencesPage() {
   }, [prefs.data]);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5 p-6 md:p-8">
+    <div className="adm-page pb-10 max-w-3xl">
       <Link href="/settings" className="inline-flex items-center gap-1.5 text-xs font-bold text-gray-400 hover:text-white">
         <ArrowLeft size={14} /> Volver a ajustes
       </Link>

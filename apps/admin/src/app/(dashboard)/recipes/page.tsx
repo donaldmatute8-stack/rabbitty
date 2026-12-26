@@ -5,6 +5,8 @@ import { trpc } from "../../../lib/trpc-client";
 import { Button, cn, Dialog } from "@rabbitty/ui";
 import { Salad, Plus, Trash2, PieChart, Search, AlertTriangle, Layers, ArrowRight, Settings2, ChevronRight } from "lucide-react";
 
+import { CatalogTabs } from "../../../components/CatalogTabs";
+
 export default function RecipesPage() {
   const utils = trpc.useUtils();
   const { data: menuItems } = trpc.pos.getMenuItems.useQuery({});
@@ -64,10 +66,12 @@ export default function RecipesPage() {
   ) || [];
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] gap-6 pb-10">
+    <div className="adm-page pb-10">
+      <CatalogTabs />
+      <div className="flex flex-col xl:flex-row gap-6">
       
       {/* ── Left: Menu Items List ── */}
-      <div className="w-[380px] shrink-0 flex flex-col gap-4">
+      <div className="w-full xl:w-[340px] shrink-0 flex flex-col gap-4">
         <div className="rounded-[2rem] border border-white/5 bg-gray-900/60 p-6 shadow-2xl backdrop-blur-xl">
           <div className="flex items-center gap-4 mb-6">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/20 border border-indigo-500/30 text-indigo-400 shadow-[0_0_20px_rgba(99,102,241,0.2)]">
@@ -338,6 +342,7 @@ export default function RecipesPage() {
           </button>
         </div>
       </Dialog>
+      </div>
     </div>
   );
 }

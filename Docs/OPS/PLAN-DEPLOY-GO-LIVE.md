@@ -236,16 +236,24 @@ y validaciones estén listos antes del cliente web.
    - confirmar secrets de workflows (`CRON_SECRET`, `ADMIN_APP_URL`) y que
      `CI`, `Ops Health Invariants` y `Database Backups` estén verdes;
    - aplicar email `mardelbull` → `mistaco@protonmail.com` (solo si se confirma);
+   - activar Analíticas Pro en producción para todos los restaurantes:
+     `UPDATE restaurants SET "analyticsProEnabled" = true;` (ya aplicado en
+     staging; sin esto `/reports` queda en PREVIEW);
+   - limpiar reservas mock legacy en producción si existen:
+     `DELETE FROM reservations WHERE "branchId" IS NULL AND "reservationTime" IS NULL;`
+     (verificar conteo antes; en staging quedó en 0);
    - restore drill con el último dump S3 de producción en local (mismo script
      con `RESTORE_DUMP_FILE`);
    - smoke post-deploy y revisar logs 10–15 min.
 5. **Moderados de dependencias:** 15 moderate/4 low restantes (dev/build o
    transitivas); actualizar en sprint con regresión, sin auto-fix masivo.
 6. **Onboarding Stripe UI** del portal y equipo/sucursales si se requieren.
-7. **Rediseño de `apps/admin` (Opción A):** planificado en
-   `PLAN-REDISENO-ADMIN.md`; se ejecuta por fases **después** del deploy/Go,
-   empezando por baseline (`admin-nav-check`, typecheck, build, smoke POS) y
-   luego shell/tokens/overview; no bloquea este deploy.
+7. **Rediseño de `apps/admin` (Opción A):** implementado en local y validado
+   (80 páginas × 3 viewports sin issues, build admin rc=0, suite API verde,
+   `admin-nav-check` y `guides-check` rc=0); detalle en
+   `PLAN-REDISENO-ADMIN.md`. Queda la validación visual de Marco y entra en el
+   deploy cuando lo autorice (incluye migrar/activar Analíticas Pro en prod y
+   limpiar reservas mock legacy si existen).
 8. **Re-seed del KB de Bunzy** cada vez que cambien `FAQS`/`DOC_SECTIONS` en
    `telegram-miniapp/src/lib/support-content.ts`; `guides-check.mjs` avala la
    sincronización de guías del admin con Bunzy.

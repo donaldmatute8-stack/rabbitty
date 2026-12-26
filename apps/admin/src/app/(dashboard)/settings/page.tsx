@@ -483,15 +483,23 @@ export default function SettingsPage() {
 
       <nav className="adm-tabs" aria-label="Secciones de configuración">
         {[
-          { id: "general", label: "Negocio & cuenta" },
-          { id: "business", label: "Módulos & legal" },
-          { id: "payments", label: "Pagos & Stripe" },
+          { id: "general", label: "Negocio" },
+          { id: "business", label: "Módulos y legal" },
+          { id: "payments", label: "Pagos" },
           { id: "security", label: "Seguridad" },
         ].map((tab) => (
           <button
             key={tab.id}
             type="button"
-            onClick={() => setActiveTab(tab.id as any)}
+            onClick={() => {
+              setActiveTab(tab.id as any);
+              try {
+                const url = new URL(window.location.href);
+                if (tab.id === "general") url.searchParams.delete("tab");
+                else url.searchParams.set("tab", tab.id);
+                window.history.replaceState(null, "", url.toString());
+              } catch { /* noop */ }
+            }}
             className={cn("adm-tab cursor-pointer", activeTab === tab.id && "is-active")}
             aria-current={activeTab === tab.id ? "page" : undefined}
           >
@@ -511,18 +519,6 @@ export default function SettingsPage() {
       ══════════════════════════════════════════════════════════════ */}
       {activeTab === "business" && (
         <div className="space-y-8">
-          <Link
-            href="/perfil-negocio"
-            className="flex items-center justify-between rounded-2xl border border-pink-500/25 bg-pink-500/10 px-5 py-4 hover:bg-pink-500/15 transition-all"
-          >
-            <div>
-              <p className="text-sm font-black text-white">Perfil público, sucursal, POS y Bunz</p>
-              <p className="text-[11px] text-gray-400">
-                La configuración operativa vive en Mi negocio. Aquí solo ajustas módulos y documentos.
-              </p>
-            </div>
-            <span className="text-pink-300 text-xs font-bold">Abrir →</span>
-          </Link>
           <Link
             href="/settings/legal"
             className="flex items-center justify-between rounded-2xl border border-violet-500/25 bg-violet-500/10 px-5 py-4 hover:bg-violet-500/15 transition-all"
@@ -645,40 +641,6 @@ export default function SettingsPage() {
       ══════════════════════════════════════════════════════════════ */}
       {activeTab === "general" && (
         <div className="space-y-4">
-          {/* Ahora hay UN lugar canónico para el negocio; esto queda como acceso rápido */}
-          <Link
-            href="/perfil-negocio"
-            className="flex items-center gap-3 rounded-2xl border border-pink-500/30 bg-pink-500/10 px-4 py-3 no-underline hover:bg-pink-500/15 transition-colors"
-          >
-            <Store className="h-5 w-5 text-pink-400 shrink-0" />
-            <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-black text-white m-0">Configuración del negocio centralizada</p>
-              <p className="text-[11px] text-gray-400 m-0">
-                Perfil público, sucursal, operación del POS, Bunz y equipo viven ahora en <strong>Mi negocio</strong>.
-              </p>
-            </div>
-            <ChevronRight className="h-4 w-4 text-pink-300 shrink-0" />
-          </Link>
-
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { href: "/perfil-negocio", title: "Perfil & sucursal", desc: "Identidad, dirección, horarios y sucursales" },
-              { href: "/perfil-negocio?tab=pos", title: "Operación POS", desc: "Propinas, USD, Happy Hour y comandas" },
-              { href: "/perfil-negocio?tab=bunz", title: "Bunz", desc: "Aceptación, límites y catálogo" },
-              { href: "/settings?tab=payments", title: "Pagos & Stripe", desc: "Cobros, CLABE y conciliación" },
-              { href: "/settings/legal", title: "Legal & MCCE", desc: "RFC, representante y contrato" },
-            ].map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="rounded-2xl border border-white/10 bg-white/5 p-4 no-underline hover:bg-white/10 hover:border-white/20 transition-colors"
-              >
-                <p className="m-0 text-[12px] font-black text-white">{item.title}</p>
-                <p className="m-0 mt-1 text-[10.5px] leading-snug text-gray-500">{item.desc}</p>
-              </Link>
-            ))}
-          </div>
-
           <div className="grid gap-6 lg:grid-cols-2">
           {/* Cortes de Caja */}
           <Card className="p-6 border border-white/5 bg-white/5 backdrop-blur-md hover:border-white/10 transition-all duration-300 lg:col-span-2 mt-6">
@@ -1063,29 +1025,13 @@ export default function SettingsPage() {
       ══════════════════════════════════════════════════════════════ */}
       {activeTab === "payments" && (
         <div className="space-y-6">
-          {/* Encabezado único: Stripe Connect y Mercado Pago viven en la MISMA
-              sección de cobros para que el afiliado los configure juntos. */}
-          <div className="flex items-start gap-3">
-            <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-pink-500/30 bg-pink-500/10">
-              <CreditCard className="h-5 w-5 text-pink-400" />
-            </span>
-            <div>
-              <h1 className="text-xl font-black text-white">Cobros y pasarelas de pago</h1>
-              <p className="text-xs text-gray-400 mt-0.5 max-w-2xl">
-                Todos los métodos digitales del negocio en un solo lugar: Stripe Connect
-                (tarjeta, Apple Pay y Google Pay) y Mercado Pago (saldo, tarjeta y meses sin
-                intereses). Bunz y el cobro en caja no requieren configuración aquí.
-              </p>
-            </div>
-          </div>
-
-          <div className="rounded-3xl border border-white/5 bg-gradient-to-br from-gray-900/60 to-black/80 p-6 backdrop-blur-xl">
+          <div className="adm-card adm-card-pad">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-pink-500">
                   <CreditCard className="h-3.5 w-3.5" /> Pasarela de Pagos
                 </span>
-                <h2 className="text-2xl font-black text-white mt-1">Stripe Connect & Checkout Digital</h2>
+                <h2 className="text-xl font-black text-white mt-1">Stripe Connect & Checkout Digital</h2>
                 <p className="text-sm text-gray-400 mt-1 max-w-2xl">
                   Vincula tu cuenta bancaria para recibir cobros en mesa (tarjetas de crédito/débito, Apple Pay y Google Pay). Los fondos se depositan directamente en tu cuenta y Rabbitty retiene automáticamente solo la cuota de software pactada.
                 </p>
@@ -1155,13 +1101,13 @@ export default function SettingsPage() {
           {/* ══════════════════════════════════════════════════════════
               MERCADO PAGO (método alternativo por sucursal)
           ══════════════════════════════════════════════════════════ */}
-          <div className="rounded-3xl border border-sky-500/20 bg-gradient-to-br from-sky-950/40 to-black/80 p-6 backdrop-blur-xl">
+          <div className="adm-card adm-card-pad">
             <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
               <div>
                 <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-sky-400">
                   <Wallet className="h-3.5 w-3.5" /> Mercado Pago
                 </span>
-                <h2 className="text-2xl font-black text-white mt-1">Cobros con Mercado Pago</h2>
+                <h2 className="text-xl font-black text-white mt-1">Cobros con Mercado Pago</h2>
                 <p className="text-sm text-gray-400 mt-1 max-w-2xl">
                   Tus clientes podrán pagar con saldo de Mercado Pago, tarjeta o meses sin intereses.
                   Pega el <span className="text-white font-bold">Access Token</span> de tu cuenta de Mercado Pago

@@ -204,87 +204,67 @@ export default function LoyaltyPage() {
   };
 
   return (
-    <div className="space-y-8 pb-10 max-w-400 mx-auto">
+    <div className="adm-page pb-10">
       
-      {/* ── Immersive Header ── */}
-      <div className="relative overflow-hidden rounded-[2.5rem] border border-white/5 bg-linear-to-br from-indigo-900/40 via-gray-900 to-black p-10 shadow-2xl backdrop-blur-3xl">
-        <div className="absolute top-[-20%] right-[-10%] h-125 w-125 rounded-full bg-pink-500/10 blur-[120px] pointer-events-none" />
-        <div className="absolute bottom-[-20%] left-[10%] h-100 w-100 rounded-full bg-cyan-500/10 blur-[100px] pointer-events-none" />
-        
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-8">
-          <div className="flex gap-6 items-center">
-            <div className="flex h-20 w-20 items-center justify-center rounded-4xl bg-linear-to-br from-pink-500 to-purple-600 shadow-[0_0_40px_rgba(236,72,153,0.3)]">
-              <Sparkles className="h-10 w-10 text-white" />
-            </div>
-            <div>
-              <h1 className="text-5xl font-black tracking-tight text-white mb-2">Lealtad Bunz</h1>
-              <p className="text-lg text-gray-400 font-medium max-w-lg">Sistema de recompensas gamificado. Ajusta las tasas de emisión y visualiza el crecimiento de tu comunidad.</p>
-            </div>
+      {/* Header unificado */}
+      <section className="adm-hero">
+        <div>
+          <span className="adm-eyebrow">
+            <Sparkles className="h-3.5 w-3.5" /> Lealtad
+          </span>
+          <h1>Lealtad Bunz</h1>
+          <p>Sistema de recompensas para tus clientes. Ajusta la tasa de emisión y entiende el crecimiento de tu comunidad.</p>
+        </div>
+        <div className="adm-hero-side">
+          <div className="adm-mini-stat" style={{ minWidth: 150 }}>
+            <span>Total usuarios</span>
+            <strong className="flex items-center gap-2">
+              <Users className="h-4 w-4 text-indigo-400" /> {totalUsers.toLocaleString()}
+            </strong>
           </div>
-          
-          <div className="flex gap-4">
-            <div className="flex flex-col items-end p-4 rounded-2xl bg-black/40 border border-white/5 backdrop-blur-md">
-              <span className="text-sm font-bold text-gray-500 uppercase tracking-widest">Total Usuarios</span>
-              <div className="flex items-center gap-2">
-                <Users className="h-6 w-6 text-indigo-400" />
-                <span className="text-3xl font-black text-white">{totalUsers.toLocaleString()}</span>
-              </div>
-            </div>
-            <div className="flex flex-col items-end p-4 rounded-2xl bg-black/40 border border-white/5 backdrop-blur-md">
-              <span className="text-sm font-bold text-gray-500 uppercase tracking-widest">Bunz Emitidos</span>
-              <div className="flex items-center gap-2">
-                <Hexagon className="h-6 w-6 text-pink-400 fill-pink-500/20" />
-                <span className="text-3xl font-black text-white">{totalBunzEarned.toLocaleString()}</span>
-              </div>
-            </div>
+          <div className="adm-mini-stat" style={{ minWidth: 150 }}>
+            <span>Bunz emitidos</span>
+            <strong className="flex items-center gap-2">
+              <Hexagon className="h-4 w-4 text-pink-400" /> {totalBunzEarned.toLocaleString()}
+            </strong>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* ── God Admin: Tesorería Rabbitty & Split Triangular de Bienvenida ── */}
       {treasuryWelcome && (
-        <div className="rounded-[2.25rem] border border-pink-500/20 bg-linear-to-r from-slate-950 via-gray-900 to-slate-950 p-7 shadow-2xl">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="space-y-1.5 max-w-2xl">
-              <div className="flex items-center gap-2.5">
-                <span className="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-pink-500/15 text-pink-400 border border-pink-500/30">
+        <div className="adm-card adm-card-pad space-y-4">
+          <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-5">
+            <div className="space-y-1.5 max-w-2xl min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-pink-500/15 text-pink-400 border border-pink-500/30">
                   🏦 Tesorería God Admin · Split Triangular (60% Afiliado / 40% Rabbitty)
                 </span>
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                   Base Homologada: 25 Bunz / Nicho
                 </span>
               </div>
-              <h2 className="text-2xl font-black text-white">
+              <h2 className="text-xl sm:text-2xl font-black text-white m-0">
                 Control de Saldo en Negativo por Bonos de Bienvenida QR
               </h2>
-              <p className="text-sm text-gray-400">
+              <p className="text-[13px] text-gray-400 m-0">
                 Cada vez que un usuario nuevo reclama sus +25 Bunz de bienvenida desde un QR de mesa, el paquete del Afiliado aporta <strong>15 Bunz (60%)</strong> y la Tesorería de Rabbitty adelanta <strong>10 Bunz (40%)</strong> en negativo. Tú decides manualmente cuándo ponerte al corriente.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-4">
-              <div className="px-5 py-3.5 rounded-2xl bg-black/50 border border-rose-500/30 min-w-45">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-gray-400 block">
-                  Saldo en Negativo (Deuda Split)
-                </span>
-                <span className={cn("text-2xl font-black", treasuryWelcome.netOutstandingDebt > 0 ? "text-rose-400" : "text-emerald-400")}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:w-[330px] shrink-0 gap-3 w-full">
+              <div className="adm-mini-stat" style={{ borderColor: "rgba(244,63,94,0.3)" }}>
+                <span>Saldo en negativo (deuda split)</span>
+                <strong className={cn(treasuryWelcome.netOutstandingDebt > 0 ? "text-rose-400" : "text-emerald-400")}>
                   {treasuryWelcome.netOutstandingDebt > 0 ? `${treasuryWelcome.netNegativeBalance.toLocaleString()} Bunz` : "0 Bunz ✓"}
-                </span>
-                <span className="text-[11px] text-gray-500 block mt-0.5">
-                  {treasuryWelcome.welcomeBonusesCount} bonos co-financiados
-                </span>
+                </strong>
+                <small style={{ color: "var(--adm-text-3)" }}>{treasuryWelcome.welcomeBonusesCount} bonos co-financiados</small>
               </div>
 
-              <div className="px-5 py-3.5 rounded-2xl bg-black/50 border border-cyan-500/30 min-w-45">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-gray-400 block">
-                  Disponible en Tesorería (Fees)
-                </span>
-                <span className="text-2xl font-black text-cyan-400">
-                  +{treasuryWelcome.availableSurplusForSettlement.toLocaleString()} Bunz
-                </span>
-                <span className="text-[11px] text-gray-500 block mt-0.5">
-                  Histórico recaudado: {treasuryWelcome.totalFeeIncome.toLocaleString()} Bunz
-                </span>
+              <div className="adm-mini-stat" style={{ borderColor: "rgba(6,182,212,0.3)" }}>
+                <span>Disponible en tesorería (fees)</span>
+                <strong className="text-cyan-400">+{treasuryWelcome.availableSurplusForSettlement.toLocaleString()} Bunz</strong>
+                <small style={{ color: "var(--adm-text-3)" }}>Histórico recaudado: {treasuryWelcome.totalFeeIncome.toLocaleString()} Bunz</small>
               </div>
 
               <button
@@ -299,11 +279,10 @@ export default function LoyaltyPage() {
                   setIsSettleModalOpen(true);
                 }}
                 className={cn(
-                  "px-6 py-4 rounded-2xl font-black text-sm transition-all",
-                  treasuryWelcome.netOutstandingDebt > 0
-                    ? "bg-linear-to-r from-pink-600 to-rose-500 text-white shadow-[0_0_25px_rgba(244,63,94,0.4)] hover:scale-[1.02] cursor-pointer"
-                    : "bg-white/5 text-gray-500 border border-white/10 cursor-not-allowed"
+                  "adm-btn sm:col-span-2 justify-center",
+                  treasuryWelcome.netOutstandingDebt > 0 ? "is-primary" : "opacity-60 cursor-not-allowed"
                 )}
+                style={{ height: 42 }}
               >
                 {treasuryWelcome.netOutstandingDebt > 0
                   ? `⚡ Poner al Corriente (${treasuryWelcome.netOutstandingDebt.toLocaleString()} Bunz)`
@@ -314,8 +293,8 @@ export default function LoyaltyPage() {
 
           {/* ── Tope Mensual por Afiliado (dinámico) ── */}
           {treasuryWelcome.capConfig && (
-            <div className="mt-6 p-5 rounded-2xl bg-black/40 border border-sky-500/30 space-y-4">
-              <div className="flex items-center justify-between">
+            <div className="rounded-xl border p-4 space-y-3" style={{ borderColor: "rgba(56,189,248,0.28)", background: "var(--adm-surface-2)" }}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-black text-white uppercase tracking-wider">
                   🎯 Tope Mensual por Afiliado (Bunz fondeados por el local)
                 </h4>
@@ -445,23 +424,21 @@ export default function LoyaltyPage() {
         </div>
       )}
 
-      <div className="grid lg:grid-cols-12 gap-8">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,330px)_minmax(0,1fr)] items-start">
         
         {/* ── Left Column: Config & Gamification Engine ── */}
-        <div className="lg:col-span-4 space-y-8">
+        <div className="space-y-4">
           
           {/* Base Cashback Configurator */}
-          <div className="rounded-[2.5rem] border border-white/5 bg-gray-900/60 p-8 shadow-2xl backdrop-blur-xl relative overflow-hidden group">
-            <div className="absolute inset-0 bg-linear-to-tr from-pink-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-            
-            <div className="flex items-center gap-4 mb-8">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-pink-500/20 text-pink-400">
-                <Percent className="h-6 w-6" />
+          <div className="adm-card adm-card-pad relative overflow-hidden">
+            <div className="flex items-center gap-3 mb-5">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-pink-500/15 text-pink-400 border border-pink-500/25">
+                <Percent className="h-5 w-5" />
               </div>
-              <h3 className="text-2xl font-black text-white">Cashback Base</h3>
+              <h3 className="text-lg font-black text-white m-0">Cashback base</h3>
             </div>
 
-            <div className="space-y-6">
+            <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-gray-400 font-bold">Porcentaje Global</span>
                 <span className="text-3xl font-black text-white">{rewardPercentage}%</span>
@@ -480,7 +457,7 @@ export default function LoyaltyPage() {
 
               <button 
                 onClick={handleSaveRewardRate}
-                className="w-full rounded-2xl bg-white/5 border border-white/10 py-4 text-sm font-black text-white hover:bg-pink-500 hover:border-pink-400 hover:shadow-[0_0_20px_rgba(236,72,153,0.3)] transition-all active:scale-95"
+                className="adm-btn is-primary w-full justify-center" style={{ height: 42 }}
               >
                 Guardar Configuración
               </button>
@@ -488,9 +465,9 @@ export default function LoyaltyPage() {
           </div>
 
           {/* Special Rules Cards */}
-          <div className="rounded-[2.5rem] border border-white/5 bg-gray-900/60 p-8 shadow-2xl backdrop-blur-xl">
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="text-xl font-black text-white flex items-center gap-3">
+          <div className="adm-card adm-card-pad">
+            <div className="flex items-center justify-between mb-4 gap-2">
+              <h3 className="text-base font-black text-white flex items-center gap-2 m-0">
                 <Zap className="h-5 w-5 text-yellow-400" /> Reglas Dinámicas
               </h3>
               <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-white/5 text-gray-400 border border-white/10">
@@ -548,14 +525,14 @@ export default function LoyaltyPage() {
         </div>
 
         {/* ── Right Column: Gamification Sandbox ── */}
-        <div className="lg:col-span-8 flex flex-col gap-8">
+        <div className="flex flex-col gap-4 min-w-0">
           
           {/* Level Showcase Sandbox */}
-          <div className="flex-1 rounded-[2rem] lg:rounded-[2.5rem] border border-white/5 bg-gray-900/60 p-5 sm:p-8 lg:p-10 shadow-2xl backdrop-blur-xl relative flex flex-col overflow-hidden">
+          <div className="adm-card adm-card-pad relative flex flex-col overflow-hidden min-w-0">
             
             <div className="flex flex-wrap justify-between items-end gap-4 mb-6 lg:mb-10 z-10 relative">
               <div>
-                <h2 className="text-3xl font-black text-white">Simulador de Recompensas</h2>
+                <h2 className="text-xl sm:text-2xl font-black text-white m-0">Simulador de recompensas</h2>
                 <p className="text-gray-400 font-medium mt-1">Descubre cuánto gana cada nivel de usuario.</p>
               </div>
               
@@ -591,7 +568,7 @@ export default function LoyaltyPage() {
                 )}>
                   <div className="absolute inset-0 rounded-[3rem] bg-black/40 backdrop-blur-sm" />
                   <span className="relative z-10 text-[4.5rem] sm:text-[5rem] lg:text-[6rem] drop-shadow-2xl mb-2">{getLevelIcon(activeLevel.id).emoji}</span>
-                  <span className="relative z-10 text-2xl font-black text-white uppercase tracking-widest">{activeLevel.name}</span>
+                  <span className="relative z-10 max-w-full px-2 text-center text-sm sm:text-lg lg:text-xl font-black text-white uppercase tracking-[0.04em] leading-tight break-words">{activeLevel.name}</span>
                   <div className="relative z-10 mt-2 rounded-full bg-black/50 px-3 py-1 text-xs font-bold text-white border border-white/10">
                     Nivel {activeLevel.id}
                   </div>
@@ -615,17 +592,17 @@ export default function LoyaltyPage() {
 
                   <ArrowUpRight className="h-10 w-10 text-gray-700 mx-auto" />
 
-                  <div className="rounded-4xl bg-black/60 border border-white/5 p-8 relative overflow-hidden">
+                  <div className="rounded-2xl bg-black/40 border border-white/10 p-4 sm:p-6 relative overflow-hidden min-w-0">
                     <div className="absolute top-0 right-0 p-4 opacity-10">
                       <Hexagon className="h-32 w-32" />
                     </div>
-                    <div className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-4">Ellos Reciben (Cashback)</div>
-                    <div className="flex items-end gap-3 relative z-10">
-                      <span className="text-[5rem] font-black text-pink-500 leading-none tracking-tighter">
+                    <div className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Ellos reciben (cashback)</div>
+                    <div className="flex flex-wrap items-end gap-2 relative z-10 min-w-0">
+                      <span className="text-4xl sm:text-5xl lg:text-6xl font-black text-pink-500 leading-none tracking-tight break-all">
                         {calculatedBunz}
                       </span>
-                      <span className="text-2xl font-bold text-pink-400 mb-2 flex items-center gap-2">
-                        <Hexagon className="h-6 w-6 fill-pink-500/20" /> Bunz
+                      <span className="text-lg font-bold text-pink-400 mb-1 flex items-center gap-1.5">
+                        <Hexagon className="h-5 w-5 fill-pink-500/20" /> Bunz
                       </span>
                     </div>
                     <div className="mt-4 flex flex-wrap gap-2">
@@ -654,9 +631,9 @@ export default function LoyaltyPage() {
           </div>
 
           {/* User Distribution Bar */}
-          <div className="rounded-4xl border border-white/5 bg-gray-900/60 p-8 shadow-2xl backdrop-blur-xl">
-            <div className="flex justify-between items-center mb-6">
-              <h3 className="text-xl font-black text-white">Distribución de Usuarios por Nivel</h3>
+          <div className="adm-card adm-card-pad">
+            <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
+              <h3 className="text-base font-black text-white m-0">Distribución de usuarios por nivel</h3>
               <div className="text-sm font-bold text-gray-400">Total: {totalUsers}</div>
             </div>
             

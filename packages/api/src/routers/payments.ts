@@ -1211,6 +1211,59 @@ export const paymentsRouter = router({
         .orderBy(terminalReaders.label);
     }),
 
+  /**
+   * Desglose real de comisiones para un cobro con tarjeta (read-only):
+   *  - Retención Rabbitty por uso del riel (platformFeePercent, default 1%).
+   *  - Comisión de marketplace configurada por el restaurante (si está activa).
+   *  - Tarifa del procesador (provider_fees, p. ej. Stripe 3.6% + $3 + IVA).
+   * La UI lo usa para mostrar con exactitud cuánto va a Rabbitty y cuánto al PSP.
+   */
+  getFeeBreakdown: posProcedure.query(async ({ ctx }) => {
+    const branchId = await resolveBranchId(ctx, undefined);
+    const {
+      branches,
+      restaurants,
+      merchantPaymentAccounts,
+      providerFees,
+    } = await import("@rabbitty/database-restaurant/schema");
+
+    const [acct] = await ctx.restaurantDb
+      .select({ platformFeePercent: merchantPaymentAccounts.platformFeePercent })
+      .from(merchantPaymentAccounts)
+      .where(eq(merchantPaymentAccounts.branchId, branchId))
+      .limit(1);
+
+    const [row] = await ctx.restaurantDb
+      .select({ platformCommission: restaurants.platformCommission })
+      .from(branches)
+      .innerJoin(restaurants, eq(branches.restaurantId, restaurants.id))
+      .where(eq(branches.id, branchId))
+      .limit(1);
+
+    const feeRows = await ctx.restaurantDb
+      .select()
+      .from(providerFees)
+      .orderBy(desc(providerFees.activeFrom));
+
+    return {
+      branchId,
+      platformFeePercent: Number(acct?.platformFeePercent ?? 0.01),
+      marketplaceCommission: (row?.platformCommission ?? null) as
+        | { enabled?: boolean; pct?: number; notes?: string; appliesTo?: string }
+        | null,
+      providerFees: feeRows.map((f) => ({
+        id: f.id,
+        provider: f.provider,
+        scheme: f.scheme,
+        scope: f.scope,
+        fixedMxn: Number(f.fixedMxn ?? 0),
+        percent: Number(f.percent ?? 0),
+        ivaPercent: Number(f.ivaPercent ?? 0),
+        notes: f.notes ?? null,
+      })),
+    };
+  }),
+
   /** Tarifas configuradas por riel (read-only): para comparar costo entre proveedores. */
   listProviderFees: posProcedure.query(async ({ ctx }) => {
     const { providerFees } = await import("@rabbitty/database-restaurant/schema");

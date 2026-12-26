@@ -94,6 +94,26 @@ export default function AdminPage() {
   const { data: bunzInventory } = trpc.admin.getAffiliateBunzInventory.useQuery(undefined, { refetchInterval: 30000, retry: false });
   const { data: dwell } = trpc.dwellAnalytics.getDwellStats.useQuery(undefined, { refetchInterval: 60000, retry: false });
   const { data: readiness } = trpc.admin.getReadiness.useQuery(undefined, { refetchInterval: 30000, retry: false });
+  const nowMx = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(new Date());
+  const monthStartMx = `${nowMx.slice(0, 7)}-01`;
+  const { data: todaySalesTrend } = trpc.analytics.getSalesTrends.useQuery(
+    { branchId, from: nowMx, to: nowMx },
+    { enabled: Boolean(branchId), retry: false },
+  );
+  const { data: monthSalesTrend } = trpc.analytics.getSalesTrends.useQuery(
+    { branchId, from: monthStartMx, to: nowMx },
+    { enabled: Boolean(branchId), retry: false },
+  );
+  const { data: monthExpenses } = trpc.expenses.list.useQuery(
+    { startDate: monthStartMx, endDate: nowMx },
+    { enabled: Boolean(branchId), retry: false },
+  );
+  const salesSum = (rows: Array<{ totalSales?: number | string | null }> | undefined, key: "totalSales" | "taxTotal" = "totalSales") =>
+    (rows ?? []).reduce((sum, day) => sum + (Number((day as Record<string, unknown>)[key]) || 0), 0);
+  const todaySalesTotal = salesSum(todaySalesTrend);
+  const monthSalesTotal = salesSum(monthSalesTrend);
+  const monthTaxTotal = salesSum(monthSalesTrend, "taxTotal");
+  const monthExpensesTotal = (monthExpenses ?? []).reduce((sum, e: { amount?: number | string | null }) => sum + (Number(e.amount) || 0), 0);
   const features = (readiness as { features?: { nicheName?: string | null; tables?: boolean; tablesEnabled?: boolean; services?: boolean; kitchen?: boolean } } | undefined)?.features;
   const tablesEnabled = features ? features.tablesEnabled : undefined;
 
@@ -260,6 +280,66 @@ export default function AdminPage() {
             </Link>
           );
         })}
+      </section>
+
+      {/* Dinero & Contabilidad — preview + accesos directos */}
+      <section className="adm-card adm-card-pad">
+        <div className="adm-card-header">
+          <div>
+            <h2 className="adm-card-title">Dinero & Contabilidad</h2>
+            <p className="adm-card-sub">Vista rápida de Inteligencia Financiera, gastos y cobros del mes.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/reports" className="adm-btn is-primary">Inteligencia Financiera</Link>
+            <Link href="/reports/audit" className="adm-btn">Cuadre & Auditoría</Link>
+            <Link href="/money" className="adm-btn">Resumen de dinero</Link>
+          </div>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Link href="/reports" className="adm-mini-stat no-underline block">
+            <span>Ventas hoy</span>
+            <strong>${todaySalesTotal.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+            <small style={{ color: "var(--adm-text-3)" }}>Hoy · ver reportes</small>
+          </Link>
+          <Link href="/reports" className="adm-mini-stat no-underline block">
+            <span>Ventas del mes</span>
+            <strong>${monthSalesTotal.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+            <small style={{ color: "var(--adm-text-3)" }}>IVA del mes: ${monthTaxTotal.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</small>
+          </Link>
+          <Link href="/expenses" className="adm-mini-stat no-underline block">
+            <span>Gastos operativos del mes</span>
+            <strong className="text-amber-400">${monthExpensesTotal.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+            <small style={{ color: "var(--adm-text-3)" }}>Registrar o revisar gastos</small>
+          </Link>
+          <div className="adm-mini-stat">
+            <span>Balance del mes</span>
+            <strong className={monthSalesTotal - monthExpensesTotal >= 0 ? "text-emerald-400" : "text-red-400"}>
+              ${(monthSalesTotal - monthExpensesTotal).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </strong>
+            <small style={{ color: "var(--adm-text-3)" }}>Ventas − gastos operativos</small>
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-2 md:grid-cols-4 gap-2.5">
+          {[
+            { href: "/expenses", label: "Gastos operativos", desc: "Compras, servicios y P&L" },
+            { href: "/cash-shifts", label: "Turnos de caja", desc: "Cortes X / Z y arqueos" },
+            { href: "/payments", label: "Rieles de cobro", desc: "Comisiones Rabbitty y Stripe" },
+            { href: "/settings/billing", label: "Facturación CFDI", desc: "PAC, timbrado y facturas" },
+          ].map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="adm-list-row no-underline"
+              style={{ padding: "11px 12px" }}
+            >
+              <span className="min-w-0">
+                <span className="block text-[12px] font-bold" style={{ color: "var(--adm-text)" }}>{item.label}</span>
+                <span className="block text-[10.5px]" style={{ color: "var(--adm-text-3)" }}>{item.desc}</span>
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--adm-text-3)" }} />
+            </Link>
+          ))}
+        </div>
       </section>
 
       {/* Órdenes activas + Mesas */}
@@ -543,7 +623,11 @@ export default function AdminPage() {
             { href: "/cash-shifts", label: "Turnos de caja", desc: "Corte X / Z" },
             { href: "/kitchen", label: "Cocina / KDS", desc: "Comandas en vivo" },
             { href: "/menu", label: "Menú & productos", desc: "Catálogo, precios y fotos" },
+            { href: "/inventory", label: "Inventario", desc: "Stock e insumos" },
+            { href: "/recipes", label: "Recetas & costos", desc: "Escandallos y márgenes" },
             { href: "/loyalty", label: "Cashback Bunz", desc: "Recompensa y lealtad" },
+            { href: "/expenses", label: "Gastos operativos", desc: "Egresos y P&L" },
+            { href: "/payments", label: "Rieles de cobro", desc: "Stripe, Rabbitty y Bunz" },
             { href: "/reports", label: "Reportes", desc: "Ventas, impuestos y CSV" },
             { href: "/settings", label: "Configuración", desc: "Módulos, negocio y seguridad" },
           ].map((item) => (

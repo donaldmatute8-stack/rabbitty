@@ -35,6 +35,8 @@ interface DraftRow {
 
 const emptyRow: DraftRow = { inventoryItemId: "", quantity: "", unitCost: "" };
 
+import { CatalogTabs } from "../../../components/CatalogTabs";
+
 export default function PurchasesPage() {
   const utils = trpc.useUtils();
   const { data: suppliers } = trpc.suppliers.list.useQuery();
@@ -101,7 +103,8 @@ export default function PurchasesPage() {
   );
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5 p-6">
+    <div className="adm-page pb-10">
+      <CatalogTabs />
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/15">

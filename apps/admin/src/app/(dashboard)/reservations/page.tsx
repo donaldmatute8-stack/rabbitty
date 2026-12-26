@@ -21,38 +21,37 @@ interface Reservation {
 export default function ReservationsPage() {
   const [view, setView] = useState<"list" | "calendar">("calendar");
   const [currentDate, setCurrentDate] = useState(new Date());
-  const { data: tableData } = trpc.pos.getTables.useQuery();
-  const { data: ordersData } = trpc.pos.getOrders.useQuery({});
+  const { data: reservationRows } = trpc.reservations.list.useQuery({});
 
   const reservations = useMemo<Reservation[]>(() => {
-    if (!tableData || !ordersData) return [];
-
-    const tableMap = new Map(tableData.map((t) => [t.id, t.number]));
-    const orderMap = new Map(
-      ordersData.map((o) => [o.tableId, o.customerName && o.customerPhone ? `${o.customerName} (${o.customerPhone})` : ""])
-    );
-
-    const todayStr = new Date().toISOString().split("T")[0];
-    const dayReservations: Reservation[] = [];
-
-    ordersData.forEach((order) => {
-      if (order.customerName || order.customerPhone) {
-        dayReservations.push({
-          id: order.id,
-          customerName: order.customerName || "",
-          customerPhone: order.customerPhone || "",
-          guestCount: 2,
-          reservationDate: todayStr,
-           reservationTime: order.createdAt ? order.createdAt.split("T")[1]?.substring(0, 5) : "00:00",
-          status: order.status === "PAID" ? "completed" : order.status === "CANCELLED" ? "cancelled" : "pending",
-          tableId: order.tableId,
-          notes: `Table ${tableMap.get(order.tableId || "") || " Takeout"}`,
-        });
-      }
+    const fmtDate = (d: Date) =>
+      new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(d);
+    const statusMap: Record<string, ReservationStatus> = {
+      PENDING: "pending",
+      CONFIRMED: "confirmed",
+      CANCELLED: "cancelled",
+      COMPLETED: "completed",
+    };
+    return (reservationRows ?? []).map((row) => {
+      const dt = new Date(row.reservationTime);
+      return {
+        id: row.id,
+        customerName: row.customerName || "Cliente",
+        customerPhone: row.customerPhone ?? "",
+        guestCount: row.partySize ?? 1,
+        reservationDate: fmtDate(dt),
+        reservationTime: dt.toLocaleTimeString("es-MX", {
+          timeZone: "America/Mexico_City",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        }),
+        status: statusMap[row.status] ?? "pending",
+        tableId: row.tableId,
+        notes: row.notes ?? undefined,
+      };
     });
-
-    return dayReservations;
-  }, [tableData, ordersData]);
+  }, [reservationRows]);
 
   const daysInMonth = useMemo(() => {
     const year = currentDate.getFullYear();
@@ -75,12 +74,17 @@ export default function ReservationsPage() {
     completed: { label: "Completada", tone: "emerald" },
   };
 
+  const todayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(new Date());
+  const todayReservations = reservations.filter((r) => r.reservationDate === todayKey);
   const counts = {
-    total: reservations.length,
-    confirmed: reservations.filter((r) => r.status === "confirmed").length,
-    pending: reservations.filter((r) => r.status === "pending").length,
-    cancelled: reservations.filter((r) => r.status === "cancelled").length,
+    total: todayReservations.length,
+    confirmed: todayReservations.filter((r) => r.status === "confirmed").length,
+    pending: todayReservations.filter((r) => r.status === "pending").length,
+    cancelled: todayReservations.filter((r) => r.status === "cancelled").length,
   };
+  const avgGuests = reservations.length
+    ? Math.round((reservations.reduce((sum, r) => sum + r.guestCount, 0) / reservations.length) * 10) / 10
+    : 0;
 
   return (
     <div className="adm-page pb-10">
@@ -141,19 +145,21 @@ export default function ReservationsPage() {
           <div className="adm-card adm-card-pad">
             <div className="adm-card-header" style={{ marginBottom: 0 }}>
               <div>
-                <h2 className="adm-card-title">Reservas de hoy ({reservations.length})</h2>
-                <p className="adm-card-sub">Pedidos con cliente identificado del día de hoy.</p>
+                <h2 className="adm-card-title">Reservas registradas ({reservations.length})</h2>
+                <p className="adm-card-sub">Reservas reales de esta sucursal; el calendario muestra todas por fecha.</p>
               </div>
-              <span className="adm-chip">
-                <Users className="h-3 w-3" /> 2 personas x avg
-              </span>
+              {avgGuests > 0 && (
+                <span className="adm-chip">
+                  <Users className="h-3 w-3" /> {avgGuests} personas en promedio
+                </span>
+              )}
             </div>
           </div>
 
           {reservations.length === 0 ? (
             <div className="adm-card adm-empty">
               <Calendar className="h-7 w-7" />
-              <p className="m-0 font-semibold" style={{ color: "var(--adm-text)" }}>No hay reservas para hoy</p>
+              <p className="m-0 font-semibold" style={{ color: "var(--adm-text)" }}>No hay reservas registradas</p>
               <p className="m-0">Las reservas aparecerán aquí cuando se registren.</p>
             </div>
           ) : (
@@ -168,7 +174,9 @@ export default function ReservationsPage() {
                         <div className="min-w-0">
                           <p className="m-0 font-bold text-[13.5px] truncate" style={{ color: "var(--adm-text)" }}>{res.customerName || "Cliente"}</p>
                           <p className="m-0 text-[11.5px]" style={{ color: "var(--adm-text-3)" }}>+{res.customerPhone}</p>
-                          <p className="m-0 text-[11px]" style={{ color: "var(--adm-text-3)" }}>Mesa {res.tableId || "Takeout"}</p>
+                          <p className="m-0 text-[11px]" style={{ color: "var(--adm-text-3)" }}>
+                            {res.tableId ? "Mesa asignada" : "Sin mesa asignada"}
+                          </p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2.5">
@@ -250,9 +258,9 @@ export default function ReservationsPage() {
             {Array.from({ length: daysInMonth.days }).map((_, i) => {
               const day = i + 1;
               const dayDate = new Date(daysInMonth.year, daysInMonth.month, day);
-              const dayStr = dayDate.toISOString().split("T")[0];
+              const dayStr = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(dayDate);
               const dayReservations = reservations.filter((r) => r.reservationDate === dayStr);
-              const isToday = dayStr === new Date().toISOString().split("T")[0];
+              const isToday = dayStr === new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(new Date());
 
               return (
                 <div

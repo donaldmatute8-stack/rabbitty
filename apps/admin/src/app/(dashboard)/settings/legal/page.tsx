@@ -63,7 +63,7 @@ export default function LegalSettingsPage() {
   const mobileUrl = "https://t.me/Rabbittyme_bot/app";
 
   return (
-    <div className="p-6 md:p-8 space-y-6 max-w-4xl mx-auto">
+    <div className="adm-page pb-10 max-w-5xl">
       <div className="flex items-center gap-3">
         <Link href="/settings" className="text-gray-400 hover:text-white">
           <ArrowLeft className="h-4 w-4" />

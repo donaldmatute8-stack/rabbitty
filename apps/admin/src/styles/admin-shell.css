@@ -2151,3 +2151,66 @@ button.adm-kpi.is-active {
   border-color: rgba(244, 63, 94, 0.32);
   background: rgba(244, 63, 94, 0.1);
 }
+
+/* ── Overview: aire y jerarquía (sin salir del margen) ────────────────────── */
+@media (min-width: 1025px) {
+  .adm-shell .adm-page {
+    gap: 20px;
+  }
+  .adm-shell .adm-hero {
+    padding: 26px 28px;
+    gap: 22px;
+  }
+  .adm-shell .adm-hero h1 {
+    font-size: 32px;
+  }
+  .adm-shell .adm-hero p {
+    font-size: 14px;
+  }
+  .adm-shell .adm-kpi-grid {
+    gap: 16px;
+  }
+  .adm-shell .adm-kpi {
+    padding: 20px 22px;
+    gap: 14px;
+    min-height: 150px;
+  }
+  .adm-shell .adm-kpi-value {
+    font-size: 34px;
+  }
+  .adm-shell .adm-kpi-label {
+    font-size: 12.5px;
+  }
+  .adm-shell .adm-kpi-hint {
+    font-size: 12px;
+  }
+  .adm-shell .adm-card-pad {
+    padding: 20px 22px;
+  }
+  .adm-shell .adm-grid-2 {
+    gap: 18px;
+  }
+}
+@media (min-width: 768px) and (max-width: 1180px) {
+  .adm-shell .adm-page {
+    gap: 16px;
+  }
+  .adm-shell .adm-hero {
+    padding: 20px 22px;
+  }
+  .adm-shell .adm-kpi {
+    min-height: 132px;
+    padding: 16px 18px;
+  }
+  .adm-shell .adm-kpi-value {
+    font-size: 28px;
+  }
+}
+a.adm-mini-stat {
+  color: inherit;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+a.adm-mini-stat:hover {
+  border-color: var(--adm-border-strong);
+  background: var(--adm-surface-3);
+}

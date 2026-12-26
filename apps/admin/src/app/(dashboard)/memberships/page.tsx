@@ -64,7 +64,7 @@ const inputCls = "w-full rounded-xl bg-white/5 border border-white/10 px-3 py-2 
 
 export default function MembershipsPage() {
   const utils = trpc.useUtils();
-  const { data: businesses } = trpc.memberships.myBusinesses.useQuery(undefined, { retry: false });
+  const { data: businesses, isLoading: businessesLoading } = trpc.memberships.myBusinesses.useQuery(undefined, { retry: false });
   const [selected, setSelected] = useState<string>("");
   const businessId = selected || businesses?.[0]?.id || "";
   const [tab, setTab] = useState<"plans" | "members" | "courtesy" | "scanner">("plans");
@@ -124,20 +124,18 @@ export default function MembershipsPage() {
   });
 
   return (
-    <div className="p-6 max-w-6xl mx-auto space-y-6">
-      <header className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-pink-500/15 border border-pink-500/30 flex items-center justify-center">
-            <Ticket className="w-6 h-6 text-pink-400" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-white">Rabbitty Memberships</h1>
-            <p className="text-xs text-white/50">Planes, derechos de consumo y canje en caja</p>
-          </div>
+    <div className="adm-page pb-10">
+      <section className="adm-hero">
+        <div>
+          <span className="adm-eyebrow">
+            <Ticket className="h-3.5 w-3.5" /> Lealtad
+          </span>
+          <h1>Membresías & planes</h1>
+          <p>Planes, derechos de consumo y canje en caja. Todo en un solo lugar.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="adm-hero-side flex flex-wrap items-center gap-2">
           {businesses && businesses.length > 0 && (businesses.length > 1 || (businesses[0] as { isGod?: boolean }).isGod) && (
-            <select className={cn(inputCls, "w-auto")} value={businessId} onChange={(e) => setSelected(e.target.value)}>
+            <select className={cn(inputCls, "w-auto min-w-[150px]")} value={businessId} onChange={(e) => setSelected(e.target.value)} aria-label="Elegir negocio">
               {businesses.map((b) => <option key={b.id} value={b.id}>{(b as { isGod?: boolean }).isGod ? "👑 " : ""}{b.name}</option>)}
             </select>
           )}
@@ -145,54 +143,95 @@ export default function MembershipsPage() {
             href={`https://www.rabbitty.me/impresos?line=membership${businessId ? `&businessId=${businessId}` : ""}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-xs font-bold text-amber-300 no-underline transition-all flex items-center gap-1.5"
+            className="adm-btn no-underline"
           >
             🖨️ Impresos del Club
           </a>
           <Button onClick={() => setShowForm(true)} disabled={!enabled}><Plus className="w-4 h-4 mr-1" /> Nuevo plan</Button>
         </div>
-      </header>
+      </section>
 
-      <nav className="flex gap-2">
-        {([["plans", "Planes", Ticket], ["members", "Miembros", Users], ["courtesy", "Cortesías 🎁", Gift], ["scanner", "Canje en caja", ScanLine]] as const).map(([k, label, Icon]) => (
+      <nav className="adm-tabs" aria-label="Secciones de membresías">
+        {([["plans", "Planes", Ticket], ["members", "Miembros", Users], ["courtesy", "Cortesías", Gift], ["scanner", "Canje en caja", ScanLine]] as const).map(([k, label, Icon]) => (
           <button
             key={k}
+            type="button"
             onClick={() => setTab(k)}
-            className={cn("px-4 py-2 rounded-xl text-sm flex items-center gap-2 border", tab === k ? "bg-pink-500/15 border-pink-500/40 text-white" : "border-white/10 text-white/60 hover:text-white")}
+            className={cn("adm-tab cursor-pointer", tab === k && "is-active")}
+            aria-current={tab === k ? "page" : undefined}
           >
-            <Icon className="w-4 h-4" /> {label}
+            <Icon className="w-3.5 h-3.5 mr-1" /> {label}
           </button>
         ))}
       </nav>
 
-      {!enabled && (
+      {!enabled && businessesLoading && (
+        <div className="adm-card adm-card-pad max-w-lg">
+          <p className="m-0 text-sm font-bold" style={{ color: "var(--adm-text)" }}>Cargando membresías…</p>
+          <p className="m-0 mt-1 text-[12px]" style={{ color: "var(--adm-text-3)" }}>
+            Estamos resolviendo tus negocios y planes.
+          </p>
+        </div>
+      )}
+
+      {!enabled && !businessesLoading && (
         <div className="rounded-2xl border border-white/10 bg-white/5 p-6 text-sm text-white/60 max-w-lg">
           <p className="font-bold text-white mb-1">Sin negocios asociados</p>
           <p>Tu cuenta no administra ningún negocio. Usa la <b>Vista Tenant</b> (impersonación desde God Shell) para gestionar las membresías de un afiliado.</p>
         </div>
       )}
 
-      {enabled && analytics && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-white/40">Miembros activos</p>
-            <p className="mt-1 text-2xl font-black text-white">{analytics.activeMembers}</p>
+      {enabled && analytics && tab === "plans" && (
+        <section className="adm-kpi-grid" aria-label="Resumen de membresías">
+          <div className="adm-kpi" data-tone="pink">
+            <div className="adm-kpi-top">
+              <span className="adm-kpi-label">Miembros activos</span>
+              <span className="adm-kpi-icon"><Users className="h-4 w-4" /></span>
+            </div>
+            <p className="adm-kpi-value">{analytics.activeMembers}</p>
+            <p className="adm-kpi-hint">Con membresía vigente</p>
           </div>
-          <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-4">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-300/60">MRR</p>
-            <p className="mt-1 text-2xl font-black text-emerald-300">${Math.round(analytics.mrr).toLocaleString()}</p>
+          <div className="adm-kpi" data-tone="emerald">
+            <div className="adm-kpi-top">
+              <span className="adm-kpi-label">MRR</span>
+              <span className="adm-kpi-icon"><Ticket className="h-4 w-4" /></span>
+            </div>
+            <p className="adm-kpi-value text-emerald-400">${Math.round(analytics.mrr).toLocaleString()}</p>
+            <p className="adm-kpi-hint">Ingreso recurrente mensual</p>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-white/40">Emitidas</p>
-            <p className="mt-1 text-2xl font-black text-white">{analytics.issued}</p>
+          <div className="adm-kpi" data-tone="blue">
+            <div className="adm-kpi-top">
+              <span className="adm-kpi-label">Retención 30d</span>
+              <span className="adm-kpi-icon"><Users className="h-4 w-4" /></span>
+            </div>
+            <p className="adm-kpi-value">{analytics.retention30d == null ? "—" : `${analytics.retention30d}%`}</p>
+            <p className="adm-kpi-hint">Socios que renuevan/continúan</p>
           </div>
-          <div className="rounded-2xl border border-[#E91E63]/20 bg-[#E91E63]/10 p-4">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#FF7DBB]/70">Canjes</p>
-            <p className="mt-1 text-2xl font-black text-[#FF5FA8]">{analytics.redemptions}</p>
+          <div className="adm-kpi" data-tone="amber">
+            <div className="adm-kpi-top">
+              <span className="adm-kpi-label">Churn 30d</span>
+              <span className="adm-kpi-icon"><Users className="h-4 w-4" /></span>
+            </div>
+            <p className="adm-kpi-value">{analytics.churnRate30d == null ? "—" : `${analytics.churnRate30d}%`}</p>
+            <p className="adm-kpi-hint">Socios que no renovaron</p>
           </div>
-        </div>
+        </section>
       )}
 
+      {enabled && tab === "plans" && (analytics || loyalty) && (
+        <details className="adm-card adm-card-pad">
+          <summary className="cursor-pointer select-none flex flex-wrap items-center justify-between gap-2">
+            <span>
+              <strong className="block text-[13.5px] font-extrabold" style={{ color: "var(--adm-text)" }}>
+                Analíticas avanzadas y bono de lealtad
+              </strong>
+              <span className="block text-[11.5px] mt-0.5" style={{ color: "var(--adm-text-3)" }}>
+                A/B de avisos, apertura, favoritos, demanda semanal, niveles, recompensas y referidos.
+              </span>
+            </span>
+            <span className="adm-chip">Mostrar / ocultar</span>
+          </summary>
+          <div className="mt-4 space-y-4">
       {enabled && analytics && (
         <div className="space-y-2">
           {/* Retención y lealtad (Fase 15.2.3) */}
@@ -418,15 +457,35 @@ export default function MembershipsPage() {
       {enabled && <MissionRewardsCard businessId={businessId} />}
 
       {enabled && <ReferralProgramCard businessId={businessId} />}
+          </div>
+        </details>
+      )}
+
 
       {enabled && tab === "plans" && (
-        <div className="grid gap-4 md:grid-cols-2">
-          {plans?.length === 0 && <p className="text-sm text-white/50">Aún no hay planes. Crea el primero.</p>}
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="m-0 text-base font-black text-white">Planes de membresía</h2>
+              <p className="m-0 mt-0.5 text-[12px] text-gray-400">
+                Cada plan define precio, periodicidad y beneficios. Publícalo para venderlo en caja o desde la app.
+              </p>
+            </div>
+            <span className="adm-chip">{plans?.length ?? 0} planes</span>
+          </div>
+          {plans?.length === 0 && (
+            <div className="adm-card adm-empty">
+              <Ticket className="h-7 w-7" />
+              <p className="m-0 font-semibold" style={{ color: "var(--adm-text)" }}>Aún no hay planes</p>
+              <p className="m-0">Crea el primero con el botón “Nuevo plan”.</p>
+            </div>
+          )}
+          <div className="grid gap-3 md:grid-cols-2">
           {plans?.map(({ plan, versions, activeMembers }) => {
             const latest = versions[0];
             const published = plan.currentVersionId === latest?.id;
             return (
-              <div key={plan.id} className="rounded-2xl border border-white/10 bg-white/5 p-5 space-y-3">
+              <div key={plan.id} className="adm-card adm-card-pad space-y-3">
                 <div className="flex items-start justify-between">
                   <div>
                     <h3 className="font-semibold text-white">{plan.name}</h3>
@@ -503,7 +562,8 @@ export default function MembershipsPage() {
               </div>
             );
           })}
-        </div>
+          </div>
+        </section>
       )}
 
       {enabled && tab === "members" && (

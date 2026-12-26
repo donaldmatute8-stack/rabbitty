@@ -92,6 +92,8 @@ async function processImageFile(file: File): Promise<string> {
   }
 }
 
+import { CatalogTabs } from "../../../components/CatalogTabs";
+
 export default function MenuPage() {
   const utils = trpc.useUtils();
   const [search, setSearch] = useState("");
@@ -173,6 +175,7 @@ export default function MenuPage() {
 
   return (
     <div className="adm-page pb-10">
+      <CatalogTabs />
       <section className="adm-hero">
         <div>
           <span className="adm-eyebrow">Carta & productos</span>
@@ -192,45 +195,59 @@ export default function MenuPage() {
       </section>
 
       {/* Category Chips */}
-      <div className="flex gap-2 overflow-x-auto pb-2">
+      <div className="flex flex-wrap items-center gap-2">
         <button
+          type="button"
           onClick={() => setActiveCategory(null)}
-          className={`shrink-0 rounded-full px-5 py-2.5 text-sm font-semibold transition-all duration-300 ${
+          className={`rounded-full px-4 py-2 text-xs sm:text-sm font-semibold transition-all ${
             !activeCategory
-              ? "bg-pink-500 text-white shadow-[0_4px_14px_rgba(236,72,153,0.35)] border border-pink-400/20"
-              : "bg-white/5 text-gray-400 hover:bg-white/10 hover:text-white border border-white/5 shadow-sm"
+              ? "bg-pink-500 text-white border border-pink-400/20"
+              : "bg-white/5 text-gray-300 hover:bg-white/10 hover:text-white border border-white/10"
           }`}
         >
           Todos
         </button>
-        {categories?.map((cat) => (
-          <div key={cat.id} className="group relative shrink-0">
-            <button
-              onClick={() => setActiveCategory(cat.id)}
-              className={`rounded-full px-5 py-2.5 text-sm font-semibold transition-all duration-300 ${
-                activeCategory === cat.id
-                  ? "bg-pink-500 text-white shadow-[0_4px_14px_rgba(236,72,153,0.35)] border border-pink-400/20"
-                  : "bg-white/5 text-gray-400 hover:bg-white/10 hover:text-white border border-white/5 shadow-sm"
+        {categories?.map((cat) => {
+          const active = activeCategory === cat.id;
+          return (
+            <div
+              key={cat.id}
+              className={`inline-flex items-center gap-1 rounded-full border p-1 pl-1.5 transition-all ${
+                active ? "border-pink-500/40 bg-pink-500/15" : "border-white/10 bg-white/5"
               }`}
             >
-              {cat.name}
-            </button>
-            <div className="absolute -right-1.5 -top-1.5 flex gap-1 z-20">
               <button
-                onClick={() => openCatEdit(cat)}
-                className="flex h-6 w-6 items-center justify-center rounded-full bg-neutral-900 border border-white/10 text-gray-400 shadow-lg hover:text-white hover:bg-white/10 transition-all"
+                type="button"
+                onClick={() => setActiveCategory(cat.id)}
+                className={`rounded-full px-3 py-1.5 text-xs sm:text-sm font-semibold transition-colors ${
+                  active ? "text-white" : "text-gray-300 hover:text-white"
+                }`}
               >
-                <Pencil className="h-3 w-3" />
+                {cat.name}
               </button>
               <button
-                onClick={() => setDeleteConfirm({ type: "category", id: cat.id, name: cat.name })}
-                className="flex h-6 w-6 items-center justify-center rounded-full bg-neutral-900 border border-red-500/20 text-red-400 shadow-lg hover:text-red-300 hover:bg-red-500/20 transition-all"
+                type="button"
+                onClick={() => openCatEdit(cat)}
+                className="adm-icon-action"
+                style={{ width: 28, height: 28 }}
+                aria-label={`Editar categoría ${cat.name}`}
+                title="Editar categoría"
               >
-                <Trash2 className="h-3 w-3" />
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeleteConfirm({ type: "category", id: cat.id, name: cat.name })}
+                className="adm-icon-action is-danger"
+                style={{ width: 28, height: 28 }}
+                aria-label={`Eliminar categoría ${cat.name}`}
+                title="Eliminar categoría"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
               </button>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="relative">

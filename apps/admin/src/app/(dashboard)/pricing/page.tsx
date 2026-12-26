@@ -7,6 +7,8 @@ import { DollarSign, Plus, Pencil, Trash2, ToggleLeft, ToggleRight, Clock, Hash,
 
 const DAYS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
+import { CatalogTabs } from "../../../components/CatalogTabs";
+
 export default function PricingPage() {
   const utils = trpc.useUtils();
   const { data: rules } = trpc.pricing.list.useQuery({});
@@ -71,7 +73,8 @@ export default function PricingPage() {
   };
 
   return (
-    <div className="space-y-8 pb-10">
+    <div className="adm-page pb-10">
+      <CatalogTabs />
       <div className="relative overflow-hidden rounded-3xl border border-white/5 bg-gradient-to-br from-gray-900/60 to-black/80 p-8 shadow-2xl backdrop-blur-xl">
         <div className="absolute top-0 right-0 h-48 w-48 rounded-full bg-pink-500/10 blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">

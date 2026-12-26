@@ -45,6 +45,8 @@ const itemVariants = {
 
 const COLORS = ["#ec4899", "#8b5cf6", "#3b82f6", "#10b981", "#f59e0b"];
 
+import { ReportsTabs } from "../../../components/ReportsTabs";
+
 export default function ReportsPage() {
   const [daysRange, setDaysRange] = useState(30);
   const [customRange, setCustomRange] = useState<{ from: string | null; to: string | null }>({ from: null, to: null });
@@ -456,6 +458,7 @@ export default function ReportsPage() {
 
   return (
     <div id="reports-printable" className="space-y-8 pb-10">
+      <ReportsTabs />
       <style jsx global>{`
         @media print {
           aside, header, nav, .no-print { display: none !important; }

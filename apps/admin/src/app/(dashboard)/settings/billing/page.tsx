@@ -95,7 +95,7 @@ export default function BillingSettingsPage() {
     form.password.length > 0;
 
   return (
-    <div className="min-h-full space-y-5 p-4 sm:p-6">
+    <div className="adm-page pb-10">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="m-0 text-[10px] font-black uppercase tracking-[0.25em] text-pink-500">Impuestos</p>

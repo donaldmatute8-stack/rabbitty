@@ -125,7 +125,7 @@ const godPillars: MenuPillar[] = [
     icon: Settings,
     items: [
       { href: "/novedades", label: "Novedades del negocio", icon: Megaphone },
-      { href: "/settings", label: "Ajustes & Seguridad", icon: Settings },
+      { href: "/settings", label: "Configuración general", icon: Settings },
     ],
   },
 ];
@@ -204,11 +204,10 @@ const menuPillars: MenuPillar[] = [
     items: [
       { href: "/restaurants", label: "Sucursales & restaurantes", icon: Store },
       { href: "/perfil-negocio", label: "Mi negocio (perfil · POS · Bunz)", icon: Store },
-      { href: "/settings?tab=payments", label: "Pasarela & Stripe Connect", icon: CreditCard, badge: "Pay" },
       { href: "/printers", label: "Impresoras & estaciones", icon: Printer },
       { href: "/hardware", label: "Hardware & conexión", icon: Printer },
       { href: "/restaurant-sync", label: "Sincronización POS", icon: Webhook },
-      { href: "/settings", label: "Ajustes & Seguridad", icon: Settings },
+      { href: "/settings", label: "Configuración general", icon: Settings },
     ],
   },
 ];

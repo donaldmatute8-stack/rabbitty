@@ -42,6 +42,26 @@
 > rechaza Vista Tenant; `/api/rabbit-chair/approve`, `/api/verify-business` y
 > bypass God de `/api/uploads/product` exigen 2FA; probado tenant normal 403,
 > God sin 2FA 401, God con 2FA 200.
+> **Ronda UX 2 (2026-12-26):** reservaciones leen solo la tabla real
+> `reservations` (`trpc.reservations.list`), sin derivar de órdenes; mock legacy
+> de staging eliminado (36 filas → 0). Personal & Roles: guía "¿Cómo se opera?"
+> colapsable. Analíticas Pro activada en staging para los 6 restaurantes
+> (`restaurants.analyticsProEnabled=true`); en producción se aplica en el deploy.
+> Overview: hero/KPIs con más aire dentro del margen, nueva sección "Dinero &
+> Contabilidad" (ventas hoy/mes, IVA, gastos operativos, balance) y accesos
+> directos ampliados. Rieles de cobro: query `payments.getFeeBreakdown` con
+> desglose real Rabbitty (1 % uso del riel + comisión marketplace si activa) +
+> Stripe (3.6 % + $3 + IVA) + neto estimado. Menú: chips de categoría con
+> editar/eliminar visibles. Carta & Productos: `CatalogTabs` en las 8 pantallas.
+> Reportes: `ReportsTabs` unifica Inteligencia Financiera y Cuadre & Auditoría
+> como vistas separadas (interactiva vs documento imprimible). Lealtad y
+> Membresías: mismo sistema visual; Membresías con tabs, 4 KPIs, planes en
+> tarjetas, analíticas avanzadas en `<details>` y estado de carga explícito.
+> Configuración: sidebar sin duplicado de pagos, tabs Negocio / Módulos y legal /
+> Pagos / Seguridad con sync `?tab=`, sin cards ni links duplicados; subpáginas
+> con márgenes `adm-page`. Validación: auditoría 80 páginas × 3 viewports
+> (1280/1024/820) 0 issues, build admin rc=0, API 388 passed / 4 skipped,
+> `admin-nav-check` y `guides-check` rc=0.
 
 ---
 
