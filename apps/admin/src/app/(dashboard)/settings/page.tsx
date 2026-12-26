@@ -469,43 +469,36 @@ export default function SettingsPage() {
   const currentPreset = BUSINESS_PRESETS.find(p => p.id === selectedType)!;
 
   return (
-    <div className="space-y-8 pb-10">
+    <div className="adm-page pb-10">
       {/* ── Page Header ── */}
-      <div className="relative overflow-hidden rounded-3xl border border-white/5 bg-gradient-to-br from-gray-900/60 to-black/80 p-8 shadow-2xl backdrop-blur-xl">
-        <div className="absolute top-0 right-0 h-64 w-64 rounded-full bg-pink-500/10 blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div>
-            <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-pink-500">
-              <Settings className="h-3.5 w-3.5" /> Sistema
-            </span>
-            <h1 className="text-4xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-white via-gray-200 to-gray-500 mt-1">
-              Configuración del Negocio
-            </h1>
-            <p className="text-gray-400 mt-1 text-sm font-medium">
-              Perfil de negocio, módulos activos, ajustes generales y seguridad de cuenta.
-            </p>
-          </div>
-          <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 p-1">
-            {[
-              { id: "general", label: "🏬 Negocio & cuenta" },
-              { id: "business", label: "🧩 Módulos & legal" },
-              { id: "payments", label: "💳 Pagos & Stripe" },
-              { id: "security", label: "🔐 Seguridad" },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                className={cn(
-                  "rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer",
-                  activeTab === tab.id ? "bg-pink-500/20 text-pink-400 border border-pink-500/30" : "text-gray-400 hover:text-white"
-                )}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+      <section className="adm-hero">
+        <div>
+          <span className="adm-eyebrow">
+            <Settings className="h-3.5 w-3.5" /> Sistema
+          </span>
+          <h1>Configuración del negocio</h1>
+          <p>Perfil de negocio, módulos activos, ajustes generales y seguridad de cuenta.</p>
         </div>
-      </div>
+      </section>
+
+      <nav className="adm-tabs" aria-label="Secciones de configuración">
+        {[
+          { id: "general", label: "Negocio & cuenta" },
+          { id: "business", label: "Módulos & legal" },
+          { id: "payments", label: "Pagos & Stripe" },
+          { id: "security", label: "Seguridad" },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id as any)}
+            className={cn("adm-tab cursor-pointer", activeTab === tab.id && "is-active")}
+            aria-current={activeTab === tab.id ? "page" : undefined}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>
 
       {error && (
         <div className="rounded-2xl border border-red-500/20 bg-red-500/10 px-5 py-4 text-sm text-red-300 font-semibold">

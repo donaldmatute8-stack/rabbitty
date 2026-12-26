@@ -58,139 +58,183 @@ export default function InventoryPage() {
   };
 
   return (
-    <div className="space-y-8 pb-10">
-      {/* ── Header ── */}
-      <div className="relative overflow-hidden rounded-3xl border border-white/5 bg-gradient-to-br from-gray-900/60 to-black/80 p-8 shadow-2xl backdrop-blur-xl">
-        <div className="absolute top-0 right-0 h-64 w-64 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-blue-400">
-              <Package className="h-3.5 w-3.5" /> Almacén
-            </span>
-            <h1 className="text-4xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-white via-gray-200 to-gray-500 mt-1">
-              Inventario & Stock
-            </h1>
-            <p className="text-gray-400 mt-1 text-sm font-medium">Control de insumos, costos y alertas de reabastecimiento.</p>
-          </div>
-          <Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" /> Agregar Item</Button>
+    <div className="adm-page pb-10">
+      <section className="adm-hero">
+        <div>
+          <span className="adm-eyebrow">
+            <Package className="h-3.5 w-3.5" /> Almacén
+          </span>
+          <h1>Inventario & Stock</h1>
+          <p>Control de insumos, costos y alertas de reabastecimiento.</p>
         </div>
-      </div>
-
-      {/* ── KPI Bento Row ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <button onClick={() => setFilter("all")} className={cn("rounded-2xl border p-5 text-left transition-all cursor-pointer", filter === "all" ? "border-white/20 bg-white/10" : "border-white/5 bg-white/5 hover:bg-white/8")}>
-          <p className="text-3xl font-black text-white">{items?.length ?? 0}</p>
-          <p className="text-xs text-gray-400 font-semibold mt-1">Total Insumos</p>
-        </button>
-        <button onClick={() => setFilter("low")} className={cn("rounded-2xl border p-5 text-left transition-all cursor-pointer", filter === "low" ? "border-red-500/30 bg-red-500/15" : "border-white/5 bg-white/5 hover:bg-white/8")}>
-          <div className="flex items-center gap-2 mb-2">
-            {lowStockItems.length > 0 && <AlertTriangle className="h-4 w-4 text-red-400 animate-pulse" />}
-          </div>
-          <p className={cn("text-3xl font-black", lowStockItems.length > 0 ? "text-red-400" : "text-white")}>{lowStockItems.length}</p>
-          <p className="text-xs text-gray-400 font-semibold mt-1">Stock Crítico</p>
-        </button>
-        <button onClick={() => setFilter("ok")} className={cn("rounded-2xl border p-5 text-left transition-all cursor-pointer", filter === "ok" ? "border-emerald-500/30 bg-emerald-500/15" : "border-white/5 bg-white/5 hover:bg-white/8")}>
-          <p className="text-3xl font-black text-emerald-400">{okItems.length}</p>
-          <p className="text-xs text-gray-400 font-semibold mt-1">En Stock</p>
-        </button>
-        <div className="rounded-2xl border border-white/5 bg-white/5 p-5">
-          <p className="text-3xl font-black text-white">${totalValue.toFixed(0)}</p>
-          <p className="text-xs text-gray-400 font-semibold mt-1">Valor Total</p>
+        <div className="adm-hero-side">
+          <button type="button" className="adm-btn is-primary" onClick={() => setCreateOpen(true)}>
+            <Plus className="h-4 w-4" /> Agregar insumo
+          </button>
         </div>
-      </div>
+      </section>
 
-      {/* ── Search ── */}
-      <div className="relative">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
-        <input
-          type="text"
-          placeholder="Buscar por nombre o SKU..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-full rounded-2xl border border-white/10 bg-white/5 pl-11 pr-4 py-3 text-sm text-white placeholder-gray-500 focus:border-pink-500/50 focus:outline-none transition-all"
-        />
-      </div>
-
-      {/* ── Inventory Grid ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filtered.map((item) => {
-          const isLow = item.stock <= item.minStock;
-          const stockPercent = item.minStock > 0 ? Math.min(100, (item.stock / (item.minStock * 3)) * 100) : 100;
-
-          return (
-            <div key={item.id} className={cn(
-              "relative overflow-hidden rounded-2xl border p-5 transition-all duration-300 group",
-              isLow
-                ? "border-red-500/30 bg-red-500/5 hover:bg-red-500/10"
-                : "border-white/5 bg-white/5 hover:border-white/15 hover:bg-white/8"
-            )}>
-              {/* Stock meter bar */}
-              <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-white/5">
-                <div
-                  className={cn("h-full transition-all duration-500", isLow ? "bg-red-400" : "bg-emerald-400")}
-                  style={{ width: `${stockPercent}%` }}
-                />
-              </div>
-
-              <div className="flex items-start justify-between mb-4">
-                <div className={cn("flex h-11 w-11 items-center justify-center rounded-xl border shrink-0", isLow ? "bg-red-500/10 border-red-500/20 text-red-400" : "bg-blue-500/10 border-blue-500/20 text-blue-400")}>
-                  <Package className="h-5 w-5" />
-                </div>
-                <Badge variant={isLow ? "danger" : "success"}>{isLow ? "⚠️ Crítico" : "En Stock"}</Badge>
-              </div>
-
-              <div className="mb-3">
-                <h3 className="font-black text-white text-base">{item.name}</h3>
-                <div className="flex items-center gap-2 mt-1 text-[11px] text-gray-500">
-                  {item.sku && <span className="font-mono bg-white/5 px-1.5 py-0.5 rounded">SKU: {item.sku}</span>}
-                  <span>${item.costPerUnit.toFixed(2)}/{item.unit}</span>
-                </div>
-              </div>
-
-              {/* Stock Display */}
-              <div className="flex items-baseline gap-1 mb-4">
-                <span className={cn("text-3xl font-black", isLow ? "text-red-400" : "text-white")}>{item.stock}</span>
-                <span className="text-sm text-gray-400">{item.unit}</span>
-                <span className="text-[11px] text-gray-600 ml-auto">mín {item.minStock}</span>
-              </div>
-
-              {/* Adjust Control */}
-              <div className="flex items-center gap-2 bg-white/5 border border-white/5 rounded-xl p-1.5">
-                <input
-                  type="number"
-                  placeholder="±0"
-                  value={adjustments[item.id] ?? ""}
-                  onChange={(e) => setAdjustments((prev) => ({ ...prev, [item.id]: Number(e.target.value) }))}
-                  className="flex-1 bg-transparent px-2 py-1 text-center text-sm font-bold text-white focus:outline-none placeholder:text-gray-600"
-                />
-                <button
-                  onClick={() => handleAdjust(item.id)}
-                  disabled={updateStock.isPending}
-                  className={cn(
-                    "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-white transition-all cursor-pointer",
-                    (adjustments[item.id] ?? 0) >= 0
-                      ? "bg-emerald-500 hover:bg-emerald-400 shadow-[0_4px_12px_rgba(52,211,153,0.3)]"
-                      : "bg-red-500 hover:bg-red-400 shadow-[0_4px_12px_rgba(248,113,113,0.3)]"
-                  )}
-                >
-                  {(adjustments[item.id] ?? 0) >= 0 ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
-                  Ajustar
-                </button>
-              </div>
-            </div>
-          );
-        })}
-
-        {filtered.length === 0 && (
-          <div className="col-span-full rounded-3xl border border-white/5 bg-white/5 p-16 text-center">
-            <div className="text-5xl mb-3">📦</div>
-            <p className="text-white font-bold text-lg">Sin insumos</p>
-            <p className="text-gray-400 text-sm mt-1">Agrega tu primer insumo con el botón de arriba.</p>
+      {/* KPIs / filtros */}
+      <section className="adm-kpi-grid" aria-label="Resumen de inventario y filtros">
+        <button
+          type="button"
+          onClick={() => setFilter("all")}
+          className={cn("adm-kpi text-left", filter === "all" && "is-active")}
+          aria-pressed={filter === "all"}
+        >
+          <div className="adm-kpi-top">
+            <span className="adm-kpi-label">Total insumos</span>
+            <span className="adm-kpi-icon"><Package className="h-4 w-4" /></span>
           </div>
-        )}
-      </div>
+          <p className="adm-kpi-value">{items?.length ?? 0}</p>
+          <p className="adm-kpi-hint">Ver todos los insumos</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => setFilter("low")}
+          className={cn("adm-kpi text-left", filter === "low" && "is-active")}
+          data-tone="amber"
+          aria-pressed={filter === "low"}
+        >
+          <div className="adm-kpi-top">
+            <span className="adm-kpi-label">Stock crítico</span>
+            <span className="adm-kpi-icon"><AlertTriangle className="h-4 w-4" /></span>
+          </div>
+          <p className={cn("adm-kpi-value", lowStockItems.length > 0 && "text-red-400")}>{lowStockItems.length}</p>
+          <p className="adm-kpi-hint">En o por debajo del mínimo</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => setFilter("ok")}
+          className={cn("adm-kpi text-left", filter === "ok" && "is-active")}
+          data-tone="emerald"
+          aria-pressed={filter === "ok"}
+        >
+          <div className="adm-kpi-top">
+            <span className="adm-kpi-label">En stock</span>
+            <span className="adm-kpi-icon"><TrendingUp className="h-4 w-4" /></span>
+          </div>
+          <p className="adm-kpi-value text-emerald-400">{okItems.length}</p>
+          <p className="adm-kpi-hint">Con existencia suficiente</p>
+        </button>
+        <div className="adm-kpi" data-tone="blue">
+          <div className="adm-kpi-top">
+            <span className="adm-kpi-label">Valor total</span>
+            <span className="adm-kpi-icon">$</span>
+          </div>
+          <p className="adm-kpi-value">${totalValue.toFixed(0)}</p>
+          <p className="adm-kpi-hint">Insumos × costo unitario</p>
+        </div>
+      </section>
 
-      {/* ── Create Dialog ── */}
+      {/* Buscador */}
+      <section className="adm-card adm-card-pad">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2" style={{ color: "var(--adm-text-3)" }} />
+            <input
+              type="text"
+              placeholder="Buscar insumo por nombre o SKU…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full rounded-xl border border-white/10 bg-white/5 py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-gray-500 focus:border-pink-500/50 focus:outline-none"
+              aria-label="Buscar insumo"
+            />
+          </div>
+          {(search.trim() || filter !== "all") && (
+            <button
+              type="button"
+              onClick={() => { setSearch(""); setFilter("all"); }}
+              className="adm-btn is-ghost"
+            >
+              Limpiar filtros
+            </button>
+          )}
+          <span className="adm-chip">{filtered.length} visibles</span>
+        </div>
+      </section>
+
+      {/* Inventario */}
+      {filtered.length === 0 ? (
+        <div className="adm-card adm-empty">
+          <Package className="h-7 w-7" />
+          <p className="m-0 font-bold" style={{ color: "var(--adm-text)" }}>
+            {items && items.length > 0 ? "Sin resultados para tu búsqueda" : "Sin insumos aún"}
+          </p>
+          <p className="m-0">
+            {items && items.length > 0
+              ? "Prueba con otro nombre o limpia los filtros."
+              : "Agrega tu primer insumo con el botón “Agregar insumo”."}
+          </p>
+        </div>
+      ) : (
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {filtered.map((item) => {
+            const isLow = item.stock <= item.minStock;
+            const stockPercent = item.minStock > 0 ? Math.min(100, (item.stock / (item.minStock * 3)) * 100) : 100;
+            const adjustValue = adjustments[item.id] ?? 0;
+            return (
+              <article key={item.id} className={cn("adm-card adm-card-pad relative overflow-hidden", isLow && "border-red-500/30")}>
+                <div className="flex items-start justify-between gap-3 mb-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className={cn("adm-kpi-icon shrink-0", isLow ? "text-red-400" : "text-blue-400")}>
+                      <Package className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="m-0 text-[14px] font-extrabold truncate" style={{ color: "var(--adm-text)" }}>{item.name}</h3>
+                      <p className="m-0 mt-0.5 text-[11px]" style={{ color: "var(--adm-text-3)" }}>
+                        {item.sku ? <span className="font-mono">SKU {item.sku} · </span> : null}
+                        ${item.costPerUnit.toFixed(2)}/{item.unit}
+                      </p>
+                    </div>
+                  </div>
+                  <Badge variant={isLow ? "danger" : "success"}>{isLow ? "Crítico" : "En stock"}</Badge>
+                </div>
+
+                <div className="flex items-baseline gap-1.5 mb-3">
+                  <span className={cn("text-3xl font-black leading-none", isLow ? "text-red-400" : "text-white")}>{item.stock}</span>
+                  <span className="text-sm" style={{ color: "var(--adm-text-2)" }}>{item.unit}</span>
+                  <span className="ml-auto text-[11px] font-semibold" style={{ color: "var(--adm-text-3)" }}>mínimo {item.minStock}</span>
+                </div>
+
+                <div className="mb-3 h-1.5 w-full rounded-full overflow-hidden" style={{ background: "var(--adm-surface-3)" }}>
+                  <div
+                    className={cn("h-full rounded-full transition-all duration-500", isLow ? "bg-red-400" : "bg-emerald-400")}
+                    style={{ width: `${stockPercent}%` }}
+                  />
+                </div>
+
+                {/* Ajuste de stock */}
+                <div className="flex items-center gap-2 rounded-xl border p-1.5" style={{ borderColor: "var(--adm-border)", background: "var(--adm-surface-2)" }}>
+                  <input
+                    type="number"
+                    placeholder="±0"
+                    aria-label={`Ajuste de stock para ${item.name}`}
+                    value={adjustments[item.id] ?? ""}
+                    onChange={(e) => setAdjustments((prev) => ({ ...prev, [item.id]: Number(e.target.value) }))}
+                    className="flex-1 min-w-0 bg-transparent px-2 py-1.5 text-center text-sm font-bold text-white focus:outline-none placeholder:text-gray-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleAdjust(item.id)}
+                    disabled={updateStock.isPending || adjustValue === 0}
+                    className={cn(
+                      "adm-btn shrink-0",
+                      adjustValue < 0 ? "is-danger" : "is-primary"
+                    )}
+                    style={{ height: 34, padding: "0 12px" }}
+                  >
+                    {adjustValue >= 0 ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
+                    Ajustar
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </section>
+      )}
+
+      {/* Crear insumo */}
       <Dialog open={createOpen} onClose={() => setCreateOpen(false)} title="Agregar Item al Inventario">
         <div className="space-y-4">
           <Input label="Nombre del Insumo" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />

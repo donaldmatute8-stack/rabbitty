@@ -18,8 +18,13 @@
 > Terminales, Reloj checador), pilares colapsados por defecto con auto-expansión
 > del activo, un único item activo por ruta (sin dobles colores), scroll rosado,
 > tooltips en iconos del header, alertas con color y ajustes iPad/márgenes.
-> Pendiente: validación visual, pantallas densas restantes (Reportes/Auditoría,
-> Inventario, Configuración avanzada, God/Marketing), QA formal y deploy.
+> **Iteración densa (2026-12-25):** scrollbar restaurado al valor exacto de
+> `globals.css` (sin override), `/table-layout` rediseñado (cabecera grande,
+> paleta horizontal por categorías, lienzo amplio + inspector lateral, pointer
+> events para touch/iPad, auto-grid de mesas legacy y fix de doble offset),
+> Inventario rediseñado, Configuración con hero + tabs, y Reportes/Auditoría
+> armonizado vía CSS. Pendiente: validación visual, pantallas restantes
+> (God/Marketing finas), QA formal y deploy.
 
 ---
 

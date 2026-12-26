@@ -110,8 +110,8 @@ const DEFAULT_ZONES: Zone[] = [
 function renderElement(el: FloorElement, def: ElementDef, isSelected: boolean) {
   const statusConf = el.status ? STATUS_CONFIG[el.status] : null;
   const baseClass = cn(
-    "absolute select-none border-2 transition-all duration-200 flex flex-col items-center justify-center overflow-hidden",
-    isSelected && "ring-2 ring-pink-400 ring-offset-1 ring-offset-black z-20",
+    "select-none border-2 transition-shadow duration-150 flex flex-col items-center justify-center overflow-hidden",
+    isSelected && "ring-2 ring-pink-400 ring-offset-2 ring-offset-[#0c0c0f] z-20 shadow-lg",
     statusConf ? `${statusConf.color} ${statusConf.glow}` : `${def.color} ${def.borderColor}`
   );
 
@@ -123,24 +123,23 @@ function renderElement(el: FloorElement, def: ElementDef, isSelected: boolean) {
     <div
       key={el.id}
       style={{
-        left: el.x,
-        top: el.y,
         width: el.w,
         height: el.h,
         transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
-        position: "absolute",
+        position: "relative",
+        touchAction: "none",
       }}
       className={cn(baseClass, borderRadius, "cursor-grab active:cursor-grabbing")}
     >
       {!isWall && (
         <>
           {el.label ? (
-            <span className="text-xs font-black text-white">{el.label}</span>
+            <span className="text-sm font-black text-white leading-none px-1 text-center break-all">{el.label}</span>
           ) : (
-            <span className="text-base leading-none">{def.emoji}</span>
+            <span className="text-lg leading-none">{def.emoji}</span>
           )}
           {el.capacity && el.capacity > 0 && (
-            <span className="text-[9px] text-gray-300 font-semibold leading-none mt-0.5">{el.capacity}p</span>
+            <span className="text-[11px] text-white/80 font-bold leading-none mt-1">{el.capacity}p</span>
           )}
         </>
       )}
@@ -246,6 +245,7 @@ export default function TableLayoutEditorPage() {
   // ── Load from DB ──
   useEffect(() => {
     if (dbTables) {
+      let autoSlot = 0;
       const loaded: FloorElement[] = dbTables.map((t) => {
         let parsed: Record<string, any> = {};
         if (t.location) { try { parsed = JSON.parse(t.location); } catch {} }
@@ -253,11 +253,23 @@ export default function TableLayoutEditorPage() {
         const w = typeof parsed.width === "number" ? parsed.width : (typeof parsed.w === "number" ? parsed.w : 80);
         const h = typeof parsed.height === "number" ? parsed.height : (typeof parsed.h === "number" ? parsed.h : 80);
         const type = parsed.type && ELEMENTS.find((e) => e.type === parsed.type) ? parsed.type : "table_square";
+        const hasCoords = typeof parsed.x === "number" && typeof parsed.y === "number";
+        // Mesas antiguas sin coordenadas (location = texto plano): en lugar de
+        // apilarlas todas en (50,50), repártelas en una cuadrícula legible.
+        let x = parsed.x ?? 50;
+        let y = parsed.y ?? 50;
+        if (!hasCoords) {
+          const col = autoSlot % 3;
+          const row = Math.floor(autoSlot / 3);
+          x = 80 + col * 150;
+          y = 80 + row * 140;
+          autoSlot++;
+        }
         return {
           id: t.id,
           type: type as ElementType,
-          x: parsed.x ?? 50,
-          y: parsed.y ?? 50,
+          x,
+          y,
           w,
           h,
           rotation: parsed.rotation,
@@ -278,11 +290,15 @@ export default function TableLayoutEditorPage() {
   const addElement = useCallback((def: ElementDef) => {
     const isTable = def.isTable;
     const id = `el_${Date.now()}`;
+    const perRow = 4;
+    const slot = elements.length % (perRow * 4);
+    const col = slot % perRow;
+    const row = Math.floor(slot / perRow);
     const newEl: FloorElement = {
       id,
       type: def.type,
-      x: 80 + Math.random() * 150,
-      y: 80 + Math.random() * 150,
+      x: 60 + col * 130,
+      y: 60 + row * 115,
       w: def.defaultW,
       h: def.defaultH,
       label: isTable ? `M${tableCounter}` : undefined,
@@ -293,7 +309,7 @@ export default function TableLayoutEditorPage() {
     setElements(prev => [...prev, newEl]);
     if (isTable) setTableCounter(c => c + 1);
     setSelected(id);
-  }, [tableCounter, activeZone]);
+  }, [tableCounter, activeZone, elements.length]);
 
   // ── Delete ──
   const deleteSelected = useCallback(() => {
@@ -304,7 +320,7 @@ export default function TableLayoutEditorPage() {
   }, [selected]);
 
   // ── Drag events ──
-  const handleMouseDown = useCallback((e: React.MouseEvent, id: string) => {
+  const handlePointerDown = useCallback((e: React.PointerEvent, id: string) => {
     e.stopPropagation();
     const el = elements.find(x => x.id === id);
     const canvas = canvasRef.current;
@@ -314,7 +330,7 @@ export default function TableLayoutEditorPage() {
     setSelected(id);
   }, [elements]);
 
-  const handleMouseMove = useCallback((e: React.MouseEvent) => {
+  const handlePointerMove = useCallback((e: React.PointerEvent) => {
     if (!drag) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -331,7 +347,7 @@ export default function TableLayoutEditorPage() {
     }));
   }, [drag]);
 
-  const handleMouseUp = useCallback(() => setDrag(null), []);
+  const handlePointerUp = useCallback(() => setDrag(null), []);
 
   // ── Update selected element ──
   const updateSelected = useCallback((patch: Partial<FloorElement>) => {
@@ -386,217 +402,232 @@ export default function TableLayoutEditorPage() {
     );
   }
 
-  return (
-    <div className="flex h-[calc(100vh-4rem)] flex-col bg-black overflow-hidden -m-8">
-      {/* ── Top Bar ── */}
-      <div className="flex items-center justify-between border-b border-white/10 bg-black/80 backdrop-blur-xl px-6 py-3 z-10">
-        <div className="flex items-center gap-4">
-          <div>
-            <h2 className="text-base font-black text-white flex items-center gap-2">
-              <Layers className="h-4 w-4 text-pink-400" />
-              Architect Studio — Plano del Local
-            </h2>
-            <p className="text-[11px] text-gray-500">{elements.filter(e => ["table_round","table_square","table_rect","table_bar"].includes(e.type)).length} mesas · {elements.length} elementos totales</p>
-          </div>
-        </div>
+  const tableCount = elements.filter((e) => TABLE_TYPES.includes(e.type)).length;
+  const totalCapacity = elements.reduce((sum, e) => sum + (e.capacity ?? (TABLE_TYPES.includes(e.type) ? 4 : 0)), 0);
+  const currentZone = DEFAULT_ZONES.find((z) => z.id === activeZone) ?? DEFAULT_ZONES[0];
 
-        <div className="flex items-center gap-2">
-          {/* Heuristic Import */}
+  return (
+    <div className="adm-page pb-8">
+      {/* Header */}
+      <section className="adm-hero">
+        <div>
+          <span className="adm-eyebrow">
+            <Layers className="h-3.5 w-3.5" /> Architect Studio
+          </span>
+          <h1>Plano del local</h1>
+          <p>
+            Diseña la distribución de tu salón: agrega mesas y elementos, arrástralos al lienzo y guarda el diseño.
+          </p>
+        </div>
+        <div className="adm-hero-side flex flex-wrap gap-2">
           <input ref={fileInputRef} type="file" accept="image/*,.pdf" className="hidden" onChange={handleFileImport} />
           <button
+            type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={importLoading}
-            className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-semibold text-gray-300 hover:bg-white/10 hover:text-white transition-all cursor-pointer"
+            className="adm-btn"
           >
-            <Upload className="h-3.5 w-3.5 text-pink-400" />
-            {importLoading ? "Procesando..." : "Importar Plano"}
+            <Upload className="h-4 w-4" />
+            {importLoading ? "Procesando…" : "Importar plano"}
           </button>
-
-          {/* Zone Toggle */}
           <button
-            onClick={() => setShowZones(v => !v)}
-            className={cn("flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer", showZones ? "border-pink-500/30 bg-pink-500/10 text-pink-400" : "border-white/10 bg-white/5 text-gray-400 hover:text-white")}
+            type="button"
+            onClick={() => setShowZones((v) => !v)}
+            className={cn("adm-btn", showZones && "is-active")}
+            aria-pressed={showZones}
           >
-            {showZones ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+            {showZones ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
             Zonas
           </button>
-
-          {/* Delete */}
           {selected && (
-            <button onClick={deleteSelected} className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-xs font-semibold text-red-400 hover:bg-red-500/20 transition-all cursor-pointer">
-              <Trash2 className="h-3.5 w-3.5" /> Eliminar
+            <button type="button" onClick={deleteSelected} className="adm-btn is-danger">
+              <Trash2 className="h-4 w-4" /> Eliminar
             </button>
           )}
-
-          {/* Save */}
-          <button
-            onClick={handleSave}
-            className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-pink-600 to-pink-700 px-4 py-2 text-xs font-bold text-white hover:from-pink-500 hover:to-pink-600 transition-all cursor-pointer shadow-lg shadow-pink-500/20"
-          >
-            <Save className="h-3.5 w-3.5" /> Guardar Diseño
+          <button type="button" onClick={handleSave} className="adm-btn is-primary">
+            <Save className="h-4 w-4" /> Guardar diseño
           </button>
         </div>
-      </div>
+      </section>
 
-      <div className="flex flex-1 overflow-hidden">
-        {/* ── Left: Element Palette ── */}
-        <div className="w-52 flex-shrink-0 border-r border-white/10 bg-black/60 backdrop-blur-xl overflow-y-auto">
-          {/* Category Tabs */}
-          <div className="grid grid-cols-2 gap-1 p-2 border-b border-white/10">
-            {(Object.keys(categoryLabels) as Array<keyof typeof categoryLabels>).map(cat => (
+      {/* Barra de herramientas: categorías + paleta + zonas */}
+      <section className="adm-card adm-card-pad tl-toolbar">
+        <div className="tl-toolbar-row">
+          <div className="tl-cat-tabs" role="tablist" aria-label="Categorías de elementos">
+            {(Object.keys(categoryLabels) as Array<keyof typeof categoryLabels>).map((cat) => (
               <button
                 key={cat}
+                type="button"
+                role="tab"
+                aria-selected={activeCategory === cat}
                 onClick={() => setActiveCategory(cat)}
-                className={cn(
-                  "flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold transition-all cursor-pointer",
-                  activeCategory === cat ? "bg-pink-500/20 text-pink-400 border border-pink-500/30" : "text-gray-500 hover:text-white hover:bg-white/5"
-                )}
+                className={cn("tl-cat-btn", activeCategory === cat && "is-active")}
               >
-                <span>{categoryIcons[cat]}</span>
+                <span aria-hidden>{categoryIcons[cat]}</span>
                 {categoryLabels[cat]}
               </button>
             ))}
           </div>
-
-          {/* Element List */}
-          <div className="p-2 space-y-1">
-            {ELEMENTS.filter(e => e.category === activeCategory).map(def => (
-              <button
-                key={def.type}
-                onClick={() => addElement(def)}
-                className={cn(
-                  "w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition-all cursor-pointer group",
-                  "border border-white/5 bg-white/5 hover:bg-white/10 hover:border-white/20 hover:text-white text-gray-400"
-                )}
-              >
-                <span className="text-base">{def.emoji}</span>
-                <span className="leading-tight truncate">{def.label}</span>
-                <Plus className="h-3 w-3 ml-auto opacity-0 group-hover:opacity-100 transition-opacity text-pink-400" />
-              </button>
-            ))}
-          </div>
-
-          {/* Zone Selector */}
-          <div className="border-t border-white/10 p-2 space-y-1">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500 px-2 py-1">Zona Activa</p>
-            {DEFAULT_ZONES.map(z => (
-              <button
-                key={z.id}
-                onClick={() => setActiveZone(z.id)}
-                className={cn(
-                  "w-full flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-all cursor-pointer",
-                  activeZone === z.id ? "bg-white/10 text-white border border-white/20" : "text-gray-400 hover:text-white hover:bg-white/5"
-                )}
-              >
-                <div className="h-2.5 w-2.5 rounded-full" style={{ background: z.color.replace("0.08", "0.7") }} />
-                {z.name}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* ── Center: Canvas ── */}
-        <div
-          ref={canvasRef}
-          className="relative flex-1 overflow-auto cursor-crosshair"
-          style={{ background: "radial-gradient(circle at 50% 50%, rgba(30,30,30,1) 0%, rgba(0,0,0,1) 100%)" }}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
-          onMouseLeave={handleMouseUp}
-          onClick={(e) => { if (!(e.target as HTMLElement).closest("[data-el]")) setSelected(null); }}
-        >
-          {/* Grid Overlay */}
-          <div className="absolute inset-0 opacity-10" style={{ backgroundImage: "linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px)", backgroundSize: "40px 40px" }} />
-
-          {/* Zones */}
-          {showZones && DEFAULT_ZONES.map(zone => (
-            <div key={zone.id} className="absolute pointer-events-none" style={{ inset: 0, background: zone.color }} />
-          ))}
-
-          {/* Floor Label */}
-          <div className="absolute left-6 top-5 text-xs font-bold text-gray-600 uppercase tracking-widest select-none">
-            🏠 Plano del Local
-          </div>
-
-          {/* Elements */}
-          {elements.map((el) => {
-            const def = getElementDef(el.type);
-            return (
-              <div
-                key={el.id}
-                data-el={el.id}
-                onMouseDown={(e) => handleMouseDown(e, el.id)}
-                style={{ position: "absolute", left: el.x, top: el.y }}
-              >
-                {renderElement(el, def, selected === el.id)}
-              </div>
-            );
-          })}
-
-          {/* Empty State */}
-          {elements.length === 0 && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 text-center pointer-events-none">
-              <div className="text-6xl opacity-20">🏠</div>
-              <div className="opacity-40">
-                <p className="text-lg font-black text-white">Lienzo Vacío</p>
-                <p className="text-sm text-gray-400 mt-1">Arrastra elementos desde el panel izquierdo<br />o importa el plano de tu local.</p>
-              </div>
+          {showZones && (
+            <div className="tl-zones" aria-label="Zona activa">
+              {DEFAULT_ZONES.map((z) => (
+                <button
+                  key={z.id}
+                  type="button"
+                  onClick={() => setActiveZone(z.id)}
+                  className={cn("tl-zone-chip", activeZone === z.id && "is-active")}
+                >
+                  <span className="tl-zone-dot" style={{ background: z.color.replace("0.08", "0.85") }} />
+                  {z.name}
+                </button>
+              ))}
             </div>
           )}
         </div>
 
-        {/* ── Right: Inspector Panel ── */}
-        <div className="w-64 flex-shrink-0 border-l border-white/10 bg-black/60 backdrop-blur-xl overflow-y-auto">
+        <div className="tl-palette" aria-label={`Elementos de ${categoryLabels[activeCategory]}`}>
+          {ELEMENTS.filter((e) => e.category === activeCategory).map((def) => (
+            <button
+              key={def.type}
+              type="button"
+              onClick={() => addElement(def)}
+              className="tl-el-btn"
+              title={`Agregar ${def.label}`}
+            >
+              <span className="tl-el-emoji" aria-hidden>{def.emoji}</span>
+              <span className="min-w-0">
+                <span className="block text-[12.5px] font-bold truncate" style={{ color: "var(--adm-text)" }}>{def.label}</span>
+                <span className="block text-[10.5px]" style={{ color: "var(--adm-text-3)" }}>Toca para agregar</span>
+              </span>
+              <Plus className="h-4 w-4 ml-auto shrink-0" style={{ color: "var(--adm-accent)" }} />
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Lienzo + inspector */}
+      <section className="tl-workspace">
+        <div className="adm-card tl-canvas-wrap">
+          <div className="tl-canvas-head">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="adm-chip" data-tone="pink">{tableCount} mesas</span>
+              <span className="adm-chip">{elements.length} elementos</span>
+              <span className="adm-chip" data-tone="blue">{totalCapacity} personas</span>
+            </div>
+            <span className="text-[11px] font-semibold truncate" style={{ color: "var(--adm-text-3)" }}>
+              Zona activa: {currentZone.name} · arrastra para mover · toca para editar
+            </span>
+          </div>
+          <div
+            ref={canvasRef}
+            className="tl-canvas"
+            style={{
+              background: showZones
+                ? `linear-gradient(180deg, ${currentZone.color.replace("0.08", "0.14")}, rgba(12,12,15,0.96))`
+                : "radial-gradient(circle at 50% 40%, #18181d 0%, #0b0b0e 100%)",
+            }}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerLeave={handlePointerUp}
+            onClick={(e) => {
+              if (!(e.target as HTMLElement).closest("[data-el]")) setSelected(null);
+            }}
+          >
+            <div
+              className="tl-grid"
+              style={{ backgroundSize: "40px 40px" }}
+            />
+            <div className="tl-canvas-label">
+              {currentZone.name}
+            </div>
+            <div className="tl-hint">Arrastra los elementos para organizar tu local</div>
+
+            {elements.map((el) => {
+              const def = getElementDef(el.type);
+              return (
+                <div
+                  key={el.id}
+                  data-el={el.id}
+                  onPointerDown={(e) => handlePointerDown(e, el.id)}
+                  style={{ position: "absolute", left: el.x, top: el.y, touchAction: "none" }}
+                >
+                  {renderElement(el, def, selected === el.id)}
+                </div>
+              );
+            })}
+
+            {elements.length === 0 && (
+              <div className="tl-empty">
+                <div className="tl-empty-icon" aria-hidden>🗺️</div>
+                <p className="m-0 text-lg font-black" style={{ color: "var(--adm-text)" }}>Lienzo vacío</p>
+                <p className="m-0 max-w-sm text-[13px] leading-relaxed" style={{ color: "var(--adm-text-2)" }}>
+                  Elige una categoría arriba y toca un elemento para agregarlo. También puedes
+                  importar una imagen o PDF de tu plano para generar una base.
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Inspector derecho */}
+        <aside className="adm-card tl-inspector" aria-label="Propiedades y leyenda">
           {selectedEl && selectedDef ? (
-            <div className="p-4 space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-black text-white">{selectedDef.label}</h3>
-                <button onClick={() => setSelected(null)} className="text-gray-500 hover:text-white cursor-pointer text-lg leading-none">×</button>
+            <div className="tl-inspector-body">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="adm-eyebrow m-0">Editando</p>
+                  <h2 className="m-0 text-[16px] font-black truncate" style={{ color: "var(--adm-text)" }}>{selectedEl.label || selectedDef.label}</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelected(null)}
+                  className="adm-icon-action"
+                  aria-label="Cerrar inspector"
+                >
+                  ×
+                </button>
               </div>
 
-              {/* Label */}
               {selectedEl.label !== undefined && (
-                <div>
-                  <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500 block mb-1">Etiqueta</label>
+                <label className="tl-field">
+                  <span>Etiqueta</span>
                   <input
                     type="text"
                     value={selectedEl.label}
                     onChange={(e) => updateSelected({ label: e.target.value })}
-                    className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-white text-sm focus:border-pink-500 focus:outline-none"
+                    className="tl-input"
                   />
-                </div>
+                </label>
               )}
 
-              {/* Capacity */}
               {selectedEl.capacity !== undefined && (
-                <div>
-                  <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500 block mb-1">Capacidad</label>
+                <label className="tl-field">
+                  <span>Capacidad (personas)</span>
                   <input
                     type="number" min={1} max={20}
                     value={selectedEl.capacity}
                     onChange={(e) => updateSelected({ capacity: parseInt(e.target.value) || 1 })}
-                    className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-white text-sm focus:border-pink-500 focus:outline-none"
+                    className="tl-input"
                   />
-                </div>
+                </label>
               )}
 
-              {/* Status */}
               {selectedEl.status && (
-                <div>
-                  <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500 block mb-1">Estado en Vivo</label>
-                  <div className="grid grid-cols-1 gap-1">
-                    {(Object.keys(STATUS_CONFIG) as TableStatus[]).map(st => {
+                <div className="tl-field">
+                  <span>Estado en vivo</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(Object.keys(STATUS_CONFIG) as TableStatus[]).map((st) => {
                       const sc = STATUS_CONFIG[st];
+                      const active = selectedEl.status === st;
                       return (
                         <button
                           key={st}
+                          type="button"
                           onClick={() => updateSelected({ status: st })}
-                          className={cn(
-                            "flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold text-left transition-all cursor-pointer",
-                            selectedEl.status === st ? `${sc.color} border-opacity-60` : "border-white/5 bg-white/5 text-gray-400 hover:bg-white/10"
-                          )}
+                          className={cn("tl-status-btn", active && "is-active")}
+                          aria-pressed={active}
                         >
-                          <div className={cn("h-2 w-2 rounded-full", {
+                          <span className={cn("h-2.5 w-2.5 rounded-full shrink-0", {
                             "bg-emerald-400": st === "free",
                             "bg-red-400": st === "occupied",
                             "bg-purple-400": st === "reserved",
@@ -611,59 +642,68 @@ export default function TableLayoutEditorPage() {
                 </div>
               )}
 
-              {/* Size */}
-              <div>
-                <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500 block mb-2">Tamaño</label>
+              <div className="tl-field">
+                <span>Tamaño</span>
                 <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="text-[10px] text-gray-500 block mb-1">Ancho</label>
-                    <input type="number" min={20} max={400} value={Math.round(selectedEl.w)} onChange={(e) => updateSelected({ w: parseInt(e.target.value) || 80 })}
-                      className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-white text-sm focus:border-pink-500 focus:outline-none" />
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-gray-500 block mb-1">Alto</label>
-                    <input type="number" min={20} max={400} value={Math.round(selectedEl.h)} onChange={(e) => updateSelected({ h: parseInt(e.target.value) || 80 })}
-                      className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-white text-sm focus:border-pink-500 focus:outline-none" />
-                  </div>
+                  <label className="tl-subfield">
+                    <small>Ancho</small>
+                    <input
+                      type="number" min={20} max={400}
+                      value={Math.round(selectedEl.w)}
+                      onChange={(e) => updateSelected({ w: parseInt(e.target.value) || 80 })}
+                      className="tl-input"
+                    />
+                  </label>
+                  <label className="tl-subfield">
+                    <small>Alto</small>
+                    <input
+                      type="number" min={20} max={400}
+                      value={Math.round(selectedEl.h)}
+                      onChange={(e) => updateSelected({ h: parseInt(e.target.value) || 80 })}
+                      className="tl-input"
+                    />
+                  </label>
                 </div>
               </div>
 
-              {/* Position */}
-              <div>
-                <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500 block mb-2">Posición</label>
+              <div className="tl-field">
+                <span>Posición</span>
                 <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="text-[10px] text-gray-500 block mb-1">X</label>
-                    <input type="number" value={Math.round(selectedEl.x)} onChange={(e) => updateSelected({ x: parseInt(e.target.value) || 0 })}
-                      className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-white text-sm focus:border-pink-500 focus:outline-none" />
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-gray-500 block mb-1">Y</label>
-                    <input type="number" value={Math.round(selectedEl.y)} onChange={(e) => updateSelected({ y: parseInt(e.target.value) || 0 })}
-                      className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-white text-sm focus:border-pink-500 focus:outline-none" />
-                  </div>
+                  <label className="tl-subfield">
+                    <small>X</small>
+                    <input
+                      type="number"
+                      value={Math.round(selectedEl.x)}
+                      onChange={(e) => updateSelected({ x: parseInt(e.target.value) || 0 })}
+                      className="tl-input"
+                    />
+                  </label>
+                  <label className="tl-subfield">
+                    <small>Y</small>
+                    <input
+                      type="number"
+                      value={Math.round(selectedEl.y)}
+                      onChange={(e) => updateSelected({ y: parseInt(e.target.value) || 0 })}
+                      className="tl-input"
+                    />
+                  </label>
                 </div>
               </div>
 
-              {/* Delete Button */}
-              <button
-                onClick={deleteSelected}
-                className="w-full flex items-center justify-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 py-2.5 text-xs font-bold text-red-400 hover:bg-red-500/20 transition-all cursor-pointer"
-              >
-                <Trash2 className="h-4 w-4" /> Eliminar Elemento
+              <button type="button" onClick={deleteSelected} className="adm-btn is-danger w-full">
+                <Trash2 className="h-4 w-4" /> Eliminar elemento
               </button>
             </div>
           ) : (
-            <div className="p-4 space-y-4">
-              {/* Legend */}
+            <div className="tl-inspector-body">
               <div>
-                <p className="text-xs font-black text-white mb-3 flex items-center gap-2"><Zap className="h-4 w-4 text-pink-400" /> Leyenda de Estados</p>
-                <div className="space-y-1.5">
-                  {(Object.keys(STATUS_CONFIG) as TableStatus[]).map(st => {
+                <p className="adm-eyebrow m-0">Leyenda de estados</p>
+                <div className="mt-2.5 grid gap-2">
+                  {(Object.keys(STATUS_CONFIG) as TableStatus[]).map((st) => {
                     const sc = STATUS_CONFIG[st];
                     return (
-                      <div key={st} className="flex items-center gap-2 text-xs text-gray-400">
-                        <div className={cn("h-3 w-3 rounded-full border", sc.color)} />
+                      <div key={st} className="tl-legend-row">
+                        <span className={cn("h-3 w-3 rounded-full border shrink-0", sc.color)} />
                         {sc.label}
                       </div>
                     );
@@ -671,36 +711,41 @@ export default function TableLayoutEditorPage() {
                 </div>
               </div>
 
-              <div className="border-t border-white/5 pt-4">
-                <p className="text-xs font-black text-white mb-2">📊 Resumen</p>
-                <div className="space-y-2">
-                  {[
-                    { label: "Mesas", count: elements.filter(e => ["table_round","table_square","table_rect","table_bar"].includes(e.type)).length, color: "text-blue-400" },
-                    { label: "Asientos", count: elements.filter(e => ["chair","stool","booth"].includes(e.type)).length, color: "text-gray-400" },
-                    { label: "Estructura", count: elements.filter(e => ["wall_h","wall_v","door","window","bar_counter","kitchen_zone","bathroom","entrance","column"].includes(e.type)).length, color: "text-stone-400" },
-                    { label: "Decoración", count: elements.filter(e => ["plant","stage","dance_floor"].includes(e.type)).length, color: "text-emerald-400" },
-                  ].map(item => (
-                    <div key={item.label} className="flex justify-between text-xs">
-                      <span className="text-gray-400">{item.label}</span>
-                      <span className={cn("font-black", item.color)}>{item.count}</span>
-                    </div>
-                  ))}
+              <div className="tl-divider">
+                <p className="adm-eyebrow m-0">Resumen del plano</p>
+                <div className="mt-2.5 grid grid-cols-2 gap-2">
+                  <div className="adm-mini-stat">
+                    <span>Mesas</span>
+                    <strong>{tableCount}</strong>
+                  </div>
+                  <div className="adm-mini-stat">
+                    <span>Capacidad</span>
+                    <strong>{totalCapacity}</strong>
+                  </div>
+                  <div className="adm-mini-stat">
+                    <span>Estructura</span>
+                    <strong>{elements.filter((e) => ["wall_h","wall_v","door","window","bar_counter","kitchen_zone","bathroom","entrance","column"].includes(e.type)).length}</strong>
+                  </div>
+                  <div className="adm-mini-stat">
+                    <span>Decoración</span>
+                    <strong>{elements.filter((e) => ["plant","stage","dance_floor"].includes(e.type)).length}</strong>
+                  </div>
                 </div>
               </div>
 
-              <div className="border-t border-white/5 pt-4">
-                <p className="text-[10px] font-bold text-gray-500 mb-2">⌨️ Accesos Rápidos</p>
-                <div className="space-y-1 text-[10px] text-gray-500">
-                  <p>• Click en elemento → Seleccionar</p>
-                  <p>• Arrastrar → Reposicionar</p>
-                  <p>• Click en paleta → Añadir al canvas</p>
-                  <p>• Importar plano → Diseño heurístico</p>
-                </div>
+              <div className="tl-divider">
+                <p className="adm-eyebrow m-0">Cómo usar el plano</p>
+                <ul className="tl-tips">
+                  <li>Toca un elemento de la paleta para agregarlo al lienzo.</li>
+                  <li>Toca un elemento del lienzo para cambiar su etiqueta, capacidad, estado o tamaño.</li>
+                  <li>Arrastra un elemento para moverlo; la zona activa se usa al crear nuevos elementos.</li>
+                  <li>Cuando termines, pulsa <strong>Guardar diseño</strong>.</li>
+                </ul>
               </div>
             </div>
           )}
-        </div>
-      </div>
+        </aside>
+      </section>
     </div>
   );
 }
