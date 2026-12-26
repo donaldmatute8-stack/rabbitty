@@ -48,8 +48,7 @@ export type PrintAccessResult =
   | { ok: true; scopeBusinessId: string | null; mode: "admin" | "temp" }
   | { ok: false; error: string };
 
-const ADMIN_SECRET =
-  process.env.IMPRESOS_ADMIN_SECRET || "rabbitty_admin_authorized_gtm_2026";
+const ADMIN_SECRET = String(process.env.IMPRESOS_ADMIN_SECRET || "").trim();
 
 function parseGalleryFirst(raw: unknown): string | null {
   if (!raw) return null;

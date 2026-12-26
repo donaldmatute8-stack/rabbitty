@@ -2,7 +2,13 @@ import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { code6FromData } from '@/lib/rabbittyCodeCodec';
 
-const ADMIN_SECRET = 'rabbitty_admin_authorized_gtm_2026';
+function getAdminSecret(): string {
+  return String(process.env.IMPRESOS_ADMIN_SECRET || '').trim();
+}
+function isAdminSecret(value: unknown): boolean {
+  const expected = getAdminSecret();
+  return Boolean(expected) && String(value || '') === expected;
+}
 
 function getDbUrl(): string | undefined {
   return process.env.CORE_DATABASE_URL || process.env.POSTGRES_URL;
@@ -21,12 +27,20 @@ export async function POST(req: Request) {
   // Requiere sesión qr-impresos autenticada (God admin o dueño del negocio).
   try {
     const body = await req.json().catch(() => ({}));
+
+    // Valida la clave admin server-side (la clave ya no vive en el bundle cliente).
+    if (body?.action === 'VERIFY_ADMIN_KEY') {
+      if (!isAdminSecret(body.adminSecret)) {
+        return NextResponse.json({ success: false, error: 'Clave de administrador inválida' }, { status: 401 });
+      }
+      return NextResponse.json({ success: true });
+    }
+
     if (body?.action === 'SET_WELCOME_BUNZ') {
       const sessionId = String(body.sessionId || '');
       const businessId = String(body.businessId || '');
       const bunz = Math.round(Number(body.bunz));
-      const adminSecret = String(body.adminSecret || '');
-      const isGodAdminSecret = adminSecret === ADMIN_SECRET;
+      const isGodAdminSecret = isAdminSecret(body.adminSecret);
 
       if ((!sessionId && !isGodAdminSecret) || !businessId || !Number.isFinite(bunz) || bunz < 5 || bunz > 200) {
         return NextResponse.json({ success: false, error: 'Parámetros inválidos (bunz 5–200)' }, { status: 400 });
@@ -86,8 +100,7 @@ export async function POST(req: Request) {
     if (body?.action === 'GENERATE_TEMP_CODE') {
       try {
         const sessionId = String(body.sessionId || '');
-        const adminSecret = String(body.adminSecret || '');
-        const isGodAdminSecret = adminSecret === ADMIN_SECRET;
+        const isGodAdminSecret = isAdminSecret(body.adminSecret);
         const label = String(body.label || 'Invitado').slice(0, 40);
 
         if (!sessionId && !isGodAdminSecret) {

@@ -300,7 +300,6 @@ function detectNicheKey(categoryOrName?: string | null): string {
   return 'coffee';
 }
 
-const ADMIN_SECRET = 'rabbitty_admin_authorized_gtm_2026';
 const AUTH_STORAGE_KEY = 'rabbitty_impresos_auth_v1';
 const SESSION_STORAGE_KEY = 'rabbitty_impresos_session_id';
 
@@ -382,32 +381,31 @@ function ImpresosContent() {
   const initialNicheParam = searchParams?.get('niche') || '';
   const initialUrl = searchParams?.get('url') || `https://rabbitty.me/download?ref=${initialRef}`;
 
+  // Clave admin validada server-side; solo se conserva en este navegador tras verificar.
+  const [adminKey, setAdminKey] = useState<string>(() => {
+    if (typeof window === 'undefined') return '';
+    try {
+      const stored = localStorage.getItem(AUTH_STORAGE_KEY) || '';
+      return stored.startsWith('admin:') ? stored.slice(6) : '';
+    } catch {
+      return '';
+    }
+  });
+
   // Auth: Permitido para Admin y para Afiliados con token o refCode
   const [isAuthorized, setIsAuthorized] = useState<boolean>(() => {
     if (printMode) return true;
     if (typeof window === 'undefined') return false;
-    const keyParam = searchParams?.get('admin_key') || searchParams?.get('auth');
-    const refParam = searchParams?.get('ref');
-
-    // 1. Clave secreta de Admin
-    if (keyParam === ADMIN_SECRET) {
-      try {
-        localStorage.setItem(AUTH_STORAGE_KEY, 'admin');
-        window.history.replaceState({}, '', window.location.pathname + (refParam ? `?ref=${refParam}` : ''));
-      } catch {}
-      return true;
-    }
-
-    // 2. Revisar localStorage previo (admin / affiliate por QR / temp con expiry)
     try {
-      const stored = localStorage.getItem(AUTH_STORAGE_KEY);
-      if (stored?.startsWith('temp:')) {
+      const stored = localStorage.getItem(AUTH_STORAGE_KEY) || '';
+      if (stored.startsWith('temp:')) {
         const exp = Number(stored.split(':')[2] || 0);
         if (exp > Date.now()) return true;
         localStorage.removeItem(AUTH_STORAGE_KEY);
         return false;
       }
-      return Boolean(stored);
+      // `admin:<clave>` se valida contra el servidor en el efecto de abajo.
+      return stored.startsWith('admin:') || stored.startsWith('affiliate_');
     } catch {
       return false;
     }
@@ -424,7 +422,8 @@ function ImpresosContent() {
         const exp = Number(stored.split(':')[2] || 0);
         if (exp > Date.now()) return 'temp';
       }
-      return stored.startsWith('affiliate_') ? 'affiliate' : 'admin';
+      if (stored.startsWith('affiliate_')) return 'affiliate';
+      return 'admin';
     } catch {
       return 'admin';
     }
@@ -725,6 +724,39 @@ function ImpresosContent() {
     };
   }, [isAuthorized]);
 
+  // Valida la clave admin guardada contra el servidor (si fue rotada o es vieja, se cierra la sesión).
+  useEffect(() => {
+    if (printMode) return;
+    let stored = '';
+    try {
+      stored = localStorage.getItem(AUTH_STORAGE_KEY) || '';
+    } catch {
+      return;
+    }
+    if (!stored.startsWith('admin:')) return;
+    const key = stored.slice(6);
+    let cancelled = false;
+    fetch('/api/auth/qr-impresos', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'VERIFY_ADMIN_KEY', adminSecret: key }),
+    })
+      .then((r) => r.json().then((d) => ({ ok: r.ok, d })))
+      .then(({ ok, d }) => {
+        if (cancelled) return;
+        if (!ok || !d?.success) {
+          try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch {}
+          setAdminKey('');
+          setIsAuthorized(false);
+          setAuthMode('admin');
+        }
+      })
+      .catch(() => {
+        /* sin red: mantener solo si el servidor no respondió; evita logout por error transitorio */
+      });
+    return () => { cancelled = true; };
+  }, [printMode]);
+
   useEffect(() => {
     if (isAuthorized || !qrSessionId) return;
     const interval = setInterval(async () => {
@@ -762,8 +794,9 @@ function ImpresosContent() {
                 localStorage.setItem(AUTH_STORAGE_KEY, `affiliate_${b.refCode}`);
               } catch {}
             } else {
+              // Admin por sesión QR: no guardamos una clave; al recargar se re-valida la sesión QR.
               try {
-                localStorage.setItem(AUTH_STORAGE_KEY, 'admin');
+                localStorage.removeItem(AUTH_STORAGE_KEY);
               } catch {}
             }
 
@@ -922,7 +955,7 @@ function ImpresosContent() {
           sessionId: qrSessionId || '',
           businessId: selectedBusinessId,
           bunz,
-          ...(authMode === 'admin' ? { adminSecret: ADMIN_SECRET } : {}),
+          ...(authMode === 'admin' && adminKey ? { adminSecret: adminKey } : {}),
         }),
       })
         .then((r) => r.json())
@@ -944,7 +977,7 @@ function ImpresosContent() {
   );
 
   const printAccessCode = (() => {
-    if (authMode === 'admin') return ADMIN_SECRET;
+    if (authMode === 'admin') return adminKey;
     if (authMode === 'temp') {
       try {
         const stored = localStorage.getItem(AUTH_STORAGE_KEY) || '';
@@ -1075,13 +1108,26 @@ function ImpresosContent() {
         }
       }
 
-      // Clave de Admin (variable de entorno — sin bypass hardcodeado)
-      if (ADMIN_SECRET && clean === ADMIN_SECRET) {
-        try {
-          localStorage.setItem(AUTH_STORAGE_KEY, 'admin');
-        } catch {}
-        setIsAuthorized(true);
-        setAuthError('');
+      // Clave de Admin validada server-side (sin secreto en el bundle)
+      try {
+        const res = await fetch('/api/auth/qr-impresos', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'VERIFY_ADMIN_KEY', adminSecret: clean }),
+        });
+        const d = await res.json();
+        if (res.ok && d?.success) {
+          setAdminKey(clean);
+          try {
+            localStorage.setItem(AUTH_STORAGE_KEY, `admin:${clean}`);
+          } catch {}
+          setAuthMode('admin');
+          setIsAuthorized(true);
+          setAuthError('');
+          return;
+        }
+      } catch {
+        setAuthError('Error de red al validar la clave de Admin');
         return;
       }
 
@@ -1558,7 +1604,7 @@ function ImpresosContent() {
                         action: 'GENERATE_TEMP_CODE',
                         sessionId: qrSessionId || '',
                         label: tempLabel.trim(),
-                        ...(authMode === 'admin' ? { adminSecret: ADMIN_SECRET } : {}),
+                        ...(authMode === 'admin' && adminKey ? { adminSecret: adminKey } : {}),
                         ...(authMode === 'admin' && tempScopePick !== 'ALL' ? { businessId: tempScopePick } : {}),
                       }),
                     });

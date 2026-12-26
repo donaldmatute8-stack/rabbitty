@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Calendar,
@@ -36,7 +36,6 @@ interface MilestoneDay {
 
 const STORAGE_KEY = 'rabbitty_gtm_plan_overrides_v1';
 const AUTH_KEY = 'rabbitty_gtm_admin_token_v1';
-const ADMIN_SECRET = 'rabbitty_admin_authorized_gtm_2026';
 
 const DEFAULT_DAYS_DATA: MilestoneDay[] = [
   // SEMANA 1: PILOTO EN VIVO 626 CAFÉ & MENÚ UNIVERSAL
@@ -316,23 +315,10 @@ const DEFAULT_DAYS_DATA: MilestoneDay[] = [
 
 export default function GTMPlanPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [isAdmin, setIsAdmin] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    const urlParams = new URLSearchParams(window.location.search);
-    const urlAuth = urlParams.get('admin_key');
-    if (urlAuth === ADMIN_SECRET) {
-      try {
-        localStorage.setItem(AUTH_KEY, ADMIN_SECRET);
-        window.history.replaceState({}, '', window.location.pathname);
-      } catch {}
-      return true;
-    }
-    try {
-      return localStorage.getItem(AUTH_KEY) === ADMIN_SECRET;
-    } catch {
-      return false;
-    }
-  });
+  const [isAdmin, setIsAdmin] = useState<boolean>(false);
+  const [adminKeyInput, setAdminKeyInput] = useState<string>('');
+  const [adminKeyError, setAdminKeyError] = useState<string>('');
+  const [adminKeyBusy, setAdminKeyBusy] = useState<boolean>(false);
 
   const [days, setDays] = useState<MilestoneDay[]>(() => {
     if (typeof window === 'undefined') return DEFAULT_DAYS_DATA;
@@ -360,10 +346,58 @@ export default function GTMPlanPage() {
   const [newComment, setNewComment] = useState<string>('');
   const [authUrl] = useState<string>(() => {
     if (typeof window !== 'undefined') {
-      return `${window.location.origin}/gtm-plan?admin_key=${ADMIN_SECRET}`;
+      return `${window.location.origin}/gtm-plan`;
     }
-    return `https://rabbitty.me/gtm-plan?admin_key=${ADMIN_SECRET}`;
+    return 'https://rabbitty.me/gtm-plan';
   });
+
+  // Valida server-side la clave admin guardada (sin secreto en el bundle).
+  useEffect(() => {
+    let cancelled = false;
+    let saved = '';
+    try { saved = localStorage.getItem(AUTH_KEY) || ''; } catch {}
+    if (!saved) return;
+    fetch('/api/auth/qr-impresos', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'VERIFY_ADMIN_KEY', adminSecret: saved }),
+    })
+      .then((r) => r.json().then((d) => ({ ok: r.ok, d })))
+      .then(({ ok, d }) => {
+        if (cancelled) return;
+        if (ok && d?.success) setIsAdmin(true);
+        else { try { localStorage.removeItem(AUTH_KEY); } catch {} }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
+  const validateAdminKey = async () => {
+    const clean = adminKeyInput.trim();
+    if (!clean) return;
+    setAdminKeyBusy(true);
+    setAdminKeyError('');
+    try {
+      const res = await fetch('/api/auth/qr-impresos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'VERIFY_ADMIN_KEY', adminSecret: clean }),
+      });
+      const d = await res.json();
+      if (res.ok && d?.success) {
+        try { localStorage.setItem(AUTH_KEY, clean); } catch {}
+        setIsAdmin(true);
+        setAdminKeyInput('');
+        setShowAuthModal(false);
+      } else {
+        setAdminKeyError('Clave incorrecta');
+      }
+    } catch {
+      setAdminKeyError('Error de red');
+    } finally {
+      setAdminKeyBusy(false);
+    }
+  };
   const newCommentInputRef = useRef<HTMLInputElement>(null);
 
   // 2. Guardar en localStorage
@@ -898,18 +932,26 @@ export default function GTMPlanPage() {
                 Al escanear el QR, este dispositivo quedará autenticado automáticamente.
               </div>
 
-              {/* Atajo directo para sesión local de desarrollo / admin */}
-              <button
-                type="button"
-                onClick={() => {
-                  localStorage.setItem(AUTH_KEY, ADMIN_SECRET);
-                  setIsAdmin(true);
-                  setShowAuthModal(false);
-                }}
-                className="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/80 font-bold text-xs border border-white/10 cursor-pointer transition-colors"
-              >
-                Autorizar en este Navegador Directamente
-              </button>
+              {/* Clave admin validada server-side */}
+              <div className="space-y-2 border-t border-zinc-800/80 pt-3 text-left">
+                <input
+                  type="password"
+                  value={adminKeyInput}
+                  onChange={(e) => { setAdminKeyInput(e.target.value); setAdminKeyError(''); }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') void validateAdminKey(); }}
+                  placeholder="Clave de administrador"
+                  className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 text-xs text-white outline-none focus:border-pink-500/60"
+                />
+                {adminKeyError && <p className="m-0 text-[11px] font-bold text-rose-400">{adminKeyError}</p>}
+                <button
+                  type="button"
+                  onClick={() => void validateAdminKey()}
+                  disabled={adminKeyBusy || !adminKeyInput.trim()}
+                  className="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/80 font-bold text-xs border border-white/10 cursor-pointer transition-colors disabled:opacity-40"
+                >
+                  {adminKeyBusy ? 'Validando…' : 'Autorizar en este navegador'}
+                </button>
+              </div>
             </motion.div>
           </div>
         )}
