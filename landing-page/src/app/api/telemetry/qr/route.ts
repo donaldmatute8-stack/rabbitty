@@ -15,26 +15,19 @@ export async function POST(req: Request) {
         const postgres = (await import('postgres')).default;
         const sql = postgres(dbUrl, { ssl: 'require', max: 1 });
 
-        // Ensure table exists on first run
-        await sql`
-          CREATE TABLE IF NOT EXISTS qr_telemetry_events (
-            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-            campaign_ref TEXT NOT NULL,
-            device_type TEXT NOT NULL,
-            user_agent TEXT,
-            ip_address TEXT,
-            referrer TEXT,
-            created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-          );
-        `;
-
-        await sql`
-          INSERT INTO qr_telemetry_events (
-            campaign_ref, device_type, user_agent, ip_address, referrer
-          ) VALUES (
-            ${ref}, ${device}, ${userAgent}, ${ip}, ${referer}
-          );
-        `;
+        // La tabla ya existe (creada por admin). CREATE puede fallar por
+        // permisos del rol de landing y no debe bloquear el INSERT.
+        try {
+          await sql`
+            INSERT INTO qr_telemetry_events (
+              campaign_ref, device_type, user_agent, ip_address, referrer
+            ) VALUES (
+              ${ref}, ${device}, ${userAgent}, ${ip}, ${referer}
+            );
+          `;
+        } catch (insertErr) {
+          console.error('[Telemetry DB Insert Error]:', insertErr);
+        }
 
         await sql.end();
       } catch (dbErr) {

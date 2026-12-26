@@ -43,24 +43,15 @@ export async function redirectToBunzyWhatsApp(
   const campaignRef = `wa:${src}${campaign ? `:${campaign}` : ''}${medium ? `:${medium}` : ''}${content ? `:${content}` : ''}`;
 
   if (sql) {
+    const ua = (req.headers.get('user-agent') || '').slice(0, 500);
+    const ip =
+      req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+      req.headers.get('x-real-ip') ||
+      'unknown';
+    const referrer = (req.headers.get('referer') || '').slice(0, 500);
     try {
-      const ua = (req.headers.get('user-agent') || '').slice(0, 500);
-      const ip =
-        req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-        req.headers.get('x-real-ip') ||
-        'unknown';
-      const referrer = (req.headers.get('referer') || '').slice(0, 500);
-      await sql`
-        CREATE TABLE IF NOT EXISTS qr_telemetry_events (
-          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          campaign_ref TEXT NOT NULL,
-          device_type TEXT NOT NULL,
-          user_agent TEXT,
-          ip_address TEXT,
-          referrer TEXT,
-          created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-        );
-      `;
+      // La tabla ya existe (la crea el admin). No pedir CREATE: el rol de
+      // landing no tiene permiso de esquema y abortaría el INSERT.
       await sql`
         INSERT INTO qr_telemetry_events (
           campaign_ref, device_type, user_agent, ip_address, referrer
