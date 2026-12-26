@@ -250,6 +250,8 @@ interface BunzyContext {
   /** H21: doorway rol — true si el usuario posee un negocio (opciones B2B visibles) */
   isAdminSide?: boolean | null;
   userRole?: string | null;
+  ownedBusinessName?: string | null;
+  ownedBusinessStatus?: string | null;
   user: {
     firstName: string | null;
     balance: number;
@@ -283,12 +285,16 @@ async function loadContext(input: BunzyInput): Promise<BunzyContext> {
     .catch(() => undefined);
   // H21: rol real para gate de opciones B2B — solo dueños/staff ven opciones de admin
   let isAdminSide: boolean | null = null;
+  let ownedBusinessName: string | null = null;
+  let ownedBusinessStatus: string | null = null;
   try {
     const bizRow = await db.query.ownedBusinesses.findFirst({
       where: eq(ownedBusinesses.ownerId, input.userId),
-      columns: { id: true },
+      columns: { id: true, name: true, status: true },
     });
     isAdminSide = Boolean(bizRow);
+    ownedBusinessName = bizRow?.name ?? null;
+    ownedBusinessStatus = bizRow?.status ?? null;
   } catch { isAdminSide = null; }
 
   let levelName: string | null = null;
@@ -315,6 +321,8 @@ async function loadContext(input: BunzyInput): Promise<BunzyContext> {
     allBusinesses,
     isAdminSide,
     userRole: userRow?.role ?? null,
+    ownedBusinessName,
+    ownedBusinessStatus,
   };
 }
 
@@ -325,6 +333,17 @@ function buildSystemPrompt(
   channel: 'app' | 'whatsapp' = 'app',
 ): string {
   const channelKey: BunzyChannel = channel === 'whatsapp' ? 'whatsapp_rabbitter' : 'app_rabbitter';
+  const identityBits: string[] = ['Rabbitter'];
+  if (ctx.userRole === 'ADMIN') identityBits.push('God Admin/fundador de Rabbitty');
+  else if (ctx.userRole === 'AFFILIATE' || ctx.isAdminSide) identityBits.push('Afiliado/negocio');
+  if (ctx.isAdminSide) {
+    identityBits.push(
+      `dueño de negocio propio${ctx.ownedBusinessName ? ` "${ctx.ownedBusinessName}"` : ''}${ctx.ownedBusinessStatus ? ` (estado ${ctx.ownedBusinessStatus})` : ''}`,
+    );
+  }
+  const identityLine = ctx.user
+    ? `IDENTIDAD VERIFICADA (servidor): ${identityBits.join(' + ')}. Reconoce al usuario con estas identidades; si es negocio, puedes hablarle como Rabbitter y como dueño sin mezclar datos de otros tenants.`
+    : 'IDENTIDAD VERIFICADA: no disponible (sin cuenta vinculada).';
   const userLine = ctx.user
     ? `DATOS DEL USUARIO: se llama ${ctx.user.firstName || 'Rabbitter'}, tiene ${ctx.user.balance} bunz disponibles, ${ctx.user.hops} hops${ctx.user.levelName ? `, nivel "${ctx.user.levelName}" (x${ctx.user.multiplier} bunz)` : ''}.`
     : 'DATOS DEL USUARIO: no disponibles.';
@@ -338,6 +357,7 @@ function buildSystemPrompt(
 
 Tu misión como concierge es guiar al usuario a los mejores lugares (cafés, restaurantes, bares, fitness), ayudar a reservar, a pedir por ti o dar contacto, y explicar cómo acumular bunz.
 Hablas con un tono mexicano moderno, amigable, fresco y directo ("¡Qué onda!", "¡De lujo!"). Siempre escribe "bunz" en minúsculas.
+${identityLine}
 ${userLine}
 ${locationLine}
 
