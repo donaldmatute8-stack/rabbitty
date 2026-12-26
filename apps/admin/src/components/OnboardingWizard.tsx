@@ -127,9 +127,14 @@ export function OnboardingWizard() {
   };
 
   const unified = computeUnifiedReadiness(readiness, manualCompleted);
+  const features = (readiness as { features?: { nicheName?: string | null; tables?: boolean; kitchen?: boolean; services?: boolean; isPos?: boolean } } | undefined)?.features;
+  // Solo los pasos aplicables al nicho/modelo del tenant (los devuelve el backend).
+  const applicableSteps = readiness?.wizardSteps
+    ? STEPS.filter((s) => Boolean(readiness.wizardSteps[s.id]))
+    : STEPS;
   const progressPercent = readiness
     ? unified.percent
-    : Math.round((STEPS.filter((s) => isStepDone(s.id)).length / STEPS.length) * 100);
+    : Math.round((applicableSteps.filter((s) => isStepDone(s.id)).length / Math.max(1, applicableSteps.length)) * 100);
 
   return (
     <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-linear-to-br from-gray-900/80 via-black to-gray-900/90 p-6 shadow-2xl backdrop-blur-xl">
@@ -146,7 +151,8 @@ export function OnboardingWizard() {
               <h2 className="text-xl font-black text-white">Preparación del Negocio</h2>
             </div>
             <p className="text-xs text-gray-400 mt-0.5 font-medium">
-              Indicador inteligente de 7 pasos para asegurar que tu local esté 100% listo para operar y auditar ventas
+              Indicador inteligente de {applicableSteps.length} pasos
+              {features?.nicheName ? ` para ${features.nicheName}` : ""} · asegura que tu negocio esté listo para operar y auditar ventas
             </p>
           </div>
         </div>
@@ -192,10 +198,20 @@ export function OnboardingWizard() {
             className="pt-6 space-y-4"
           >
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {STEPS.map((step) => {
+              {applicableSteps.map((step) => {
                 const autoInfo = readiness?.wizardSteps?.[step.id];
                 const isDone = isStepDone(step.id);
                 const Icon = step.icon;
+                const isServicesCatalog = step.id === "menu" && Boolean(features?.services) && !features?.tables;
+                const isNonKitchenSync = step.id === "sync" && Boolean(features) && !features?.kitchen;
+                const title = isServicesCatalog ? "1. Carga tu catálogo de servicios" : step.title;
+                const description = isServicesCatalog
+                  ? "Agrega tus servicios, precios, duración y fotos. Es la base de tu agenda y catálogo."
+                  : isNonKitchenSync
+                  ? "Configura tus impresoras térmicas y revisa que las comandas lleguen correctamente."
+                  : step.description;
+                const link = isNonKitchenSync ? "/printers" : step.link;
+                const linkText = isNonKitchenSync ? "Abrir impresoras" : step.linkText;
 
                 return (
                   <div
@@ -236,10 +252,10 @@ export function OnboardingWizard() {
                       </div>
 
                       <h3 className={`font-bold text-sm mb-1 ${isDone ? "text-emerald-200" : "text-white"}`}>
-                        {step.title}
+                        {title}
                       </h3>
                       <p className="text-xs text-gray-400 leading-relaxed mb-2">
-                        {step.description}
+                        {description}
                       </p>
                       {autoInfo?.detail && (
                         <p className={`text-[11px] font-bold mb-3 ${isDone ? "text-emerald-400" : "text-amber-300/90"}`}>
@@ -249,10 +265,10 @@ export function OnboardingWizard() {
                     </div>
 
                     <Link
-                      href={step.link}
+                      href={link}
                       className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 py-2 px-3 text-xs font-bold text-gray-200 hover:text-white hover:bg-white/10 hover:border-pink-500/40 transition-all group w-full text-center"
                     >
-                      <span>{step.linkText}</span>
+                      <span>{linkText}</span>
                       <ArrowRight className="h-3.5 w-3.5 text-pink-400 group-hover:translate-x-1 transition-transform" />
                     </Link>
                   </div>

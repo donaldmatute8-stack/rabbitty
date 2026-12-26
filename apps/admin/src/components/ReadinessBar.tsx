@@ -24,8 +24,12 @@ export function computeUnifiedReadiness(
   topDoneCount: number;
   topTotalCount: number;
 } {
-  const wizardTotalCount = WIZARD_STEP_IDS.length;
-  const wizardDoneCount = WIZARD_STEP_IDS.filter((id) => {
+  const applicableIds: readonly string[] =
+    Array.isArray(readiness?.wizardApplicableIds) && readiness.wizardApplicableIds.length > 0
+      ? readiness.wizardApplicableIds
+      : WIZARD_STEP_IDS;
+  const wizardTotalCount = applicableIds.length;
+  const wizardDoneCount = applicableIds.filter((id) => {
     if (Boolean(readiness?.wizardSteps?.[id]?.done)) return true;
     return Boolean(manualCompleted[id]);
   }).length;
@@ -177,6 +181,18 @@ export default function ReadinessBar() {
                 </span>
                 <span className={`text-xs font-black ${color}`}>{unified.percent}%</span>
               </div>
+              {(data as { features?: { nicheName?: string | null; tables?: boolean; services?: boolean } }).features?.nicheName && (
+                <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
+                  <span className="rounded-full border border-pink-500/30 bg-pink-500/10 px-2 py-0.5 text-[10px] font-bold text-pink-300">
+                    Nicho: {(data as { features?: { nicheName?: string | null } }).features?.nicheName}
+                  </span>
+                  {(data as { features?: { tables?: boolean } }).features?.tables === false && (
+                    <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                      Sin mesas
+                    </span>
+                  )}
+                </div>
+              )}
               <div className="h-2 rounded-full bg-black/60 overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all duration-700 ${barColor}`}

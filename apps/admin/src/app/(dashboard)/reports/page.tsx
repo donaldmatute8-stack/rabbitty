@@ -482,16 +482,16 @@ export default function ReportsPage() {
         <div className="absolute -top-24 -right-24 h-64 w-64 rounded-full bg-pink-500/20 blur-3xl" />
         <div className="absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-blue-500/20 blur-3xl" />
         
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="relative z-10 flex flex-col gap-5">
           <div>
-            <h1 className="text-4xl font-black text-transparent bg-clip-text bg-linear-to-r from-white to-gray-400 flex items-center gap-3">
+            <h1 className="text-3xl sm:text-4xl font-black text-transparent bg-clip-text bg-linear-to-r from-white to-gray-400 flex items-center gap-3">
               <Activity className="h-10 w-10 text-pink-500" />
               Inteligencia Financiera
             </h1>
             <p className="text-gray-400 mt-2 text-lg">Métricas vitales y tendencias de tu restaurante.</p>
           </div>
           
-          <div className="no-print flex items-center gap-4">
+          <div className="no-print flex flex-wrap items-center gap-3">
             <div className="bg-white/10 backdrop-blur-md rounded-2xl p-1 flex flex-wrap gap-1">
               {[
                 { label: "Hoy", days: 1 },

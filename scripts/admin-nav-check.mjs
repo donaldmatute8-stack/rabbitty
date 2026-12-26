@@ -186,5 +186,27 @@ if (sidebarSrc.includes('href: "/kiosk"') || sidebarSrc.includes('href: "/pos"')
   report.issues.push('sidebar: Kiosko/POS duplicados con la barra superior');
 }
 
+// Marketing Studio: todas las páginas de /marketing deben estar en el sidebar
+const marketingDir = path.join(appDir, '(dashboard)', 'marketing');
+const marketingRoutes = new Set(['/marketing']);
+if (fs.existsSync(marketingDir)) {
+  for (const file of walk(marketingDir)) {
+    if (!/page\.tsx$/.test(file)) continue;
+    let rel = path.relative(marketingDir, file).replace(/\\/g, '/').replace(/\/?page\.tsx$/, '');
+    if (rel.includes('[')) continue;
+    marketingRoutes.add(rel ? `/marketing/${rel}` : '/marketing');
+  }
+}
+const mktStart = sidebarSrc.indexOf('const marketingPillars');
+const mktEnd = sidebarSrc.indexOf('export function AdminSidebar');
+const mktSrc = mktStart >= 0 && mktEnd > mktStart ? sidebarSrc.slice(mktStart, mktEnd) : '';
+const mktHrefs = new Set([...mktSrc.matchAll(/href:\s*"([^"]+)"/g)].map((m) => m[1].split('?')[0]));
+const missingMarketing = [...marketingRoutes].filter((r) => !mktHrefs.has(r));
+report.marketing = { routes: marketingRoutes.size, missing: missingMarketing };
+if (missingMarketing.length) {
+  report.ok = false;
+  for (const r of missingMarketing) report.issues.push(`marketing: falta en sidebar ${r}`);
+}
+
 console.log(JSON.stringify(report, null, 2));
 process.exit(report.ok ? 0 : 1);

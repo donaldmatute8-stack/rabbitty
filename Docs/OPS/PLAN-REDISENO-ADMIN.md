@@ -30,6 +30,18 @@
 > para God Admin con 2FA y fuera de impersonación; Marketing/God revisados,
 > smoke de 16 rutas desktop + iPad sin errores ni overflow. Pendiente: validación
 > visual final de Marco, deploy cuando lo autorice y smoke/checklist productivo.
+> **QA final y nichos (2026-12-26):** barrido automático de las 80 páginas
+> estáticas del admin en 1280, 1024 y 820 px: 0 overflow, 0 botones cortados,
+> 0 errores de render; fixes en `/reports` (acciones en wrap), `/loyalty`
+> (simulador responsive) y `/settings/stripe-callback` (Suspense SSR). Readiness
+> (header + overview) ahora es por nicho/capacidades/módulos activos
+> (`features`, `wizardApplicableIds`); "Estado de mesas" se oculta con aviso y
+> accesos a habilitar/ajustar cuando el nicho o módulo no lo permite; overview
+> con accesos directos a cada sección; Marketing con sus 10 rutas + Estrategia
+> verificadas en sidebar (`admin-nav-check`). Seguridad God: `godAdminProcedure`
+> rechaza Vista Tenant; `/api/rabbit-chair/approve`, `/api/verify-business` y
+> bypass God de `/api/uploads/product` exigen 2FA; probado tenant normal 403,
+> God sin 2FA 401, God con 2FA 200.
 
 ---
 

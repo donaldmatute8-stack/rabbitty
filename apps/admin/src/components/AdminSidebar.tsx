@@ -272,12 +272,13 @@ export function AdminSidebar() {
   const { isCollapsed, setIsCollapsed } = useSidebar();
   const { isGod, impersonating } = useGodAdmin();
   // En God Mode el sidebar muestra la navegación God; con 1 clic alterna a la vista afiliado.
+  const isMarketingPath = (p: string) => p.startsWith("/marketing") || p === "/strategy";
   const [workspaceArea, setWorkspaceArea] = useState<"operation" | "marketing">(() =>
-    pathname.startsWith("/marketing") ? "marketing" : "operation"
+    isMarketingPath(pathname) ? "marketing" : "operation"
   );
 
   useEffect(() => {
-    if (pathname.startsWith("/marketing")) {
+    if (isMarketingPath(pathname)) {
       setWorkspaceArea("marketing");
     }
   }, [pathname]);

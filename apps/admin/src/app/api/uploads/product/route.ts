@@ -4,7 +4,7 @@ import { auth } from "@rabbitty/auth";
 import { getCoreDb, getRestaurantDb } from "@rabbitty/api/db";
 import { branches, restaurants, staff } from "@rabbitty/database-restaurant/schema";
 import { ownedBusinesses, users } from "@rabbitty/database-core/schema";
-import { isGodAdminIdentity } from "@rabbitty/api/services/god2fa";
+import { isGodAdminIdentity, verifyGod2faCookieValue, verifyImpersonationCookieValue, GOD_2FA_COOKIE, GOD_IMP_COOKIE } from "@rabbitty/api/services/god2fa";
 import {
   buildProductImageKey,
   IMAGE_TYPES,
@@ -37,9 +37,9 @@ const APP_PUBLIC_URL =
   process.env.APP_PUBLIC_URL?.replace(/\/+$/, "") || "https://app.rabbitty.me";
 
 /** ¿El usuario de la sesión puede tocar esta sucursal? */
-async function canUseBranch(email: string | null | undefined, branchId: string): Promise<boolean> {
+async function canUseBranch(email: string | null | undefined, branchId: string, godBypass = false): Promise<boolean> {
   if (!email) return false;
-  if (isGodAdminIdentity(email, null)) return true;
+  if (godBypass) return true;
 
   const restaurantDb = getRestaurantDb();
   const coreDb = getCoreDb();
@@ -110,7 +110,12 @@ export async function POST(req: NextRequest) {
     }
 
     // Aislamiento entre tenants: no se escribe bajo el prefijo de otra sucursal.
-    if (!(await canUseBranch(session.user.email, branchId))) {
+    // El bypass God solo aplica con identidad allowlist + 2FA vigente y sin impersonación.
+    const godBypass =
+      isGodAdminIdentity(session.user.email, session.user.name) &&
+      verifyGod2faCookieValue(req.cookies.get(GOD_2FA_COOKIE)?.value) &&
+      !verifyImpersonationCookieValue(req.cookies.get(GOD_IMP_COOKIE)?.value);
+    if (!(await canUseBranch(session.user.email, branchId, godBypass))) {
       return NextResponse.json({ error: "Sin permiso sobre esa sucursal" }, { status: 403 });
     }
 

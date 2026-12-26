@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { CheckCircle2, RotateCw } from "lucide-react";
 import { useSearchParams, useRouter } from "next/navigation";
 
-export default function StripeCallbackPage() {
+function StripeCallbackContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const isRefresh = searchParams?.get("status") === "refresh";
   const [closedAttempted, setClosedAttempted] = useState(false);
+  const [hasOpener, setHasOpener] = useState(false);
 
   useEffect(() => {
     // 1. Notificar a la ventana principal de la app si fue abierta como popup
+    setHasOpener(Boolean(window.opener));
     if (window.opener) {
       window.opener.postMessage(
         { type: isRefresh ? "STRIPE_CONNECT_REFRESH" : "STRIPE_CONNECT_COMPLETED" },
@@ -67,10 +69,24 @@ export default function StripeCallbackPage() {
             }}
             className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white font-black text-sm shadow-lg shadow-pink-500/25 transition-all cursor-pointer"
           >
-            {closedAttempted || !window.opener ? "Regresar a Configuración" : "Cerrar esta ventana"}
+            {closedAttempted || !hasOpener ? "Regresar a Configuración" : "Cerrar esta ventana"}
           </button>
         </div>
       </div>
     </div>
+  );
+}
+
+export default function StripeCallbackPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-gray-950 text-white flex items-center justify-center p-6">
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-pink-500 border-t-transparent" />
+        </div>
+      }
+    >
+      <StripeCallbackContent />
+    </Suspense>
   );
 }

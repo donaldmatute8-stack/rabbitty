@@ -34,7 +34,10 @@ Commits locales sobre `main` (no empujados aún):
   Inventario, Configuración, Plano del local (`/table-layout`), Academia,
   CommandMenu con 38 guías, tooltips, iPad/márgenes, scrollbar original y God
   Admin separado con botón propio + botón Tenants. QA local: build admin rc=0,
-  smoke 16 rutas desktop/iPad sin errores/overflow. **Deploy pendiente de
+  smoke 16 rutas desktop/iPad sin errores/overflow. QA final: 80 páginas
+  estáticas x 3 viewports (1280/1024/820) sin overflow ni botones cortados;
+  readiness por nicho y mesas condicionales; seguridad God endurecida (2FA en
+  todos los endpoints God y bloqueo de Vista Tenant). **Deploy pendiente de
   autorización explícita de Marco.**
 - **Guías, Bunzy y Opción A (commit al cierre de esta pasada):**
   - decisión Opción A registrada: `/business` queda móvil-first; `apps/admin`

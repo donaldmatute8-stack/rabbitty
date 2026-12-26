@@ -5,7 +5,7 @@ import { users, ownedBusinesses, webSessions } from "@rabbitty/database-core";
 import { bunzEconomicLimits } from "@rabbitty/database-restaurant/schema";
 import { eq } from "drizzle-orm";
 import crypto from "crypto";
-import { isGodAdminIdentity } from "@rabbitty/api/services/god2fa";
+import { isGodAdminIdentity, verifyGod2faCookieValue, verifyImpersonationCookieValue, GOD_2FA_COOKIE, GOD_IMP_COOKIE } from "@rabbitty/api/services/god2fa";
 
 const TELEGRAM_BOT_TOKEN = process.env.AUTH_TELEGRAM_BOT_TOKEN;
 const ADMIN_URL = process.env.NEXT_PUBLIC_APP_URL || "https://admin.rabbitty.me";
@@ -18,6 +18,12 @@ export async function POST(request: NextRequest) {
     }
     if (!isGodAdminIdentity(session.user.email, session.user.name)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    if (!verifyGod2faCookieValue(request.cookies.get(GOD_2FA_COOKIE)?.value)) {
+      return NextResponse.json({ error: "2FA required" }, { status: 401 });
+    }
+    if (verifyImpersonationCookieValue(request.cookies.get(GOD_IMP_COOKIE)?.value)) {
+      return NextResponse.json({ error: "Forbidden in tenant view" }, { status: 403 });
     }
 
     const db = getCoreDb();

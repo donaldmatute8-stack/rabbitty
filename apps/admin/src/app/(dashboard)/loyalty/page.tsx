@@ -551,9 +551,9 @@ export default function LoyaltyPage() {
         <div className="lg:col-span-8 flex flex-col gap-8">
           
           {/* Level Showcase Sandbox */}
-          <div className="flex-1 rounded-[2.5rem] border border-white/5 bg-gray-900/60 p-10 shadow-2xl backdrop-blur-xl relative flex flex-col overflow-hidden">
+          <div className="flex-1 rounded-[2rem] lg:rounded-[2.5rem] border border-white/5 bg-gray-900/60 p-5 sm:p-8 lg:p-10 shadow-2xl backdrop-blur-xl relative flex flex-col overflow-hidden">
             
-            <div className="flex justify-between items-end mb-10 z-10 relative">
+            <div className="flex flex-wrap justify-between items-end gap-4 mb-6 lg:mb-10 z-10 relative">
               <div>
                 <h2 className="text-3xl font-black text-white">Simulador de Recompensas</h2>
                 <p className="text-gray-400 font-medium mt-1">Descubre cuánto gana cada nivel de usuario.</p>
@@ -581,16 +581,16 @@ export default function LoyaltyPage() {
               {/* Dynamic Aura */}
               <div className={cn("absolute w-100 h-100 rounded-full blur-[100px] opacity-20 transition-all duration-1000", `bg-linear-to-br ${getLevelIcon(activeLevel.id).color}`)} />
 
-              <div className="flex w-full items-center justify-between gap-12 px-12">
+              <div className="flex w-full flex-col md:flex-row items-center justify-between gap-6 lg:gap-10 px-1 lg:px-6">
                 
                 {/* 3D Badge Simulation */}
                 <div className={cn(
-                  "relative flex h-64 w-64 shrink-0 flex-col items-center justify-center rounded-[3rem] bg-linear-to-br border border-white/20 transition-all duration-500",
+                  "relative flex h-44 w-44 sm:h-56 sm:w-56 lg:h-64 lg:w-64 shrink-0 flex-col items-center justify-center rounded-[2rem] lg:rounded-[3rem] bg-linear-to-br border border-white/20 transition-all duration-500",
                   getLevelIcon(activeLevel.id).color,
                   getLevelIcon(activeLevel.id).glow
                 )}>
                   <div className="absolute inset-0 rounded-[3rem] bg-black/40 backdrop-blur-sm" />
-                  <span className="relative z-10 text-[6rem] drop-shadow-2xl mb-2">{getLevelIcon(activeLevel.id).emoji}</span>
+                  <span className="relative z-10 text-[4.5rem] sm:text-[5rem] lg:text-[6rem] drop-shadow-2xl mb-2">{getLevelIcon(activeLevel.id).emoji}</span>
                   <span className="relative z-10 text-2xl font-black text-white uppercase tracking-widest">{activeLevel.name}</span>
                   <div className="relative z-10 mt-2 rounded-full bg-black/50 px-3 py-1 text-xs font-bold text-white border border-white/10">
                     Nivel {activeLevel.id}
@@ -598,17 +598,17 @@ export default function LoyaltyPage() {
                 </div>
 
                 {/* Calculation Screen */}
-                <div className="flex-1 space-y-8">
+                <div className="flex-1 min-w-0 w-full space-y-6 lg:space-y-8">
                   
                   <div className="space-y-3">
                     <label className="text-sm font-bold text-gray-400 uppercase tracking-widest">Si un cliente de este nivel gasta:</label>
-                    <div className="flex items-center gap-4 bg-black/40 border border-white/5 rounded-2xl p-2 px-6">
-                      <span className="text-3xl font-black text-gray-500">$</span>
-                      <input 
-                        type="number" 
+                    <div className="flex items-center gap-3 bg-black/40 border border-white/5 rounded-2xl p-2 px-4 sm:px-6 min-w-0">
+                      <span className="text-2xl sm:text-3xl font-black text-gray-500 shrink-0">$</span>
+                      <input
+                        type="number"
                         value={simulatedTicket}
                         onChange={(e) => setSimulatedTicket(Number(e.target.value))}
-                        className="w-full bg-transparent text-5xl font-black text-white py-4 focus:outline-none"
+                        className="w-full min-w-0 bg-transparent text-3xl sm:text-4xl lg:text-5xl font-black text-white py-3 lg:py-4 focus:outline-none"
                       />
                     </div>
                   </div>

@@ -326,6 +326,13 @@ export const godAdminProcedure = protectedProcedure.use(async ({ ctx, next }) =>
       message: "2FA requerido: verifica tu código TOTP o tu passkey biométrico en /verify-2fa.",
     });
   }
+  // Vista Tenant (impersonación): nunca se operan endpoints God desde el panel de un tenant.
+  if (ctx.impersonating) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Operación no disponible en Vista Tenant.",
+    });
+  }
   return next({ ctx });
 });
 

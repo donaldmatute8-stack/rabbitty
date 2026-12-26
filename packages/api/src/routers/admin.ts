@@ -5,7 +5,7 @@ import { TRPCError } from "@trpc/server";
 import * as dbSchema from "@rabbitty/database-restaurant";
 import { ledgerEntries as ledgerEntries2, branches as dbSchemaBranches, restaurants as dbSchemaRestaurants } from "@rabbitty/database-restaurant/schema";
 import { bus, EventTypes } from "@rabbitty/events";
-import { restaurants, branches, orders, tables, staff, ledgerEntries, menuCategories, menuItems, bunzEconomicLimits } from "@rabbitty/database-restaurant/schema";
+import { restaurants, branches, orders, tables, staff, ledgerEntries, menuCategories, menuItems, bunzEconomicLimits, services } from "@rabbitty/database-restaurant/schema";
 import { referrals, users, levels, ownedBusinesses, transactions, treasury, systemSettings, auditEntries, webSessions, niches, nicheRequests, merchantCapacityAccounts } from "@rabbitty/database-core";
 import { customers } from "@rabbitty/database-restaurant/schema";
 import { miniappClient } from "../services/miniapp-client";
@@ -2203,6 +2203,7 @@ export const adminRouter = router({
             businessId: restaurants.businessId,
             defaultRewardRate: restaurants.defaultRewardRate,
             printerType: restaurants.printerType,
+            activeModules: restaurants.activeModules,
           })
           .from(restaurants)
           .where(eq(restaurants.id, restaurantId))
@@ -2224,11 +2225,51 @@ export const adminRouter = router({
             activeDays: ownedBusinesses.activeDays,
             startTime: ownedBusinesses.startTime,
             endTime: ownedBusinesses.endTime,
+            niche: ownedBusinesses.niche,
+            capabilities: ownedBusinesses.capabilities,
+            participationModel: ownedBusinesses.participationModel,
           })
           .from(ownedBusinesses)
           .where(eq(ownedBusinesses.id, rest.businessId))
           .limit(1)
       : [];
+
+    // ── Nicho / capacidades / módulos activos: readiness adaptado a cada tenant ──
+    let nicheRow: { id: string; name: string; capabilities: unknown } | undefined;
+    if (biz?.niche) {
+      [nicheRow] = await ctx.coreDb
+        .select({ id: niches.id, name: niches.name, capabilities: niches.capabilities })
+        .from(niches)
+        .where(eq(niches.id, biz.niche))
+        .limit(1);
+    }
+    const nicheCaps = (nicheRow?.capabilities ?? {}) as Record<string, unknown>;
+    const bizCaps = (biz?.capabilities ?? {}) as Record<string, unknown>;
+    const caps: Record<string, unknown> = { ...nicheCaps, ...bizCaps };
+    const isLite = biz?.participationModel === "LITE";
+    let moduleSet: Set<string> | null = null;
+    try {
+      const parsedModules = JSON.parse(rest?.activeModules ?? "[]");
+      if (Array.isArray(parsedModules) && parsedModules.length > 0) {
+        moduleSet = new Set(parsedModules.map(String));
+      }
+    } catch {
+      moduleSet = null;
+    }
+    const moduleOn = (id: string) => !moduleSet || moduleSet.has(id);
+    const features = {
+      nicheId: biz?.niche ?? null,
+      nicheName: nicheRow?.name ?? biz?.category ?? null,
+      isPos: !isLite,
+      isLite,
+      tables: caps.tables === true,
+      tablesEnabled: caps.tables === true && moduleOn("table_layout"),
+      kitchen: caps.kitchen === true,
+      inventory: caps.inventory === true,
+      services: caps.services === true || caps.appointments === true,
+      reservations: caps.reservations === true || caps.bookings === true,
+      memberships: caps.memberships === true,
+    };
 
     const ownerUserId = biz?.ownerId || ctx.userId || null;
     const [ownerUser] = ownerUserId
@@ -2293,7 +2334,7 @@ export const adminRouter = router({
     const itemsWithPhoto = liveItems.filter((i) => (i.imageUrl || "").trim().length > 0);
 
     // Datos operativos de la sucursal para auto-evaluar los 7 pasos del OnboardingWizard
-    const [staffRows, tablesRows, shiftsCountRows, ordersCountRows] = await Promise.all([
+    const [staffRows, tablesRows, shiftsCountRows, ordersCountRows, servicesRows] = await Promise.all([
       ctx.restaurantDb
         .select({ id: staff.id, role: staff.role, pinCode: staff.pinCode })
         .from(staff)
@@ -2312,6 +2353,12 @@ export const adminRouter = router({
         .select({ count: sql<number>`COUNT(*)::int` })
         .from(orders)
         .where(eq(orders.branchId, branchId)),
+      features.services && biz?.id
+        ? ctx.restaurantDb
+            .select({ count: sql<number>`COUNT(*)::int` })
+            .from(services)
+            .where(eq(services.businessId, biz.id))
+        : Promise.resolve([{ count: 0 }]),
     ]);
 
     const staffCount = staffRows.length;
@@ -2320,6 +2367,7 @@ export const adminRouter = router({
     );
     const tablesCount = Number(tablesRows[0]?.count ?? 0);
     const ordersCount = Number(ordersCountRows[0]?.count ?? 0);
+    const servicesCount = Number((servicesRows as Array<{ count?: number }>)[0]?.count ?? 0);
 
     const has = (v?: string | null) => Boolean((v || "").trim());
     const isRealAddress = (v?: string | null) =>
@@ -2333,17 +2381,39 @@ export const adminRouter = router({
     const pct = Math.round(Number(biz?.rewardPercentage ?? (restPct || 10)));
 
     type Item = { id: string; label: string; done: boolean; href: string; level: "min" | "top"; cta: string };
+    const catalogCategories = features.services ? Math.max(servicesCount, catCount) : catCount;
+    const catalogItems = features.services ? Math.max(servicesCount, liveItems.length) : liveItems.length;
     const all: Item[] = [
       { id: "name", label: "Nombre del negocio", done: has(rest?.name || biz?.name), href: "/settings", level: "min", cta: "Completar nombre" },
       { id: "phone", label: "Teléfono de contacto", done: has(rest?.phone || branchRow?.phone || ownerUser?.phoneNumber || ownerUser?.supportWhatsApp), href: "/settings", level: "min", cta: "Agregar teléfono" },
       { id: "address", label: "Dirección física", done: isRealAddress(branchRow?.address) || isRealAddress(biz?.address), href: "/settings", level: "min", cta: "Agregar dirección" },
       { id: "reward", label: `% de recompensa configurado (${pct}%)`, done: pct > 0, href: "/loyalty", level: "min", cta: "Configurar %" },
       { id: "category", label: "Categoría / nicho de mercado", done: has(biz?.category), href: "/settings", level: "min", cta: "Elegir nicho" },
-      { id: "categories", label: `Categorías de menú creadas (${catCount})`, done: catCount > 0, href: "/menu", level: "min", cta: "Crear categorías" },
-      { id: "items3", label: `Al menos 3 platillos/productos (${liveItems.length})`, done: liveItems.length >= 3, href: "/menu", level: "min", cta: "Cargar menú" },
+      {
+        id: "categories",
+        label: features.services
+          ? `Servicios o categorías cargadas (${catalogCategories})`
+          : `Categorías de menú creadas (${catCount})`,
+        done: catalogCategories > 0,
+        href: "/menu",
+        level: "min",
+        cta: features.services ? "Cargar servicios" : "Crear categorías",
+      },
+      {
+        id: "items3",
+        label: features.services
+          ? `Al menos 3 servicios o productos (${catalogItems})`
+          : `Al menos 3 platillos/productos (${liveItems.length})`,
+        done: catalogItems >= 3,
+        href: "/menu",
+        level: "min",
+        cta: features.services ? "Cargar servicios" : "Cargar menú",
+      },
       { id: "description", label: "Descripción del negocio", done: has(biz?.description), href: "/settings", level: "top", cta: "Escribir descripción" },
       { id: "logo", label: "Logo del negocio", done: has(rest?.logoUrl || biz?.logoUrl), href: "/settings", level: "top", cta: "Subir logo" },
-      { id: "photos", label: `Fotos en platillos (${itemsWithPhoto.length}/${liveItems.length || 0}${liveItems.length ? `, mínimo 3` : ""})`, done: liveItems.length > 0 && itemsWithPhoto.length >= Math.min(3, liveItems.length) && itemsWithPhoto.length / liveItems.length >= 0.7, href: "/menu", level: "top", cta: "Subir fotos" },
+      ...(features.services && liveItems.length === 0
+        ? []
+        : [{ id: "photos", label: `Fotos en platillos (${itemsWithPhoto.length}/${liveItems.length || 0}${liveItems.length ? `, mínimo 3` : ""})`, done: liveItems.length > 0 && itemsWithPhoto.length >= Math.min(3, liveItems.length) && itemsWithPhoto.length / liveItems.length >= 0.7, href: "/menu", level: "top", cta: "Subir fotos" }] as Item[]),
       { id: "hours", label: "Horario y días de atención", done: hasValidHours, href: "/settings", level: "top", cta: "Configurar horario" },
       { id: "website", label: "Sitio web propio o Landing Rabbitty", done: has(biz?.slug), href: "https://www.rabbitty.me", level: "top", cta: "Reclamar landing" },
     ];
@@ -2384,25 +2454,37 @@ export const adminRouter = router({
       }
     );
 
-    // Estado real en base de datos para los 7 pasos operativos del OnboardingWizard
-    const wizardSteps: Record<string, { done: boolean; detail: string }> = {
+    // Pasos operativos del OnboardingWizard adaptados al nicho/modelo del tenant.
+    // Solo se incluyen los pasos aplicables (p. ej. sin mesas no pide "Menú TV y QR";
+    // LITE no pide caja/POS/impresoras).
+    type WizardStep = { done: boolean; detail: string; applicable: boolean };
+    const wizardAll: Record<string, WizardStep> = {
       menu: {
-        done: catCount > 0 && liveItems.length >= 3,
-        detail: `${catCount} categorías · ${liveItems.length} platillos activos`,
+        applicable: true,
+        done: features.services
+          ? servicesCount > 0 || (catCount > 0 && liveItems.length >= 3)
+          : catCount > 0 && liveItems.length >= 3,
+        detail: features.services
+          ? `${servicesCount} servicio(s) · ${catCount} categoría(s) · ${liveItems.length} producto(s)`
+          : `${catCount} categorías · ${liveItems.length} platillos activos`,
       },
       staff: {
+        applicable: features.isPos,
         done: staffCount > 0,
         detail: staffCount > 0 ? `${staffCount} colaborador(es) registrado(s)` : "Sin personal registrado",
       },
       "tv-qr": {
-        done: tablesCount > 0 && liveItems.length > 0,
-        detail: tablesCount > 0 ? `${tablesCount} mesas listas con QR y menú TV` : "Configura mesas para activar QRs",
+        applicable: features.isPos && features.tables,
+        done: tablesCount > 0 && (liveItems.length > 0 || servicesCount > 0),
+        detail: tablesCount > 0 ? `${tablesCount} mesas listas con QR y menú TV` : "Configura tus mesas para activar QRs",
       },
       loyalty: {
+        applicable: true,
         done: pct > 0,
         detail: `Cashback activo al ${pct}% en Bunz`,
       },
       "cash-cut": {
+        applicable: features.isPos,
         done: hasAdminPin && shiftsCountRows > 0,
         detail: hasAdminPin
           ? shiftsCountRows > 0
@@ -2411,14 +2493,22 @@ export const adminRouter = router({
           : "Falta configurar PIN de Administrador",
       },
       sync: {
+        applicable: features.isPos,
         done: ordersCount > 0 || Boolean(rest?.printerType),
-        detail: ordersCount > 0 ? `${ordersCount} orden(es) sincronizada(s) con POS/KDS` : "Listo para recibir tu primera comanda",
+        detail: ordersCount > 0
+          ? `${ordersCount} orden(es) sincronizada(s) con POS${features.kitchen ? "/KDS" : ""}`
+          : "Listo para recibir tu primera comanda",
       },
       academy: {
+        applicable: true,
         done: false,
         detail: "Guías interactivas para tu equipo",
       },
     };
+    const wizardSteps: Record<string, { done: boolean; detail: string; applicable: boolean }> = Object.fromEntries(
+      Object.entries(wizardAll).filter(([, v]) => v.applicable)
+    );
+    const wizardApplicableIds = Object.keys(wizardSteps);
 
     const minItems = all.filter((i) => i.level === "min");
     const minDone = minItems.filter((i) => i.done).length;
@@ -2438,6 +2528,9 @@ export const adminRouter = router({
       top: { done: topDone, total: all.length, items: all },
       faltantes: all.filter((i) => !i.done),
       wizardSteps,
+      wizardApplicableIds,
+      totalWizardSteps: wizardApplicableIds.length,
+      features,
     };
   }),
 

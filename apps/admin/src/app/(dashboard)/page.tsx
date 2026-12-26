@@ -93,12 +93,15 @@ export default function AdminPage() {
 
   const { data: bunzInventory } = trpc.admin.getAffiliateBunzInventory.useQuery(undefined, { refetchInterval: 30000, retry: false });
   const { data: dwell } = trpc.dwellAnalytics.getDwellStats.useQuery(undefined, { refetchInterval: 60000, retry: false });
+  const { data: readiness } = trpc.admin.getReadiness.useQuery(undefined, { refetchInterval: 30000, retry: false });
+  const features = (readiness as { features?: { nicheName?: string | null; tables?: boolean; tablesEnabled?: boolean; services?: boolean; kitchen?: boolean } } | undefined)?.features;
+  const tablesEnabled = features ? features.tablesEnabled : undefined;
 
   const stats = [
-    { label: "Ventas hoy", value: `$${totalRevenue.toFixed(2)}`, hint: `${paidOrdersToday} órdenes pagadas hoy`, icon: DollarSign, tone: "emerald" },
-    { label: "Órdenes activas", value: openOrders.length, hint: "En curso en el POS", icon: ShoppingCart, tone: "amber" },
-    { label: "Mesas ocupadas", value: `${occupiedTablesCount}/${activePhysicalTables.length}`, hint: "Mesas activas", icon: UtensilsCrossed, tone: "blue" },
-    { label: "Órdenes pagadas", value: paidOrdersToday, hint: "Cerradas hoy", icon: TrendingUp, tone: "pink" },
+    { label: "Ventas hoy", value: `$${totalRevenue.toFixed(2)}`, hint: `${paidOrdersToday} órdenes pagadas hoy · Ver reportes`, href: "/reports", icon: DollarSign, tone: "emerald" },
+    { label: "Órdenes activas", value: openOrders.length, hint: "En curso en el POS · Abrir POS", href: "/pos", icon: ShoppingCart, tone: "amber" },
+    { label: "Mesas ocupadas", value: `${occupiedTablesCount}/${activePhysicalTables.length}`, hint: "Mesas activas · Ajustar plano", href: "/table-layout", icon: UtensilsCrossed, tone: "blue" },
+    { label: "Órdenes pagadas", value: paidOrdersToday, hint: "Cerradas hoy · Ver cuadre", href: "/reports/audit", icon: TrendingUp, tone: "pink" },
   ];
 
   return (
@@ -181,6 +184,7 @@ export default function AdminPage() {
           <h1>Resumen operativo</h1>
           <p>
             {currentDateStr ? `Operación de la sucursal · ${currentDateStr}` : "Operación de la sucursal"}
+            {features?.nicheName ? ` · Nicho: ${features.nicheName}` : ""}
           </p>
         </div>
         <div className="adm-hero-side">
@@ -231,6 +235,9 @@ export default function AdminPage() {
                 </p>
               </div>
             </div>
+            <Link href="/perfil-negocio?tab=bunz" className="adm-btn is-ghost mt-1" style={{ height: 28, padding: "0 4px", fontSize: 11 }}>
+              Configurar Bunz <ArrowRight className="h-3 w-3" />
+            </Link>
           </div>
           <span className="adm-meta-pill">
             <span className="h-2 w-2 rounded-full bg-green-500" /> Sincronizado
@@ -243,14 +250,14 @@ export default function AdminPage() {
         {stats.map((stat) => {
           const Icon = stat.icon;
           return (
-            <div key={stat.label} className="adm-kpi" data-tone={stat.tone}>
+            <Link key={stat.label} href={stat.href} className="adm-kpi no-underline" data-tone={stat.tone}>
               <div className="adm-kpi-top">
                 <span className="adm-kpi-label">{stat.label}</span>
                 <span className="adm-kpi-icon"><Icon className="h-4 w-4" /></span>
               </div>
               <p className="adm-kpi-value">{stat.value}</p>
               <p className="adm-kpi-hint">{stat.hint}</p>
-            </div>
+            </Link>
           );
         })}
       </section>
@@ -265,7 +272,10 @@ export default function AdminPage() {
               </h2>
               <p className="adm-card-sub">Pedidos en curso en el POS; puedes anular con PIN de admin.</p>
             </div>
-            <span className="adm-chip" data-tone="amber">{openOrders.length} activas</span>
+            <div className="flex items-center gap-2">
+              <span className="adm-chip" data-tone="amber">{openOrders.length} activas</span>
+              <Link href="/pos" className="adm-btn" style={{ height: 30, padding: "0 10px", fontSize: 11 }}>Abrir POS</Link>
+            </div>
           </div>
 
           {openOrders.length === 0 ? (
@@ -332,6 +342,33 @@ export default function AdminPage() {
           )}
         </div>
 
+        {tablesEnabled === false ? (
+          <div className="adm-card adm-card-pad flex flex-col">
+            <div className="adm-card-header">
+              <div>
+                <h2 className="adm-card-title">
+                  <span className="h-2 w-2 rounded-full bg-amber-400" /> Estado de mesas
+                </h2>
+                <p className="adm-card-sub">No habilitado para tu negocio</p>
+              </div>
+              <span className="adm-chip" data-tone="amber">No habilitado</span>
+            </div>
+            <div className="adm-empty flex-1">
+              <UtensilsCrossed />
+              <p className="m-0 font-semibold" style={{ color: "var(--adm-text)" }}>El mapa de mesas no está habilitado</p>
+              <p className="m-0 max-w-sm">
+                {features?.tables === false
+                  ? `Tu nicho${features?.nicheName ? ` (${features.nicheName})` : ""} no usa mapa de mesas.`
+                  : "El módulo Mapa de Mesas está desactivado en la configuración de tu negocio."}
+                {" "}Puedes habilitarlo o ajustar el plano cuando lo necesites.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2 mt-2">
+                <Link href="/settings?tab=business" className="adm-btn is-primary">Habilitar módulo</Link>
+                <Link href="/table-layout" className="adm-btn">Abrir plano</Link>
+              </div>
+            </div>
+          </div>
+        ) : (
         <div className="adm-card adm-card-pad flex flex-col">
           <div className="adm-card-header">
             <div>
@@ -340,9 +377,10 @@ export default function AdminPage() {
               </h2>
               <p className="adm-card-sub">{" "}Toca una mesa para abrir el POS.</p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <span className="adm-chip" data-tone="emerald">Libre {activePhysicalTables.length - occupiedTablesCount}</span>
               <span className="adm-chip" data-tone="amber">Ocupada {occupiedTablesCount}</span>
+              <Link href="/table-layout" className="adm-btn" style={{ height: 30, padding: "0 10px", fontSize: 11 }}>Configurar plano</Link>
             </div>
           </div>
           {!tables ? (
@@ -355,7 +393,8 @@ export default function AdminPage() {
             <div className="adm-empty flex-1">
               <UtensilsCrossed />
               <p className="m-0 font-semibold" style={{ color: "var(--adm-text-2)" }}>Sin mesas configuradas</p>
-              <p className="m-0">Configura el diseño de tu salón desde el POS.</p>
+              <p className="m-0">Configura el diseño de tu salón en el plano del local.</p>
+              <Link href="/table-layout" className="adm-btn is-primary mt-2">Configurar plano</Link>
             </div>
           ) : (
             <div className="adm-table-grid">
@@ -391,6 +430,7 @@ export default function AdminPage() {
             </div>
           )}
         </div>
+        )}
       </section>
 
       {/* Multi-sucursal (si aplica) */}
@@ -404,10 +444,11 @@ export default function AdminPage() {
                 <p className="adm-card-sub">{crossStore.branchCount} sucursales activas</p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="adm-chip">{crossStore.totals.totalOrders} órdenes</span>
               <span className="adm-chip" data-tone="emerald">${crossStore.totals.totalRevenue.toFixed(2)}</span>
               <span className="adm-chip" data-tone="blue">{crossStore.totals.totalCustomers} clientes</span>
+              <Link href="/restaurants" className="adm-btn" style={{ height: 30, padding: "0 10px", fontSize: 11 }}>Administrar sucursales</Link>
             </div>
           </div>
           <div className="adm-table-wrap">
@@ -444,7 +485,10 @@ export default function AdminPage() {
             </h2>
             <p className="adm-card-sub">GPS + check-in · la sesión se cierra a los 90 min sin señal.</p>
           </div>
-          <Link href="/marketing/audiences" className="adm-btn">Ver audiencias</Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/marketing/behavior" className="adm-btn">Configurar avisos</Link>
+            <Link href="/marketing/audiences" className="adm-btn">Ver audiencias</Link>
+          </div>
         </div>
         <div className="adm-mini-grid">
           <div className="adm-mini-stat">
@@ -498,6 +542,10 @@ export default function AdminPage() {
             { href: "/staff", label: "Personal & roles", desc: "Empleados y PIN" },
             { href: "/cash-shifts", label: "Turnos de caja", desc: "Corte X / Z" },
             { href: "/kitchen", label: "Cocina / KDS", desc: "Comandas en vivo" },
+            { href: "/menu", label: "Menú & productos", desc: "Catálogo, precios y fotos" },
+            { href: "/loyalty", label: "Cashback Bunz", desc: "Recompensa y lealtad" },
+            { href: "/reports", label: "Reportes", desc: "Ventas, impuestos y CSV" },
+            { href: "/settings", label: "Configuración", desc: "Módulos, negocio y seguridad" },
           ].map((item) => (
             <Link
               key={item.href}

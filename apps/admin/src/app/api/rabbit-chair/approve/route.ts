@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { auth } from "@rabbitty/auth";
 import { getCoreDb, getRestaurantDb } from "@rabbitty/api/db";
 import { ownedBusinesses, rabbitChairRequests, users } from "@rabbitty/database-core/schema";
-import { isGodAdminIdentity } from "@rabbitty/api/services/god2fa";
+import { isGodAdminIdentity, verifyGod2faCookieValue, verifyImpersonationCookieValue, GOD_2FA_COOKIE, GOD_IMP_COOKIE } from "@rabbitty/api/services/god2fa";
 import { sendOwnerEmail, sendOwnerPush } from "@rabbitty/api/services/ownerNotify";
 import { sendTelegramToChat } from "@rabbitty/api/services/telegramNotify";
 import { signRabbitChairInvite } from "@/lib/rabbit-chair-token";
@@ -27,6 +27,14 @@ export async function POST(req: NextRequest) {
 
   if (!isGodAdminIdentity(email, name)) {
     return NextResponse.json({ success: false, error: "No autorizado" }, { status: 403 });
+  }
+  const readCookie = (cookieName: string) =>
+    req.headers.get("cookie")?.split(";").map((c) => c.trim()).find((c) => c.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1);
+  if (!verifyGod2faCookieValue(readCookie(GOD_2FA_COOKIE))) {
+    return NextResponse.json({ success: false, error: "Verifica tu 2FA primero" }, { status: 401 });
+  }
+  if (verifyImpersonationCookieValue(readCookie(GOD_IMP_COOKIE))) {
+    return NextResponse.json({ success: false, error: "No disponible en Vista Tenant" }, { status: 403 });
   }
 
   let body: any;
