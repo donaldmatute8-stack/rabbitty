@@ -68,262 +68,220 @@ export default function ReservationsPage() {
     setCurrentDate(newDate);
   };
 
-  const getStatusColor = (status: ReservationStatus) => {
-    switch (status) {
-      case "pending":
-        return "bg-yellow-100 text-yellow-800 border-yellow-200";
-      case "confirmed":
-        return "bg-blue-100 text-blue-800 border-blue-200";
-      case "cancelled":
-        return "bg-red-100 text-red-800 border-red-200";
-      case "completed":
-        return "bg-green-100 text-green-800 border-green-200";
-      default:
-        return "bg-gray-100 text-gray-800 border-gray-200";
-    }
+  const statusMeta: Record<ReservationStatus, { label: string; tone?: "amber" | "blue" | "emerald" | "red" }> = {
+    pending: { label: "Pendiente", tone: "amber" },
+    confirmed: { label: "Confirmada", tone: "blue" },
+    cancelled: { label: "Cancelada", tone: "red" },
+    completed: { label: "Completada", tone: "emerald" },
+  };
+
+  const counts = {
+    total: reservations.length,
+    confirmed: reservations.filter((r) => r.status === "confirmed").length,
+    pending: reservations.filter((r) => r.status === "pending").length,
+    cancelled: reservations.filter((r) => r.status === "cancelled").length,
   };
 
   return (
-    <div className="flex h-screen flex-col">
-      <div className="border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-6 py-4">
-        <div className="flex items-center justify-between">
+    <div className="adm-page pb-10">
+      {/* Header con estadísticas y filtros Lista / Calendario */}
+      <section className="adm-hero rsv-hero">
+        <div className="rsv-hero-top">
           <div>
-            <h1 className="text-2xl font-black text-[var(--text-primary)]">Reservas</h1>
-            <p className="text-sm text-[var(--text-secondary)] mt-1">Gestión de reservaciones de mesas</p>
+            <span className="adm-eyebrow">
+              <Calendar className="h-3.5 w-3.5" /> Operación
+            </span>
+            <h1>Reservaciones</h1>
+            <p>Gestión de reservaciones de mesas y pedidos con cliente identificado.</p>
           </div>
-          <div className="flex gap-2">
+          <div className="adm-tabs rsv-view-tabs" role="tablist" aria-label="Vista de reservaciones">
             <button
+              type="button"
+              role="tab"
+              aria-selected={view === "list"}
               onClick={() => setView("list")}
-              className={`rounded-full px-4 py-2 text-sm font-semibold transition-all duration-200 ${
-                view === "list"
-                  ? "bg-[var(--rabbitty-pink)] text-white"
-                  : "bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-pressed)] border border-[var(--border-subtle)]"
-              }`}
+              className={`adm-tab cursor-pointer ${view === "list" ? "is-active" : ""}`}
             >
               Lista
             </button>
             <button
+              type="button"
+              role="tab"
+              aria-selected={view === "calendar"}
               onClick={() => setView("calendar")}
-              className={`rounded-full px-4 py-2 text-sm font-semibold transition-all duration-200 ${
-                view === "calendar"
-                  ? "bg-[var(--rabbitty-pink)] text-white"
-                  : "bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-pressed)] border border-[var(--border-subtle)]"
-              }`}
+              className={`adm-tab cursor-pointer ${view === "calendar" ? "is-active" : ""}`}
             >
               Calendario
             </button>
           </div>
         </div>
-      </div>
 
-      <div className="flex-1 overflow-y-auto p-6">
-        <div className="mx-auto max-w-6xl">
-          {view === "list" && (
-            <div className="space-y-3">
-              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-bold text-[var(--text-primary)]">
-                    Reservas de hoy ({reservations.length})
-                  </h3>
-                  <div className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
-                    <Users className="h-4 w-4" />
-                    <span>2 personas x avg</span>
-                  </div>
-                </div>
-              </div>
-
-              {reservations.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-20 text-center">
-                  <Calendar className="mb-4 h-16 w-16 text-[var(--text-muted)]" />
-                  <p className="text-lg font-semibold text-[var(--text-secondary)]">No hay reservas para hoy</p>
-                  <p className="mt-1 text-sm text-[var(--text-muted)]">Las reservas aparecerán aquí</p>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {reservations.map((res) => (
-                    <div
-                      key={res.id}
-                      className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 shadow-sm"
-                    >
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[rgba(233,30,99,0.08)] text-lg">
-                            🎫
-                          </div>
-                          <div>
-                            <p className="font-bold text-[var(--text-primary)]">{res.customerName}</p>
-                            <p className="text-sm text-[var(--text-secondary)]">+{res.customerPhone}</p>
-                            <p className="text-xs text-[var(--text-muted)]">Mesa {res.tableId || "Takeout"}</p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <span className={`rounded-full px-3 py-1 text-xs font-semibold border ${getStatusColor(res.status)}`}>
-                            {res.status === "pending" ? "Pendiente" : res.status === "confirmed" ? "Confirmado" : res.status === "cancelled" ? "Cancelado" : "Completado"}
-                          </span>
-                          <span className="text-sm text-[var(--text-muted)]">{res.reservationTime}</span>
-                        </div>
-                      </div>
-                      <div className="mt-3 flex items-center gap-4 border-t border-[var(--border-subtle)] pt-3">
-                        <div className="flex items-center gap-1.5 text-sm text-[var(--text-secondary)]">
-                          <Users className="h-4 w-4 text-[var(--text-muted)]" />
-                          <span>{res.guestCount} personas</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 text-sm text-[var(--text-secondary)]">
-                          <Clock className="h-4 w-4 text-[var(--text-muted)]" />
-                          <span>{res.reservationDate}</span>
-                        </div>
-                      </div>
-                      {res.notes && (
-                        <div className="mt-2 text-sm text-[var(--text-secondary)]">
-                          <span className="font-medium text-[var(--text-muted)]">Nota: </span>
-                          {res.notes}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {view === "calendar" && (
-            <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 shadow-sm">
-              <div className="mb-6 flex items-center justify-between">
-                <h3 className="text-xl font-bold text-[var(--text-primary)]">
-                  {currentDate.toLocaleDateString("es-MX", {
-                    month: "long",
-                    year: "numeric",
-                  })}
-                </h3>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => navigation("prev")}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] transition-colors duration-200"
-                  >
-                    <ChevronLeft className="h-5 w-5" />
-                  </button>
-                  <button
-                    onClick={() => setCurrentDate(new Date())}
-                    className="rounded-xl px-4 py-2 text-sm font-semibold bg-[var(--rabbitty-pink)] text-white hover:opacity-90 transition-opacity duration-200"
-                  >
-                    Hoy
-                  </button>
-                  <button
-                    onClick={() => navigation("next")}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] transition-colors duration-200"
-                  >
-                    <ChevronRight className="h-5 w-5" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-7 gap-2 mb-4 text-center">
-                {["Do", "Lu", "Ma", "Mi", "Ju", "Vi", "Sa"].map((day) => (
-                  <div key={day} className="text-sm font-bold text-[var(--text-muted)]">
-                        {day}
-                  </div>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-7 gap-2">
-                {Array.from({ length: daysInMonth.firstDay }).map((_, i) => (
-                  <div key={`empty-${i}`} />
-                ))}
-
-                {Array.from({ length: daysInMonth.days }).map((_, i) => {
-                  const day = i + 1;
-                  const dayDate = new Date(daysInMonth.year, daysInMonth.month, day);
-                  const dayStr = dayDate.toISOString().split("T")[0];
-                  const dayReservations = reservations.filter(
-                    (r) => r.reservationDate === dayStr
-                  );
-
-                  const isToday =
-                    dayStr === new Date().toISOString().split("T")[0];
-
-                  return (
-                    <div
-                      key={day}
-                      className={`min-h-[120px] rounded-xl border p-2 transition-colors duration-200 ${
-                        isToday
-                          ? "border-[var(--rabbitty-pink)] bg-[rgba(233,30,99,0.04)]"
-                          : "border-[var(--border-subtle)] bg-[var(--bg-primary)] hover:bg-[var(--bg-subtle)]"
-                      }`}
-                    >
-                      <div className="mb-2 flex items-center justify-between">
-                        <span
-                          className={`text-sm font-bold ${
-                            isToday ? "text-[var(--rabbitty-pink)]" : "text-[var(--text-primary)]"
-                          }`}
-                        >
-                          {day}
-                        </span>
-                        {dayReservations.length > 0 && (
-                          <span className="rounded-full bg-[var(--rabbitty-pink)] px-2 py-0.5 text-xs font-bold text-white">
-                                {dayReservations.length}
-                          </span>
-                        )}
-                      </div>
-                      <div className="space-y-1">
-                        {dayReservations.slice(0, 3).map((res) => (
-                          <div
-                            key={res.id}
-                            className="rounded-lg bg-[var(--bg-subtle)] px-2 py-1 text-xs border border-[var(--border-subtle)]"
-                          >
-                            <span className="font-semibold text-[var(--text-primary)]">
-                              {res.guestCount}
-                            </span>
-                            <span className="text-[var(--text-muted)]">
-                              {" "}people @ {res.reservationTime}
-                            </span>
-                          </div>
-                        ))}
-                        {dayReservations.length > 3 && (
-                          <div className="text-center text-xs text-[var(--text-muted)]">
-                            +{dayReservations.length - 3} más
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          <div className="mt-8 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 shadow-sm">
-            <h3 className="mb-4 text-lg font-bold text-[var(--text-primary)]">
-              Estadísticas de reservas
-            </h3>
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-              <div className="rounded-2xl bg-[var(--bg-subtle)] p-4 border border-[var(--border-subtle)]">
-                <div className="text-sm text-[var(--text-secondary)]">Total hoy</div>
-                <div className="text-2xl font-black text-[var(--text-primary)]">
-                      {reservations.length}
-                </div>
-              </div>
-              <div className="rounded-2xl bg-[var(--bg-subtle)] p-4 border border-[var(--border-subtle)]">
-                <div className="text-sm text-[var(--text-secondary)]">Confirmadas</div>
-                <div className="text-2xl font-black text-blue-500">
-                      {reservations.filter((r) => r.status === "confirmed").length}
-                </div>
-              </div>
-              <div className="rounded-2xl bg-[var(--bg-subtle)] p-4 border border-[var(--border-subtle)]">
-                <div className="text-sm text-[var(--text-secondary)]">Pendientes</div>
-                <div className="text-2xl font-black text-amber-500">
-                      {reservations.filter((r) => r.status === "pending").length}
-                </div>
-              </div>
-              <div className="rounded-2xl bg-[var(--bg-subtle)] p-4 border border-[var(--border-subtle)]">
-                <div className="text-sm text-[var(--text-secondary)]">Canceladas</div>
-                <div className="text-2xl font-black text-red-500">
-                      {reservations.filter((r) => r.status === "cancelled").length}
-                </div>
-              </div>
-            </div>
+        <div className="rsv-stats" aria-label="Estadísticas de reservas">
+          <div className="adm-mini-stat">
+            <span>Total hoy</span>
+            <strong>{counts.total}</strong>
+          </div>
+          <div className="adm-mini-stat">
+            <span>Confirmadas</span>
+            <strong className="text-blue-400">{counts.confirmed}</strong>
+          </div>
+          <div className="adm-mini-stat">
+            <span>Pendientes</span>
+            <strong className="text-amber-400">{counts.pending}</strong>
+          </div>
+          <div className="adm-mini-stat">
+            <span>Canceladas</span>
+            <strong className="text-red-400">{counts.cancelled}</strong>
           </div>
         </div>
-      </div>
+      </section>
+
+      {view === "list" && (
+        <section className="space-y-3">
+          <div className="adm-card adm-card-pad">
+            <div className="adm-card-header" style={{ marginBottom: 0 }}>
+              <div>
+                <h2 className="adm-card-title">Reservas de hoy ({reservations.length})</h2>
+                <p className="adm-card-sub">Pedidos con cliente identificado del día de hoy.</p>
+              </div>
+              <span className="adm-chip">
+                <Users className="h-3 w-3" /> 2 personas x avg
+              </span>
+            </div>
+          </div>
+
+          {reservations.length === 0 ? (
+            <div className="adm-card adm-empty">
+              <Calendar className="h-7 w-7" />
+              <p className="m-0 font-semibold" style={{ color: "var(--adm-text)" }}>No hay reservas para hoy</p>
+              <p className="m-0">Las reservas aparecerán aquí cuando se registren.</p>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {reservations.map((res) => {
+                const meta = statusMeta[res.status] ?? statusMeta.pending;
+                return (
+                  <article key={res.id} className="adm-card adm-card-pad">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="adm-avatar" aria-hidden>🎫</div>
+                        <div className="min-w-0">
+                          <p className="m-0 font-bold text-[13.5px] truncate" style={{ color: "var(--adm-text)" }}>{res.customerName || "Cliente"}</p>
+                          <p className="m-0 text-[11.5px]" style={{ color: "var(--adm-text-3)" }}>+{res.customerPhone}</p>
+                          <p className="m-0 text-[11px]" style={{ color: "var(--adm-text-3)" }}>Mesa {res.tableId || "Takeout"}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <span className="adm-chip" data-tone={meta.tone}>{meta.label}</span>
+                        <span className="text-[12px] font-bold" style={{ color: "var(--adm-text-2)" }}>{res.reservationTime}</span>
+                      </div>
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-4 border-t pt-3" style={{ borderColor: "var(--adm-border)" }}>
+                      <span className="flex items-center gap-1.5 text-[12px]" style={{ color: "var(--adm-text-2)" }}>
+                        <Users className="h-3.5 w-3.5" style={{ color: "var(--adm-text-3)" }} /> {res.guestCount} personas
+                      </span>
+                      <span className="flex items-center gap-1.5 text-[12px]" style={{ color: "var(--adm-text-2)" }}>
+                        <Clock className="h-3.5 w-3.5" style={{ color: "var(--adm-text-3)" }} /> {res.reservationDate}
+                      </span>
+                    </div>
+                    {res.notes && (
+                      <p className="m-0 mt-2 text-[12px]" style={{ color: "var(--adm-text-2)" }}>
+                        <span className="font-semibold" style={{ color: "var(--adm-text-3)" }}>Nota: </span>
+                        {res.notes}
+                      </p>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {view === "calendar" && (
+        <section className="adm-card adm-card-pad rsv-calendar">
+          <div className="rsv-cal-head">
+            <h2>
+              {currentDate
+                .toLocaleDateString("es-MX", { month: "long", year: "numeric" })
+                .replace(/^./, (c) => c.toUpperCase())}
+            </h2>
+            <div className="rsv-cal-nav">
+              <button
+                type="button"
+                onClick={() => navigation("prev")}
+                className="adm-topbar-icon"
+                aria-label="Mes anterior"
+                title="Mes anterior"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setCurrentDate(new Date())}
+                className="adm-btn is-primary"
+                style={{ height: 34, padding: "0 12px", fontSize: 12 }}
+              >
+                Hoy
+              </button>
+              <button
+                type="button"
+                onClick={() => navigation("next")}
+                className="adm-topbar-icon"
+                aria-label="Mes siguiente"
+                title="Mes siguiente"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="rsv-weekdays" aria-hidden="true">
+            {["Do", "Lu", "Ma", "Mi", "Ju", "Vi", "Sa"].map((day) => (
+              <div key={day}>{day}</div>
+            ))}
+          </div>
+
+          <div className="rsv-grid">
+            {Array.from({ length: daysInMonth.firstDay }).map((_, i) => (
+              <div key={`empty-${i}`} className="rsv-day rsv-day-empty" aria-hidden="true" />
+            ))}
+
+            {Array.from({ length: daysInMonth.days }).map((_, i) => {
+              const day = i + 1;
+              const dayDate = new Date(daysInMonth.year, daysInMonth.month, day);
+              const dayStr = dayDate.toISOString().split("T")[0];
+              const dayReservations = reservations.filter((r) => r.reservationDate === dayStr);
+              const isToday = dayStr === new Date().toISOString().split("T")[0];
+
+              return (
+                <div
+                  key={day}
+                  className={`rsv-day ${isToday ? "is-today" : ""}`}
+                  title={dayReservations.length > 0 ? `${dayReservations.length} reserva(s)` : undefined}
+                >
+                  <div className="rsv-day-head">
+                    <span>{day}</span>
+                    {dayReservations.length > 0 && (
+                      <span className="rsv-day-count">{dayReservations.length}</span>
+                    )}
+                  </div>
+                  <div className="rsv-day-items">
+                    {dayReservations.slice(0, 3).map((res) => (
+                      <div key={res.id} className="rsv-chip">
+                        <strong>{res.guestCount}</strong> pers · {res.reservationTime}
+                      </div>
+                    ))}
+                    {dayReservations.length > 3 && (
+                      <div className="rsv-more">+{dayReservations.length - 3} más</div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
