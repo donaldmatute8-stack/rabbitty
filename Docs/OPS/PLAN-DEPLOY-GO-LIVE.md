@@ -305,8 +305,9 @@ Ejecutado con backup previo, rollback identificado y smoke posterior.
 - `574777de`, `54bce3a6`, `2d63d153` — rotación de clave admin de impresos/GTM a
   `IMPRESOS_ADMIN_SECRET` server-side, guard de persistencia y fix de Chromium por
   arquitectura. `main` en `origin` = `2d63d153`.
-- `6d07c0ef` — fix app: la bandeja de notificaciones ya no marca todo como leído al abrir;
-  solo al tocar una notificación o pulsar “Leer todo”.
+- `6d07c0ef` + `7ba601b3` — fix app: la bandeja de notificaciones ya no marca todo como leído
+  al abrir ni por visitar la ruta destino (`AutoReadNotifications` eliminado); solo se marca
+  leída al tocar una notificación o al pulsar “Leer todo”.
 - `baeab607` — `apps/pos/public/sw.js` regenerado desde `pnpm --filter @rabbitty/pos build`
   (Serwist; `src/sw.ts` sin cambios) y commiteado; no requirió deploy de `apps/pos`.
 - `ce9b6b94` — novedad `2026-12-26-panel-renovado-y-mejoras` publicada en `/updates`,
@@ -327,7 +328,7 @@ Ejecutado con backup previo, rollback identificado y smoke posterior.
 | Capa | Deployment nuevo (live) | Rollback disponible |
 |---|---|---|
 | Admin Railway | `c0677ec9-6b60-4a02-94b5-52d33de94a27` — SUCCESS, `https://admin.rabbitty.me` | imagen/deployment anterior `301d86f5-3f0e-4d76-8d6e-3ceb688a7ee0` (redeploy desde Railway dashboard/GraphQL `deploymentRedeploy`; verificar `/api/health?strict=1`) |
-| App Vercel | `dpl_5rU1RhRqY3EznSo8e1tT1kupivd2` — alias `app.rabbitty.me`, commit `baeab60` (incluye fix de notificaciones) | `dpl_EbrotTFJNLdAUu18Gfaa9XAbWrkh` (portal v2; `npx vercel rollback --scope deltoros-projects`) y `dpl_ACxxhZEG165tChVYPyrZZPXbSemd` |
+| App Vercel | `dpl_ACtV5X6iPobaABARXKJ2GoPGm17w` — alias `app.rabbitty.me`, commit `7ba601b` (fix notificaciones: sin auto-lectura al abrir ni por ruta) | `dpl_5rU1RhRqY3EznSo8e1tT1kupivd2`, `dpl_EbrotTFJNLdAUu18Gfaa9XAbWrkh` (portal v2), `dpl_ACxxhZEG165tChVYPyrZZPXbSemd` |
 | Landing Vercel | `dpl_DXxqPuUCwtDZ1qxUbKiwHqYnW6S9` — alias `www.rabbitty.me`, commit `2d63d15` | `dpl_3SoweL9K7tqLkKn8pUbh3zKWZ3qG` (o `npx vercel rollback --scope deltoros-projects`) |
 
 - Admin predeploy corrió migraciones + `schema-guard` (restaurant y core) → OK;
