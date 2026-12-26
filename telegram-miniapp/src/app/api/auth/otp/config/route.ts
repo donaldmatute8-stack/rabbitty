@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { isWhatsAppOtpConfigured } from '@/lib/whatsapp';
+import { isWhatsAppOtpReady } from '@/lib/whatsapp';
 import {
   isSignalWireConfigured,
   isTelegramGatewayConfigured,
@@ -14,12 +14,13 @@ export const dynamic = 'force-dynamic';
  * y lo habilite automáticamente cuando lo esté (sin redeploy del cliente).
  */
 export async function GET() {
+  const whatsapp = await isWhatsAppOtpReady();
   return NextResponse.json(
     {
       smsMx: isTextbeeConfigured(),
       smsUs: isSignalWireConfigured(),
       telegramGateway: isTelegramGatewayConfigured(),
-      whatsapp: isWhatsAppOtpConfigured(),
+      whatsapp,
     },
     { headers: { 'cache-control': 'no-store' } },
   );

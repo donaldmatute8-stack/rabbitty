@@ -35,6 +35,34 @@ export function isWhatsAppOtpConfigured(): boolean {
   return isWhatsAppConfigured() && Boolean(process.env.WHATSAPP_OTP_TEMPLATE_NAME);
 }
 
+let otpReadyCache: { value: boolean; at: number } | null = null;
+
+/**
+ * La plantilla OTP debe estar APPROVED en Meta, no solo creada (PENDING falla al
+ * enviar). Cache 5 min para no golpear Graph API en cada login.
+ */
+export async function isWhatsAppOtpReady(): Promise<boolean> {
+  if (!isWhatsAppOtpConfigured()) return false;
+  const token = process.env.WHATSAPP_ACCESS_TOKEN as string;
+  const waba = process.env.WHATSAPP_BUSINESS_ACCOUNT_ID;
+  const name = (process.env.WHATSAPP_OTP_TEMPLATE_NAME || '').trim();
+  if (!waba || !token) return true;
+  if (otpReadyCache && Date.now() - otpReadyCache.at < 5 * 60 * 1000) return otpReadyCache.value;
+  try {
+    const url = `${GRAPH_BASE}/${whatsAppApiVersion()}/${encodeURIComponent(waba)}/message_templates?name=${encodeURIComponent(name)}&fields=name,status&access_token=${encodeURIComponent(token)}`;
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) return true;
+    const data = (await res.json().catch(() => null)) as
+      | { data?: Array<{ name?: string; status?: string }> }
+      | null;
+    const approved = Boolean(data?.data?.some((t) => t.status === 'APPROVED'));
+    otpReadyCache = { value: approved, at: Date.now() };
+    return approved;
+  } catch {
+    return true;
+  }
+}
+
 export function isWhatsAppWebhookConfigured(): boolean {
   return Boolean(process.env.WHATSAPP_VERIFY_TOKEN && process.env.WHATSAPP_APP_SECRET);
 }

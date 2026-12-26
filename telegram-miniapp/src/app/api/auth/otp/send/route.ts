@@ -11,7 +11,7 @@ import {
   sendSms,
   sendTelegramGatewayCode,
 } from '@/lib/sms';
-import { isWhatsAppOtpConfigured, maskWhatsAppPhone, sendWhatsAppOtp } from '@/lib/whatsapp';
+import { isWhatsAppOtpConfigured, isWhatsAppOtpReady, maskWhatsAppPhone, sendWhatsAppOtp } from '@/lib/whatsapp';
 
 const EMAIL_RESEND_COOLDOWN_MS = 60 * 1000;
 const IP_SEND_LIMIT = 20;
@@ -201,7 +201,7 @@ export async function POST(req: NextRequest) {
     const hasTelegramBot = Boolean(telegramId && process.env.TELEGRAM_BOT_TOKEN);
     const hasSms = Boolean(phone && isSmsConfiguredFor(phone));
     const hasGateway = Boolean(phone && isTelegramGatewayConfigured());
-    const hasWhatsApp = Boolean(phone && isWhatsAppOtpConfigured());
+    const hasWhatsApp = Boolean(phone && (await isWhatsAppOtpReady()));
 
     let delivered = false;
     let deliveryChannel: 'email' | 'telegram' | 'telegram_gateway' | 'sms' | 'whatsapp' | 'dev' = 'dev';
@@ -335,7 +335,9 @@ export async function POST(req: NextRequest) {
         : otpChannel === 'whatsapp'
           ? !isWhatsAppOtpConfigured() || !phone
             ? 'WhatsApp aún no está disponible para tu cuenta o número. Usa correo, Telegram o SMS.'
-            : 'No pudimos entregar el código por WhatsApp. Verifica que ese número tenga WhatsApp o usa otro canal.'
+            : !hasWhatsApp
+              ? 'El acceso por WhatsApp está en revisión con Meta. Mientras tanto usa correo, Telegram o SMS.'
+              : 'No pudimos entregar el código por WhatsApp. Verifica que ese número tenga WhatsApp o usa otro canal.'
         : otpChannel === 'telegram'
           ? telegramAvailable
             ? mode === 'email'

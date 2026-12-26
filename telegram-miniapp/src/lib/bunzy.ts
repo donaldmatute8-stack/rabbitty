@@ -1099,10 +1099,31 @@ export async function generateBunzyGuestReply(
   }
 
   const faq = matchFaq(content);
+  let publicDirectory = '';
+  try {
+    const businesses = await db.query.ownedBusinesses.findMany({
+      where: inArray(ownedBusinesses.status, ['VERIFIED', 'APPROVED']),
+      limit: 8,
+      columns: { name: true, category: true, address: true, rewardPercentage: true },
+    });
+    if (businesses.length > 0) {
+      publicDirectory = businesses
+        .map(
+          (b) =>
+            `- ${b.name} (${b.category || 'Negocio'}) · +${b.rewardPercentage || 0}% bunz${b.address ? ` · ${b.address}` : ''}`,
+        )
+        .join('\n');
+    }
+  } catch {
+    /* sin directorio público */
+  }
   const system = `${buildBunzyChannelPrompt(channelKey)}
 
 CONOCIMIENTO OFICIAL DE RABBITTY:
 ${SUPPORT_KNOWLEDGE}${faq ? `\n\nFAQ RELACIONADA:\nP: ${faq.q}\nR: ${faq.a}` : ''}${kbContext}
+
+NEGOCIOS AFILIADOS REALES (público, sin datos de cuenta; puedes mencionarlos si preguntan dónde usar o canjear Bunz, sin inventar horarios ni promociones):
+${publicDirectory || '(sin negocios públicos cargados en este momento)'}
 
 REGLAS DE RESPUESTA:
 - Responde en español, máximo ~120 palabras, texto plano (en WhatsApp usa *negrita* simple; nada de tablas).
