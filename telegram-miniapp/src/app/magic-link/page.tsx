@@ -50,7 +50,7 @@ export default function MagicLinkPage() {
 
           // Redirección directa al scanner de negocios
           setTimeout(() => {
-            router.replace('/business');
+            router.replace(PlatformBridge.isNative() ? '/' : '/business');
           }, 1800);
         } else {
           setStatus('error');

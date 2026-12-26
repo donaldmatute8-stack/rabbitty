@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { QRCodeSVG } from 'qrcode.react';
+import { PlatformBridge } from '@/lib/platform';
 
 export default function WebLogin() {
   const router = useRouter();
@@ -45,7 +46,7 @@ export default function WebLogin() {
           // We will save the wallet to localStorage for the web session.
           if (typeof window !== 'undefined') {
             localStorage.setItem('web_wallet', data.wallet_address);
-            router.push('/business');
+            router.push(PlatformBridge.isNative() ? '/' : '/business');
           }
         } else if (data.status === 'EXPIRED') {
           clearInterval(pollingRef.current!);

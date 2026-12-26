@@ -60,8 +60,12 @@ export default function NotificationsPage() {
     if (!raw) return null;
     const route = String(raw).trim();
     if (!route.startsWith('/') || route.startsWith('//')) return null;
-    if (route === '/pos' || route.startsWith('/pos/')) return '/business';
-    if (route === '/business-dashboard' || route.startsWith('/business-dashboard/')) return '/business';
+    const native = PlatformBridge.isNative();
+    if (route === '/pos' || route.startsWith('/pos/')) return native ? '/' : '/business';
+    if (route === '/business-dashboard' || route.startsWith('/business-dashboard/')) return native ? '/' : '/business';
+    // En la app nativa el portal de negocio no existe (App Store 2.1/3.1.1):
+    // los avisos con ruta de negocio aterrizan en el inicio de consumo.
+    if (route === '/business' || route.startsWith('/business/')) return native ? '/' : route;
     // Avisos creados antes del arreglo: el panel de Marketing vive en el admin
     // web, no en la app. En nativo /business redirige al inicio; La Silla sí
     // existe y evita el 404.

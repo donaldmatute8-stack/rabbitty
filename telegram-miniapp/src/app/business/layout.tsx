@@ -41,8 +41,16 @@ export default function BusinessLayout({ children }: { children: React.ReactNode
   const [servicesEnabled, setServicesEnabled] = useState(false);
   const [capsChecked, setCapsChecked] = useState(false);
   const [businessName, setBusinessName] = useState('');
+  const [nativeBlocked, setNativeBlocked] = useState(false);
 
   useEffect(() => {
+    // App nativa = app de consumo (App Store 2.1/3.1.1): el portal de negocio
+    // solo vive en web/Telegram. Redirige antes de pedir /api/business.
+    if (PlatformBridge.isNative()) {
+      setNativeBlocked(true);
+      router.replace('/');
+      return;
+    }
     let alive = true;
     PlatformBridge.getAuthHeaders()
       .then((headers) => fetch('/api/business', { headers }))
@@ -100,6 +108,8 @@ export default function BusinessLayout({ children }: { children: React.ReactNode
       router.replace('/business');
     }
   }, [pathname, model, capsChecked, isLite, cardAvailable, servicesEnabled, router]);
+
+  if (nativeBlocked) return null;
 
   const navGroups: NavGroup[] = [
     {

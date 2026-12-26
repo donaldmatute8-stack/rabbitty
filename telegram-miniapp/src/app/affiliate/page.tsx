@@ -2,12 +2,13 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { PlatformBridge } from '@/lib/platform';
 
 export default function AffiliateIndexPage() {
   const router = useRouter();
 
   useEffect(() => {
-    router.replace('/business');
+    router.replace(PlatformBridge.isNative() ? '/' : '/business');
   }, [router]);
 
   return (

@@ -58,7 +58,7 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
     if (data.isNewUser || !data.user?.firstName) {
       // New members must complete their identity before entering the app
       router.replace('/signup?setup=1');
-    } else if (data.user?.role === 'AFFILIATE') {
+    } else if (data.user?.role === 'AFFILIATE' && !PlatformBridge.isNative()) {
       router.replace('/business');
     } else {
       router.replace('/');
@@ -72,7 +72,7 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
     if (pending) {
       if (pending.isNewUser) router.replace('/signup?setup=1');
 
-      else if (pending.role === 'AFFILIATE') router.replace('/business');
+      else if (pending.role === 'AFFILIATE' && !PlatformBridge.isNative()) router.replace('/business');
       else router.replace('/');
     }
   };
@@ -88,7 +88,7 @@ export default function PhoneAuthFlow({ mode, onBack }: PhoneAuthFlowProps) {
     if (!authLoading && user) {
       if (!user.firstName) {
         router.replace('/signup?setup=1');
-      } else if (user.role === 'AFFILIATE') {
+      } else if (user.role === 'AFFILIATE' && !PlatformBridge.isNative()) {
         router.replace('/business');
       } else {
         router.replace('/');
