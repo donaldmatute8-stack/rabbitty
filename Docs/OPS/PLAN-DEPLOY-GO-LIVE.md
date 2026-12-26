@@ -305,7 +305,12 @@ Ejecutado con backup previo, rollback identificado y smoke posterior.
 - `574777de`, `54bce3a6`, `2d63d153` — rotación de clave admin de impresos/GTM a
   `IMPRESOS_ADMIN_SECRET` server-side, guard de persistencia y fix de Chromium por
   arquitectura. `main` en `origin` = `2d63d153`.
-- `apps/pos/public/sw.js` sigue sin commitear (cambio preexistente, fuera del lote).
+- `6d07c0ef` — fix app: la bandeja de notificaciones ya no marca todo como leído al abrir;
+  solo al tocar una notificación o pulsar “Leer todo”.
+- `baeab607` — `apps/pos/public/sw.js` regenerado desde `pnpm --filter @rabbitty/pos build`
+  (Serwist; `src/sw.ts` sin cambios) y commiteado; no requirió deploy de `apps/pos`.
+- `ce9b6b94` — novedad `2026-12-26-panel-renovado-y-mejoras` publicada en `/updates`,
+  con notificación in-app/push (8 in-app SENT; 2 APNs PROVIDER_ACCEPTED; 0 suscriptores).
 
 ### Backups previos (producción)
 - Backup S3 fresco (`GET /api/cron/db-backup?db=all`): `db/restaurant/6h/2026-12-26T18.dump`
@@ -322,7 +327,7 @@ Ejecutado con backup previo, rollback identificado y smoke posterior.
 | Capa | Deployment nuevo (live) | Rollback disponible |
 |---|---|---|
 | Admin Railway | `c0677ec9-6b60-4a02-94b5-52d33de94a27` — SUCCESS, `https://admin.rabbitty.me` | imagen/deployment anterior `301d86f5-3f0e-4d76-8d6e-3ceb688a7ee0` (redeploy desde Railway dashboard/GraphQL `deploymentRedeploy`; verificar `/api/health?strict=1`) |
-| App Vercel | `dpl_EbrotTFJNLdAUu18Gfaa9XAbWrkh` — alias `app.rabbitty.me`, commit `15336ab` | `dpl_ACxxhZEG165tChVYPyrZZPXbSemd` (script `deploy-app.sh` revierte solo si falla; manual `npx vercel rollback --scope deltoros-projects`) |
+| App Vercel | `dpl_5rU1RhRqY3EznSo8e1tT1kupivd2` — alias `app.rabbitty.me`, commit `baeab60` (incluye fix de notificaciones) | `dpl_EbrotTFJNLdAUu18Gfaa9XAbWrkh` (portal v2; `npx vercel rollback --scope deltoros-projects`) y `dpl_ACxxhZEG165tChVYPyrZZPXbSemd` |
 | Landing Vercel | `dpl_DXxqPuUCwtDZ1qxUbKiwHqYnW6S9` — alias `www.rabbitty.me`, commit `2d63d15` | `dpl_3SoweL9K7tqLkKn8pUbh3zKWZ3qG` (o `npx vercel rollback --scope deltoros-projects`) |
 
 - Admin predeploy corrió migraciones + `schema-guard` (restaurant y core) → OK;
@@ -363,7 +368,13 @@ Ejecutado con backup previo, rollback identificado y smoke posterior.
 - Push nativo / cámara / QR físico (decisión de Marco).
 - Rabbitty Pay live: validar onboarding Express, webhooks Connect y cobro live mínimo
   controlado cuando Marco lo apruebe.
-- Suite Maestro iOS 16 flujos no se re-ejecutó en este deploy (sin cambios de app
-  posteriores al último verde; sí se desplegó el lote local ya auditado).
+- Suite Maestro iOS 16 flujos: se intentó re-ejecutar tras el deploy en el simulador
+  iPhone 17 Pro (app staging `localhost:3100`), pero el driver XCUITest de Maestro no
+  arrancó (`iOS driver not ready in time` dos veces, incluso con timeout 240 s). No se
+  modificó código por esto; queda pendiente reintentar con Xcode/simulador limpio.
+- Notificación de novedad verificada en prod: `/updates` GENERAL y BUSINESS muestran el
+  post; `notifications` in-app 8/8 (todos los usuarios no-sandbox), APNs aceptado en los
+  2 dispositivos iOS activos; 6 usuarios sin dispositivo push quedan en reintento normal
+  del outbox (su in-app ya está entregado).
 - Entrega privada de `ops-readonly-token.txt` e `impresos-admin-key.txt` al vigía/Marco;
   no commitear valores.
