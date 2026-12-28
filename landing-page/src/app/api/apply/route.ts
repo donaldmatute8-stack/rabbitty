@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { logLandingEvent } from '@/lib/waTracking';
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const CHAT_ID = process.env.TELEGRAM_CHAT_ID || process.env.ADMIN_TELEGRAM_IDS || '798431743';
@@ -297,6 +298,7 @@ export async function POST(req: Request) {
         campaign: str(data.utm_campaign) || null,
         content: str(data.utm_content) || null,
         term: str(data.utm_term) || null,
+        gclid: str(data.gclid) || null,
       },
       referrer: str(data.referrer) || null,
       comoSupo: str(data.como_supo) || null,
@@ -506,6 +508,12 @@ export async function POST(req: Request) {
         { status: 500 },
       );
     }
+
+    // Evento first-party del embudo para medición semanal (misma tabla que QR/wa).
+    await logLandingEvent(
+      req,
+      `funnel:apply:${str(data.utm_source) || 'direct'}:${str(data.utm_medium) || 'none'}:${str(data.utm_campaign) || 'none'}:${nicheId || 'other'}:${geoSource}`,
+    );
 
     // Seguimiento automatizado por WhatsApp (plantilla UTILITY `business_status`).
     // Si la plantilla aún no está aprobada o falta el secreto, no rompe la solicitud.

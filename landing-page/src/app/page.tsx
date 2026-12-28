@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { motion, Variants, AnimatePresence } from 'framer-motion';
 import { ArrowRight, ArrowUp, Store, UserCircle2, Zap, Shield, Smartphone, QrCode, X, Clock, Salad, Truck, Receipt, Bell, Building2, DollarSign, Monitor, Gift, Award, Megaphone, Cake, BookOpen, HelpCircle, Sparkles, Compass, Headphones, Activity, Utensils, Globe, ChevronDown, Coins } from 'lucide-react';
 import BunzGuide from '@/components/BunzGuide';
+import { mergedUtm } from '@/lib/attribution';
 import OpenAppButton from '@/components/OpenAppButton';
 import PricingPackagesSection, { CapacitySelection } from '@/components/PricingPackagesSection';
 
@@ -18,12 +19,21 @@ type TrackingWindow = Window & {
   dataLayer?: unknown[];
 };
 
+const ADS_ID = process.env.NEXT_PUBLIC_GOOGLE_ADS_ID || '';
+const ADS_LEAD_LABEL = process.env.NEXT_PUBLIC_GOOGLE_ADS_LEAD_LABEL || '';
+const ADS_APPLY_LABEL = process.env.NEXT_PUBLIC_GOOGLE_ADS_APPLY_LABEL || '';
+
 const fireConversion = (event: string, params: Record<string, unknown> = {}) => {
   if (typeof window === 'undefined') return;
   const w = window as TrackingWindow;
   w.dataLayer = w.dataLayer || [];
   w.dataLayer.push({ event, ...params });
   w.gtag?.('event', event, params);
+  if (ADS_ID) {
+    const label =
+      event === 'SubmitApplication' ? ADS_APPLY_LABEL : event === 'Lead' ? ADS_LEAD_LABEL : '';
+    if (label) w.gtag?.('event', 'conversion', { send_to: `${ADS_ID}/${label}`, ...params });
+  }
   w.fbq?.('track', event === 'Lead' ? 'Lead' : 'SubmitApplication', params);
 };
 
@@ -80,15 +90,11 @@ export default function LandingPage() {
     setSubmitting(true);
     setSubmitError('');
 
-    const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+    const attribution = mergedUtm();
     const payload = {
       ...formData,
-      utm_source: params.get('utm_source') || '',
-      utm_medium: params.get('utm_medium') || '',
-      utm_campaign: params.get('utm_campaign') || '',
-      utm_content: params.get('utm_content') || '',
-      utm_term: params.get('utm_term') || '',
-      referrer: typeof document !== 'undefined' ? document.referrer : '',
+      ...attribution,
+      gclid: attribution.gclid,
     };
 
     try {

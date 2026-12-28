@@ -1,8 +1,15 @@
 import type { Metadata } from 'next';
+import Script from 'next/script';
 import { Inter } from 'next/font/google';
+import AttributionCapture from '@/components/AttributionCapture';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
+
+const cleanId = (v: string | undefined) => (v || '').replace(/[^A-Za-z0-9_-]/g, '');
+const GTM_ID = cleanId(process.env.NEXT_PUBLIC_GTM_ID);
+const GA4_ID = cleanId(process.env.NEXT_PUBLIC_GA4_ID);
+const ADS_ID = cleanId(process.env.NEXT_PUBLIC_GOOGLE_ADS_ID);
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.rabbitty.me'),
@@ -93,10 +100,44 @@ export default function RootLayout({
   return (
     <html lang="es" className="dark scroll-smooth overflow-x-hidden">
       <body className={`${inter.variable} antialiased bg-black text-white selection:bg-pink-500 selection:text-white overflow-x-hidden`}>
+        {GTM_ID ? (
+          <noscript>
+            <iframe
+              src={`https://www.googletagmanager.com/ns.html?id=${GTM_ID}`}
+              height="0"
+              width="0"
+              style={{ display: 'none', visibility: 'hidden' }}
+            />
+          </noscript>
+        ) : null}
+        <AttributionCapture />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }}
         />
+        {GTM_ID ? (
+          <Script
+            id="rabbitty-gtm"
+            strategy="afterInteractive"
+            dangerouslySetInnerHTML={{
+              __html: `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${GTM_ID}');`,
+            }}
+          />
+        ) : GA4_ID || ADS_ID ? (
+          <>
+            <Script
+              src={`https://www.googletagmanager.com/gtag/js?id=${GA4_ID || ADS_ID}`}
+              strategy="afterInteractive"
+            />
+            <Script
+              id="rabbitty-gtag"
+              strategy="afterInteractive"
+              dangerouslySetInnerHTML={{
+                __html: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}window.gtag=gtag;gtag('js',new Date());${GA4_ID ? `gtag('config','${GA4_ID}');` : ''}${ADS_ID ? `gtag('config','${ADS_ID}');` : ''}`,
+              }}
+            />
+          </>
+        ) : null}
         {children}
       </body>
     </html>

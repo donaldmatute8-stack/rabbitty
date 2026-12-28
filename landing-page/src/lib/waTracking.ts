@@ -21,8 +21,10 @@ function deviceType(ua: string): string {
  * Redirige a wa.me con tracking en `qr_telemetry_events`.
  * Acepta `/wa?src=...` o `/wa/<codigo>`; el código del path gana como src.
  */
-export async function logWaClick(req: NextRequest, campaignRef: string): Promise<void> {
+export async function logLandingEvent(req: Request, campaignRef: string): Promise<void> {
   if (!sql) return;
+  const safeRef = campaignRef.trim().toLowerCase().replace(/[^a-z0-9:_-]/g, '').slice(0, 160);
+  if (!safeRef) return;
   const ua = (req.headers.get('user-agent') || '').slice(0, 500);
   const ip =
     req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
@@ -36,7 +38,7 @@ export async function logWaClick(req: NextRequest, campaignRef: string): Promise
       INSERT INTO qr_telemetry_events (
         campaign_ref, device_type, user_agent, ip_address, referrer
       ) VALUES (
-        ${campaignRef}, ${deviceType(ua)}, ${ua}, ${ip}, ${referrer}
+        ${safeRef}, ${deviceType(ua)}, ${ua}, ${ip}, ${referrer}
       )
     `;
   } catch (err) {
@@ -65,10 +67,12 @@ export async function redirectToBunzyWhatsApp(
   const refTag = affiliate ? `affiliate_${affiliate}` : `wa_${src}`;
   const campaignRef = `wa:${src}${campaign ? `:${campaign}` : ''}${medium ? `:${medium}` : ''}${content ? `:${content}` : ''}`;
 
-  await logWaClick(req, campaignRef);
+  await logLandingEvent(req, campaignRef);
 
   const readable = (src === 'general' ? 'Rabbitty' : src.replace(/_/g, ' '));
   const text = `Hola Bunzy, vengo de ${readable} y quiero información. [ref:${refTag}]`;
   const waUrl = `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
   return NextResponse.redirect(waUrl, 302);
 }
+
+export const logWaClick = logLandingEvent;

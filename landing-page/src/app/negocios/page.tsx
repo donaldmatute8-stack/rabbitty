@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { mergedUtm } from '@/lib/attribution';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -261,12 +262,13 @@ export default function NegociosPage() {
       coverageMonths,
       capacityRequested,
     }));
+    const attr = mergedUtm();
     setUtm({
-      source: params.get('utm_source') || '',
-      medium: params.get('utm_medium') || '',
-      campaign: params.get('utm_campaign') || '',
-      content: params.get('utm_content') || '',
-      term: params.get('utm_term') || '',
+      source: attr.utm_source,
+      medium: attr.utm_medium,
+      campaign: attr.utm_campaign,
+      content: attr.utm_content,
+      term: attr.utm_term,
     });
   }, []);
 
@@ -444,7 +446,8 @@ export default function NegociosPage() {
           utm_campaign: utm.campaign,
           utm_content: utm.content,
           utm_term: utm.term,
-          referrer: typeof document !== 'undefined' ? document.referrer : '',
+          referrer: mergedUtm().referrer,
+          gclid: mergedUtm().gclid,
         }),
       });
 

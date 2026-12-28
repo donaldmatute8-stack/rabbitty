@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { logLandingEvent } from '@/lib/waTracking';
 import crypto from 'crypto';
 
 function getDbUrl(): string | undefined {
@@ -80,6 +81,7 @@ export async function POST(req: Request) {
     if (existingVaults.length > 0) {
       if (existingVaults[0].status === 'CLAIMED') {
         await sql.end();
+        await logLandingEvent(req, `funnel:welcome:${ref}:${isEmail ? 'email' : 'whatsapp'}:already`);
         return NextResponse.json({
           success: true,
           alreadyClaimed: true,
@@ -113,6 +115,7 @@ export async function POST(req: Request) {
     }
 
     await sql.end();
+    await logLandingEvent(req, `funnel:welcome:${ref}:${isEmail ? 'email' : 'whatsapp'}`);
 
     return NextResponse.json({
       success: true,
