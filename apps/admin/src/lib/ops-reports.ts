@@ -102,8 +102,127 @@ function line(inv: ReportInvariant): string {
   return `${icon(inv.status)} ${name}${detail}`;
 }
 
+export type WeeklyBusinessReport = {
+  lines: string[];
+  decisions: string[];
+};
+
+function num(v: unknown): number {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function moneyMx(n: number): string {
+  return new Intl.NumberFormat("es-MX", {
+    style: "currency",
+    currency: "MXN",
+    maximumFractionDigits: 0,
+  }).format(n);
+}
+
+/** Métricas de producto/negocio de los últimos 7 días, solo lectura y tolerante a fallos. */
+export async function collectWeeklyBusiness(
+  coreDb: CoreDb,
+  invariants: ReportInvariant[],
+): Promise<WeeklyBusinessReport> {
+  try {
+    const { sql } = await import("drizzle-orm");
+    const core = rowsOf(
+      await coreDb.execute(
+        sql.raw(`select
+          (select count(*)::int from "users" where "createdAt" >= now() - interval '7 days') as new_users,
+          (select count(*)::int from "users" where "createdAt" >= now() - interval '14 days' and "createdAt" < now() - interval '7 days') as prev_users,
+          (select count(*)::int from "users" where "lastActiveAt" >= now() - interval '7 days') as active_users,
+          (select count(*)::int from "ownedBusinesses" where status in ('APPROVED','ACTIVE','VERIFIED')) as active_biz,
+          (select count(*)::int from "ownedBusinesses" where status in ('PENDING','UNDER_REVIEW')) as pending_biz,
+          (select count(*)::int from "pendingVaults" where "createdAt" >= now() - interval '7 days') as welcome_leads,
+          (select count(*)::int from niche_requests where "createdAt" >= now() - interval '7 days') as niche_leads,
+          (select count(*)::int from messages where "createdAt" >= now() - interval '7 days' and metadata->>'channel' = 'WHATSAPP') as wa_msgs,
+          (select count(*)::int from "auditEntries" where action = 'WHATSAPP_TEMPLATE_SENT' and "createdAt" >= now() - interval '7 days') as wa_templates
+        `),
+      ),
+    )[0] ?? {};
+
+    let waClicks = 0;
+    let bunzyClicks = 0;
+    try {
+      const tr = rowsOf(
+        await coreDb.execute(
+          sql.raw(`select
+            coalesce(sum(case when campaign_ref like 'wa:%' then 1 else 0 end), 0)::int as wa_clicks,
+            coalesce(sum(case when campaign_ref like 'wa:bunzy%' then 1 else 0 end), 0)::int as bunzy_clicks
+          from qr_telemetry_events
+          where created_at >= now() - interval '7 days'`),
+        ),
+      )[0] ?? {};
+      waClicks = num(tr.wa_clicks);
+      bunzyClicks = num(tr.bunzy_clicks);
+    } catch { /* tabla aún no existe */ }
+
+    let orders7 = 0;
+    let rev7 = 0;
+    let ordersPrev = 0;
+    let revPrev = 0;
+    try {
+      const { getRestaurantDb } = await import("@rabbitty/api/db");
+      const restaurantDb = getRestaurantDb() as unknown as CoreDb;
+      const rr = rowsOf(
+        await restaurantDb.execute(
+          sql.raw(`select
+            count(*) filter (where "createdAt" >= now() - interval '7 days')::int as orders7,
+            coalesce(sum(total) filter (where "createdAt" >= now() - interval '7 days'), 0) as rev7,
+            count(*) filter (where "createdAt" >= now() - interval '14 days' and "createdAt" < now() - interval '7 days')::int as orders_prev,
+            coalesce(sum(total) filter (where "createdAt" >= now() - interval '14 days' and "createdAt" < now() - interval '7 days'), 0) as rev_prev
+          from orders`),
+        ),
+      )[0] ?? {};
+      orders7 = num(rr.orders7);
+      rev7 = num(rr.rev7);
+      ordersPrev = num(rr.orders_prev);
+      revPrev = num(rr.rev_prev);
+    } catch { /* DB restaurant no disponible */ }
+
+    const newUsers = num(core.new_users);
+    const prevUsers = num(core.prev_users);
+    const activeUsers = num(core.active_users);
+    const activeBiz = num(core.active_biz);
+    const pendingBiz = num(core.pending_biz);
+    const welcomeLeads = num(core.welcome_leads);
+    const nicheLeads = num(core.niche_leads);
+    const waMsgs = num(core.wa_msgs);
+    const waTemplates = num(core.wa_templates);
+
+    const lines = [
+      `· Usuarios: ${activeUsers} activos · ${newUsers} nuevos (semana previa ${prevUsers})`,
+      `· Negocios: ${activeBiz} activos · ${pendingBiz} pendientes`,
+      `· Pedidos: ${orders7} (${moneyMx(rev7)}) vs semana previa ${ordersPrev} (${moneyMx(revPrev)})`,
+      `· Landing/WhatsApp: ${welcomeLeads} bono bienvenida · ${nicheLeads} nichos · ${waMsgs} mensajes WA · ${waTemplates} plantillas WA · ${waClicks} clics /wa (${bunzyClicks} perfil Bunzy)`,
+    ];
+
+    const decisions: string[] = [];
+    if (newUsers === 0) decisions.push("Sin altas nuevas de Rabbitter: revisar CTA de registro/descarga y fuentes de tráfico.");
+    if (pendingBiz > 0) decisions.push(`Hay ${pendingBiz} solicitud(es) de negocio pendiente(s): resolver en Admin → Negocios.`);
+    if (welcomeLeads + nicheLeads === 0) decisions.push("Sin leads de landing esta semana: revisar campañas/UTM y enlaces /wa.");
+    if (waTemplates === 0) decisions.push("Sin envíos de plantilla WhatsApp esta semana: validar plantillas aprobadas y flujos de seguimiento.");
+    if (orders7 === 0 && activeBiz > 0) decisions.push("Sin pedidos en 7 días con negocios activos: revisar operación/caja y compartir diagnóstico con el negocio.");
+    const warnTotp = invariants.find((i) => i.metric === "admin_totp_missing" && i.status !== "ok");
+    if (warnTotp) decisions.push(`Admin(s) sin TOTP: ${warnTotp.detail || "enrolar 2FA en Configuración → Seguridad"}.`);
+    const warn2fa = invariants.find((i) => i.metric === "admin_2fa" && i.status !== "ok");
+    if (warn2fa) decisions.push("Activar ADMIN_2FA_ENFORCE=1 en rabbitty-admin cuando los admins de tenant tengan TOTP.");
+
+    return { lines, decisions };
+  } catch (e) {
+    console.warn("[ops-reports] métricas de producto fallaron:", e instanceof Error ? e.message : e);
+    return { lines: [], decisions: [] };
+  }
+}
+
 /** Construye el texto del informe (pura, para poder probarla sin Telegram). */
-export function buildWeeklyReport(period: string, invariants: ReportInvariant[]): string {
+export function buildWeeklyReport(
+  period: string,
+  invariants: ReportInvariant[],
+  business?: WeeklyBusinessReport,
+): string {
   const byMetric = new Map(invariants.map((i) => [i.metric, i]));
   const lines: string[] = [`<b>Informe semanal de operación · ${period}</b>`];
   for (const group of GROUPS) {
@@ -112,6 +231,12 @@ export function buildWeeklyReport(period: string, invariants: ReportInvariant[])
       const inv = byMetric.get(metric);
       if (inv) lines.push(line(inv));
     }
+  }
+  if (business && business.lines.length > 0) {
+    lines.push("", "<b>PRODUCTO / NEGOCIO (últimos 7 días)</b>", ...business.lines);
+  }
+  if (business && business.decisions.length > 0) {
+    lines.push("", "<b>DECISIONES SUGERIDAS</b>", ...business.decisions.map((d) => `· ${d}`));
   }
   const bad = invariants.filter((i) => i.status !== "ok").length;
   lines.push("", bad === 0 ? "Sin pendientes críticos ni avisos abiertos." : `${bad} aviso(s) abierto(s); el detalle está en el panel.`);
@@ -141,7 +266,8 @@ export async function runWeeklyOpsReport(
     );
     if (already.length) return { sent: false, period, reason: "ya enviado esta semana" };
 
-    const ok = await sendOpsTelegram(buildWeeklyReport(period, invariants));
+    const business = await collectWeeklyBusiness(coreDb, invariants);
+    const ok = await sendOpsTelegram(buildWeeklyReport(period, invariants, business));
     if (!ok) return { sent: false, period, reason: "telegram falló" };
 
     await coreDb.execute(

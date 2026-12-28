@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { sendOpsTelegram, telegramCheck } from "./ops-telegram";
 import { getNeonEndpoint, neonConfigured } from "./ops-neon";
 import { isGodAdminIdentity } from "@rabbitty/api/services/god2fa";
+import { admin2faEnforced } from "./admin2fa";
 
 /**
  * ── Invariantes operativos ("¿el negocio se está moviendo?") ────────────────
@@ -336,15 +337,17 @@ export async function collectInvariants({
   }
 
   // ── 1c. Seguridad ──
-  // El único gate de 2FA real es `godProcedure` (cookie god2faVerified), y aplica
-  // solo al God Admin. Un rol ADMIN de tenant no pasa por ahí y no existe
-  // variable que lo active: ADMIN_2FA_ENFORCE no la lee nadie más que este
-  // chequeo. Antes la alerta sugería encenderla y solo se apagaba a sí misma.
+  // El gate para admins de tenant ya existe en el layout del dashboard y se
+  // activa con ADMIN_2FA_ENFORCE=1. El invariante refleja el estado real en vez
+  // de decir siempre que "no existe".
+  const tenant2fa = admin2faEnforced();
   out.push({
     metric: "admin_2fa",
-    value: 0,
-    status: "warn",
-    detail: "admins de tenant sin gate de 2FA (solo God Admin tiene)",
+    value: tenant2fa ? 1 : 0,
+    status: tenant2fa ? "ok" : "warn",
+    detail: tenant2fa
+      ? "gate de 2FA activo para admins de tenant"
+      : "gate de 2FA listo pero desactivado (definir ADMIN_2FA_ENFORCE=1)",
   });
 
   const tg = await telegramCheck();
@@ -745,7 +748,7 @@ export async function runOpsHealthCheck({
       notifications_backlog: "POST /api/cron/notifications-worker?limit=40",
       backup_age_hours: "revisar ops-scheduler y el bucket S3",
       sessions_old: "automático: cleanup_sessions borra las vencidas > 7 días; el planificador limpia > 1 día",
-      admin_2fa: "implementar gate 2FA para admins de tenant (no hay variable que lo active)",
+      admin_2fa: "activar ADMIN_2FA_ENFORCE=1 en rabbitty-admin y enrolar TOTP de admins de tenant",
       telegram_bot: "BotFather → token nuevo → Railway RABBITTYOPS_TELEGRAM_BOT_TOKEN",
       sales_recent: "revisar caja y cobros en 626",
       stale_cash_shifts: "cerrar turno abierto en el POS",

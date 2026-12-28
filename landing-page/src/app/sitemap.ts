@@ -37,6 +37,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         SELECT slug FROM "ownedBusinesses"
         WHERE slug IS NOT NULL
           AND ("status" = 'APPROVED' OR "status" = 'ACTIVE' OR "status" = 'active')
+          AND COALESCE(sandbox, false) = false
+          AND (name IS NULL OR name !~* '(demo|test|entrenamiento|prueba)')
         ORDER BY "updatedAt" DESC NULLS LAST
         LIMIT 500
       `) as Array<{ slug: string | null }>;

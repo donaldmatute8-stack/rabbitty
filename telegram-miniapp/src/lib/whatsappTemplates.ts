@@ -101,7 +101,7 @@ export const WHATSAPP_TEMPLATES: WhatsAppTemplateDef[] = [
     components: [
       {
         type: 'body',
-        text: 'Hola {{1}}, tu solicitud de {{2}} en Rabbitty fue {{3}}. Continúa aquí: {{4}}.',
+        text: 'Hola {{1}}, tu solicitud de {{2}} en Rabbitty fue {{3}}. Continúa aquí: {{4}}. Gracias por confiar en Rabbitty.',
         example: { body_text: [['Juan', '626 Café', 'aprobada', 'https://app.rabbitty.me/business']] },
       },
       { type: 'footer', text: 'Rabbitty' },

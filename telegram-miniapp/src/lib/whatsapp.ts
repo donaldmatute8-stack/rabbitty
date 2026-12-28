@@ -104,10 +104,21 @@ export function verifyMetaVerifyToken(token: string | null): boolean {
 export function formatWhatsAppText(text: string): string {
   return String(text || '')
     .replace(/\r\n/g, '\n')
+    // Etiquetas internas de la app no van crudas a WhatsApp: convertimos la
+    // acción de comercio en un enlace útil a la ficha del negocio.
+    .replace(
+      /\[COMERCIO_ACTION\s+id="([^"]+)"(?:\s+name="([^"]*)")?\]/g,
+      (_m, id: string) => `\n\n👉 Ver ficha en Rabbitty: https://app.rabbitty.me/affiliate/${id}`,
+    )
+    .replace(/\[[A-Z][A-Z0-9_]{2,}(?:\s+[^\]]*)?\]/g, '')
+    .replace(/[ \t]*👇[ \t]*(?=\n|$)/g, '')
     .replace(/^#{1,6}\s+/gm, '')
     .replace(/\*\*(.+?)\*\*/g, '*$1*')
     .replace(/__(.+?)__/g, '_$1_')
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '$1: $2');
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '$1: $2')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 export type WhatsAppSendResult = {
