@@ -16,9 +16,10 @@ import {
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Rabbitty · Novedades y descargas',
+  title: 'Novedades y descargas',
   description:
     'Descarga Rabbitty para iPhone desde el App Store o instala el APK de Android. Novedades, versiones y notas de cada actualización.',
+  alternates: { canonical: 'https://www.rabbitty.me/updates' },
 };
 
 interface ReleaseInfo {

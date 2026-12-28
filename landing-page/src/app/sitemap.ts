@@ -16,7 +16,6 @@ const STATIC_PATHS: Array<{ path: string; priority: number; changeFrequency: Met
   { path: '/whitepaper', priority: 0.5, changeFrequency: 'monthly' },
   { path: '/legal', priority: 0.4, changeFrequency: 'yearly' },
   { path: '/privacy', priority: 0.4, changeFrequency: 'yearly' },
-  { path: '/terms', priority: 0.4, changeFrequency: 'yearly' },
   { path: '/data-deletion', priority: 0.3, changeFrequency: 'yearly' },
   { path: '/contrato', priority: 0.3, changeFrequency: 'yearly' },
 ];

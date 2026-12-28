@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { ArrowLeft, ShieldCheck, Trash2, Mail, Smartphone, MessageCircle } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: 'Eliminación de cuenta y datos personales | Rabbitty',
+  title: { absolute: 'Eliminación de cuenta y datos personales | Rabbitty' },
   description:
     'Cómo solicitar la eliminación permanente de tu cuenta Rabbitty y de tus datos personales, incluyendo WhatsApp. Incluye datos que se eliminan y los que se conservan por obligaciones legales.',
   alternates: { canonical: 'https://www.rabbitty.me/data-deletion' },

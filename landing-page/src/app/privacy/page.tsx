@@ -5,9 +5,10 @@ import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { LEGAL_VERSION, PUBLISHED_LEGAL_DOCS } from '@rabbitty/legal';
 
 export const metadata: Metadata = {
-  title: 'Aviso de Privacidad y Términos de Servicio | Rabbitty México 2026',
+  title: { absolute: 'Aviso de Privacidad y Términos de Servicio | Rabbitty México 2026' },
   description:
     'Términos y Condiciones, Aviso de Privacidad, Anexo de Pagos y Reglamento de Bunz de Rabbitty, conforme a la LFPDPPP y a las disposiciones de consumo aplicables en México.',
+  alternates: { canonical: 'https://www.rabbitty.me/privacy' },
 };
 
 /**

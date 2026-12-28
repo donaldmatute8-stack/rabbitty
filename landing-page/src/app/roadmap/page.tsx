@@ -12,9 +12,10 @@ export const dynamic = "force-dynamic";
  * publicarlo como una página de marketing permanente.
  */
 export const metadata: Metadata = {
-  title: "Roadmap 2027 · Rabbitty",
+  title: "Roadmap 2027",
   description:
     "La ruta de Rabbitty para construir una red comercial local: adquisición, operación, membresías e intercambio.",
+  alternates: { canonical: "https://www.rabbitty.me/roadmap" },
   robots: {
     index: false,
     follow: false,

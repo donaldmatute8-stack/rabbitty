@@ -1,9 +1,17 @@
+import type { Metadata } from 'next';
 import fs from 'fs';
 import path from 'path';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+
+export const metadata: Metadata = {
+  title: 'Whitepaper y tokenomics',
+  description:
+    'Documento público de Rabbitty: modelo de negocio, red de recompensas Bunz y tokenomics del ecosistema.',
+  alternates: { canonical: 'https://www.rabbitty.me/whitepaper' },
+};
 
 export default async function WhitepaperPage() {
   const tokenomicsPath = path.join(process.cwd(), '../DOCS/TOKENOMICS-PUBLIC.md');

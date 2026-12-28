@@ -3,9 +3,10 @@ import Link from 'next/link';
 import { CONTRACT_SECTIONS, CONTRACT_VERSION } from '@/lib/contractContent';
 
 export const metadata: Metadata = {
-  title: 'Contrato de Participación para Negocios | Rabbitty',
+  title: { absolute: 'Contrato de Participación para Negocios | Rabbitty' },
   description:
     'Términos y condiciones de participación de negocios en Rabbitty: recompensas Bunz, capacidad dinámica, recuperación con aceptación, obligaciones, responsabilidad y evidencia de aceptación.',
+  alternates: { canonical: 'https://www.rabbitty.me/contrato' },
 };
 
 

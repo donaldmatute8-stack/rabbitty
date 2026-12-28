@@ -85,7 +85,7 @@ const JSON_LD = {
       operatingSystem: 'iOS, iPadOS, Android, Web',
       description:
         'App de recompensas que devuelve Bunz por consumir en negocios afiliados; los Bunz se canjean en la red Rabbitty.',
-      url: 'https://rabbitty.me/download',
+      url: 'https://www.rabbitty.me/download',
       downloadUrl: 'https://apps.apple.com/mx/app/rabbitty/id6823055031',
       publisher: { '@id': 'https://www.rabbitty.me/#organization' },
     },

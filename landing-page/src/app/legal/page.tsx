@@ -5,7 +5,7 @@ import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { LEGAL_VERSION, PUBLISHED_LEGAL_DOCS } from '@rabbitty/legal';
 
 export const metadata: Metadata = {
-  title: 'Documentos legales · Rabbitty',
+  title: { absolute: 'Documentos legales · Rabbitty' },
   description:
     'Términos y Condiciones, Anexo de Pagos (comisiones y liquidaciones), Aviso de Privacidad y Reglamento de Bunz de Rabbitty. Versión vigente ' +
     LEGAL_VERSION +
@@ -13,11 +13,11 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Documentos legales · Rabbitty',
     description: `Términos, Anexo de Pagos, Aviso de Privacidad y Reglamento de Bunz. Versión ${LEGAL_VERSION}.`,
-    url: 'https://rabbitty.me/legal',
+    url: 'https://www.rabbitty.me/legal',
     siteName: 'Rabbitty',
     type: 'article',
   },
-  alternates: { canonical: 'https://rabbitty.me/legal' },
+  alternates: { canonical: 'https://www.rabbitty.me/legal' },
 };
 
 /**
