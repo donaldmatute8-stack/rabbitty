@@ -428,3 +428,9 @@ Commit `805c0df5` (push a `origin/main`).
   - GSC service account `rabbitty@rabbitty-business.iam.gserviceaccount.com` verificada como owner vía Site Verification API + TXT (workaround bug Google “email not found”); `webmasters.sites.list` → `siteOwner`, `searchAnalytics.query` → 200.
 - **Nota operativa:** el `CRON_SECRET` de `apps/admin/.env.local` NO coincide con el de Railway production; para pruebas manuales usar el valor de Railway sin imprimirlo.
 - **Pendiente para Ads:** IDs reales (`NEXT_PUBLIC_GTM_ID` o `NEXT_PUBLIC_GA4_ID` + `NEXT_PUBLIC_GOOGLE_ADS_ID` + labels `LEAD`/`APPLY`) en Vercel landing; estrategia documentada en `Docs/OPS/ESTRATEGIA-ADS-Y-MEDICION.md`.
+
+## Deploy 2026-12-28 (cierre) — Gate de Ads pagados y SEO canónicals
+
+- **Admin (Railway):** `rabbitty-admin`, deployment `b91fb633-31e8-47c7-87e6-bc4a0d7b874e` (commit `6c871527`), Online. Nuevo gate de Ads (`ads-readiness.ts`): informe semanal + endpoint `GET /api/ops/ads-readiness` + aviso Telegram/correo una vez cada 30 días cuando se cumplen umbrales (15 afiliados activos, 250 Rabbititters activos 30 d, 100 pedidos 30 d; configurables con `ADS_GATE_MIN_*`). Estado actual: **EN ESPERA** (1/15 afiliados, 3/250 Rabbititters, 157/100 pedidos). No activa pauta.
+- **Landing (Vercel):** `dpl_Ap4pHhJgtYPTjuZid96VTwUZDpLD` (luego redeploy menor por sitemap), canonicals propios en `https://www.rabbitty.me` para todas las páginas indexables, títulos sin sufijo duplicado, sitemap sin `/terms` (redirige) ni `/roadmap` (noindex), `llms.txt` con URLs `www`.
+- **GSC:** sitemap `https://www.rabbitty.me/sitemap.xml` enviado (204); indexadas: `/`, `/negocios`, `/download`, `/support`, `/impresos`, `/whitepaper`, `626cafe.rabbitty.me`; pendientes de indexar: `/updates`, `/legal`, `/privacy`, `/data-deletion`, `/contrato` (solicitar indexación manual en GSC).
