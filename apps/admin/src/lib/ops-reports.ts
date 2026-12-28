@@ -200,6 +200,27 @@ export async function collectWeeklyBusiness(
     ];
 
     const decisions: string[] = [];
+    try {
+      const { getGscWeeklyReport } = await import("./gsc-report");
+      const gsc = await getGscWeeklyReport();
+      if (!gsc.configured) {
+        lines.push("· GSC: NOT_CONFIGURED (falta service account en rabbitty-admin)");
+      } else if (gsc.error) {
+        lines.push(`· GSC: error (${gsc.error})`);
+      } else if (gsc.current && gsc.previous) {
+        const pct = (a: number, b: number) => (b > 0 ? `${Math.round(((a - b) / b) * 100)}%` : "—");
+        lines.push(
+          `· GSC (${gsc.siteUrl}): ${gsc.current.clicks} clics · ${gsc.current.impressions} impresiones · CTR ${(gsc.current.ctr * 100).toFixed(1)}% · pos ${gsc.current.position.toFixed(1)} (vs ${gsc.previous.clicks} clics / ${gsc.previous.impressions} imp; clics ${pct(gsc.current.clicks, gsc.previous.clicks)})`,
+        );
+        const top = (gsc.topQueries || []).slice(0, 3).map((q) => `"${q.query}" (${q.clicks} clics)`);
+        if (top.length > 0) lines.push(`· Top queries GSC: ${top.join(" · ")}`);
+        if (gsc.current.impressions === 0) {
+          decisions.push("GSC sin impresiones en la ventana: revisar indexación, contenido y sitemap.");
+        } else if (gsc.current.ctr < 0.02 && gsc.current.impressions > 100) {
+          decisions.push("CTR bajo en GSC: mejorar títulos/descripciones y revisar queries con impresiones.");
+        }
+      }
+    } catch { /* GSC opcional */ }
     if (newUsers === 0) decisions.push("Sin altas nuevas de Rabbitter: revisar CTA de registro/descarga y fuentes de tráfico.");
     if (pendingBiz > 0) decisions.push(`Hay ${pendingBiz} solicitud(es) de negocio pendiente(s): resolver en Admin → Negocios.`);
     if (welcomeLeads + nicheLeads === 0) decisions.push("Sin leads de landing esta semana: revisar campañas/UTM y enlaces /wa.");

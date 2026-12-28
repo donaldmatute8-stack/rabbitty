@@ -38,6 +38,21 @@ type Db = { execute: (query: any) => Promise<unknown> };
 
 const MINUTE = 60_000;
 
+/**
+ * Cuentas founder exentas de las alertas de TOTP/2FA de tenant (son la misma
+ * persona: Marco). Se pueden agregar más con OPS_2FA_EXEMPT_EMAILS.
+ */
+function isFounder2faExempt(email?: string | null): boolean {
+  const e = (email || "").trim().toLowerCase();
+  if (!e) return false;
+  if (isGodAdminIdentity(e)) return true;
+  const extra = (process.env.OPS_2FA_EXEMPT_EMAILS || "")
+    .split(",")
+    .map((v) => v.trim().toLowerCase())
+    .filter(Boolean);
+  return ["mistaco@protonmail.com", ...extra].includes(e);
+}
+
 /** Hora local del negocio (mismo criterio que el resto de los reportes). */
 function businessHour(tz = process.env.BUSINESS_TZ || "America/Mexico_City"): number {
   try {
@@ -337,17 +352,31 @@ export async function collectInvariants({
   }
 
   // ── 1c. Seguridad ──
-  // El gate para admins de tenant ya existe en el layout del dashboard y se
-  // activa con ADMIN_2FA_ENFORCE=1. El invariante refleja el estado real en vez
-  // de decir siempre que "no existe".
+  // El gate para admins de tenant existe y se activa con ADMIN_2FA_ENFORCE=1.
+  // Las cuentas founder exentas no cuentan como admins de tenant pendientes.
   const tenant2fa = admin2faEnforced();
+  let nonExemptAdmins = 0;
+  try {
+    const adminRows = (await coreDb.execute(sql.raw(`
+      select "email" from "users"
+      where role = 'ADMIN' and "email" is not null and "email" <> ''
+    `))) as { rows?: Array<Record<string, unknown>> } | Array<Record<string, unknown>>;
+    const rows = Array.isArray(adminRows) ? adminRows : adminRows.rows ?? [];
+    nonExemptAdmins = rows
+      .map((r) => String(r.email ?? "").toLowerCase())
+      .filter((e) => !isFounder2faExempt(e)).length;
+  } catch {
+    nonExemptAdmins = 0;
+  }
   out.push({
     metric: "admin_2fa",
     value: tenant2fa ? 1 : 0,
-    status: tenant2fa ? "ok" : "warn",
+    status: tenant2fa || nonExemptAdmins === 0 ? "ok" : "warn",
     detail: tenant2fa
       ? "gate de 2FA activo para admins de tenant"
-      : "gate de 2FA listo pero desactivado (definir ADMIN_2FA_ENFORCE=1)",
+      : nonExemptAdmins === 0
+        ? "sin admins de tenant fuera de cuentas founder (exentas)"
+        : `gate de 2FA listo pero desactivado para ${nonExemptAdmins} admin(s) de tenant (ADMIN_2FA_ENFORCE=1)`,
   });
 
   const tg = await telegramCheck();
@@ -385,7 +414,7 @@ export async function collectInvariants({
     // users.totpEnabled: no es un admin sin TOTP, es otro mecanismo.
     const real = rows
       .map((r) => String(r.email ?? ""))
-      .filter((email) => Boolean(email) && !isGodAdminIdentity(email));
+      .filter((email) => Boolean(email) && !isFounder2faExempt(email));
     const ghosts = rows.length - rows.map((r) => String(r.email ?? "")).filter(Boolean).length;
     out.push({
       metric: "admin_totp_missing",
