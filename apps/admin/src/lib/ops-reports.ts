@@ -221,6 +221,14 @@ export async function collectWeeklyBusiness(
         }
       }
     } catch { /* GSC opcional */ }
+    try {
+      const { evaluateAdsReadiness, formatAdsReadiness } = await import("./ads-readiness");
+      const ads = await evaluateAdsReadiness(coreDb);
+      lines.push(...formatAdsReadiness(ads));
+      if (ads.ready) {
+        decisions.push("Gate de Ads pagados LISTO: evaluar piloto controlado de Google Ads (ver Docs/OPS/ESTRATEGIA-ADS-Y-MEDICION.md). La pauta no se activa sola.");
+      }
+    } catch { /* gate de Ads opcional */ }
     if (newUsers === 0) decisions.push("Sin altas nuevas de Rabbitter: revisar CTA de registro/descarga y fuentes de tráfico.");
     if (pendingBiz > 0) decisions.push(`Hay ${pendingBiz} solicitud(es) de negocio pendiente(s): resolver en Admin → Negocios.`);
     if (welcomeLeads + nicheLeads === 0) decisions.push("Sin leads de landing esta semana: revisar campañas/UTM y enlaces /wa.");

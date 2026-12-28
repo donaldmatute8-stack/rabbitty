@@ -90,3 +90,19 @@ Dos campañas separadas, presupuesto y landing distintos:
 - Cuenta de Google Ads con método de pago y conversiones configuradas.
 - GSC verificado con service account (workaround Site Verification API/DNS TXT; ver `GSC-SETUP.md`).
 - Validar en producción que `dataLayer`/`gtag` y eventos `Lead`/`SubmitApplication` aparezcan en GA4/Ads antes de invertir.
+
+## 6. Gate de Ads pagados (decisión automática cuando haya densidad)
+
+La pauta queda **en espera** hasta que la red tenga usuarios y afiliados suficientes. El gate se evalúa con datos reales (excluye cuentas/negocios `sandbox` y pedidos `isTest`):
+
+| Criterio | Variable en `rabbitty-admin` | Default |
+|---|---|---|
+| Afiliados activos (`APPROVED`/`ACTIVE`/`VERIFIED`, no sandbox) | `ADS_GATE_MIN_AFFILIATES` | 15 |
+| Rabbititters activos últimos 30 días (no sandbox) | `ADS_GATE_MIN_ACTIVE_USERS` | 250 |
+| Pedidos últimos 30 días (no test, no `billOnly`, no cancelados) | `ADS_GATE_MIN_ORDERS_30D` | 100 |
+
+- **Informe semanal (lunes):** incluye línea `Gate Ads pagados: LISTO / EN ESPERA` con avance `actual/meta` y, si está listo, una decisión sugerida.
+- **Aviso automático:** el planificador revisa el gate a las 09:00 MX; la primera vez que se cumple (y como máximo una vez cada 30 días, dedupe `auditEntries` `ADS_READINESS_MET`) envía Telegram + correo al fundador. **No activa pauta ni gasta**; solo avisa para decidir.
+- **Consulta manual:** `GET https://admin.rabbitty.me/api/ops/ads-readiness` con `Authorization: Bearer $CRON_SECRET` → `ready`, `criteria`, `missing`, `summary`.
+- Ajustar umbrales = cambiar variables en Railway `rabbitty-admin` (sin redeploy inmediato si se reinicia el servicio).
+- Si el gate está listo: cargar `NEXT_PUBLIC_GTM_ID`/`NEXT_PUBLIC_GA4_ID`/`NEXT_PUBLIC_GOOGLE_ADS_ID` + labels en Vercel landing, validar conversiones y ejecutar piloto de Google Search por 2–4 semanas.

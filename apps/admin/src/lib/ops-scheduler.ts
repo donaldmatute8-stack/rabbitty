@@ -425,6 +425,18 @@ async function tick(reason: string) {
     const { runWeeklyOpsReport } = await import("./ops-reports");
     const weekly = await runWeeklyOpsReport(coreDb, health.invariants);
     if (weekly.sent) console.log(`[ops-scheduler] informe semanal enviado (${weekly.period})`);
+
+    // Gate de Ads pagados: evalúa una vez al día por la mañana y avisa solo
+    // cuando la red cumple los umbrales (sin activar pauta).
+    if (businessHourLocal() === 9) {
+      try {
+        const { notifyAdsReadinessIfDue } = await import("./ads-readiness");
+        const ads = await notifyAdsReadinessIfDue(coreDb);
+        if (ads.notified) console.log("[ops-scheduler] gate de Ads listo: aviso enviado");
+      } catch (e) {
+        console.warn("[ops-scheduler] gate de Ads falló:", e instanceof Error ? e.message : e);
+      }
+    }
     console.log(
       `[ops-scheduler] ${reason}: ${health.status}` +
         (health.invariants.length

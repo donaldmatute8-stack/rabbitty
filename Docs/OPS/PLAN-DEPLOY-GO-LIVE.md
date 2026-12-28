@@ -416,3 +416,15 @@ Commit `805c0df5` (push a `origin/main`).
   - `/api/auth/otp/config` sigue `whatsapp:false` hasta cargar `WHATSAPP_ACCESS_TOKEN` y `WHATSAPP_PHONE_NUMBER_ID`.
 - **Variables aplicadas:** `WHATSAPP_APP_SECRET` (app), `NEXT_PUBLIC_WHATSAPP_NUMBER` (landing); tokens generados en `~/.local/share/rabbitty-backups/whatsapp-env.txt` (600, no commitear).
 - **Pendiente de Meta:** `WHATSAPP_ACCESS_TOKEN` (System User), `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_ACCOUNT_ID`, y configurar Voice Webhook de SignalWire + webhook de Meta.
+
+## Deploy 2026-12-28 — WhatsApp/Bunzy, GSC, medición y atribución
+
+- **App (Vercel):** `dpl_6RfmBzp5r8ALm6PCvfrtQKaoUUS1`, commit `663699b`, alias `app.rabbitty.me`, health OK. Incluye formato limpio de respuestas WhatsApp/Bunzy y gating OTP; `/api/auth/otp/config` → `whatsapp:true` (`rabbitty_otp` y `rabbitty_invita_amigos` APPROVED; 11 plantillas PENDING).
+- **Landing (Vercel):** `dpl_HdokYRu9NQxgAWDpbXkpWgBZRJVh`, commit `599cca27`, alias `www.rabbitty.me`, `/` y `/impresos` 200. Incluye GTM/GA4/Ads opcionales, `AttributionCapture` (UTM/gclid en sessionStorage), eventos first-party `funnel:apply:*` / `funnel:welcome:*` en `qr_telemetry_events`, y tracking `/bunzy` + `/wa`.
+- **Admin (Railway):** `rabbitty-admin`, deployment `dc770c33-0735-4194-bba1-28bef4322c0e`, Online. Redeploy para tomar `GSC_SERVICE_ACCOUNT_JSON_BASE64` y `GSC_SITE_URL=sc-domain:rabbitty.me` (`--skip-deploys` previo).
+- **Verificación post-deploy:**
+  - `GET /api/ops/gsc` con `CRON_SECRET` (valor de Railway production) → 200 `ok:true`, `configured:true`, `siteUrl: sc-domain:rabbitty.me`, periodo 2026-12-20..2026-12-26 (sin datos aún: clics 0 / impresiones 0, normal en propiedad nueva).
+  - `GET /api/internal/ops-status` con `x-ops-token` → 20/20 invariantes OK, 0 warn, 0 críticos.
+  - GSC service account `rabbitty@rabbitty-business.iam.gserviceaccount.com` verificada como owner vía Site Verification API + TXT (workaround bug Google “email not found”); `webmasters.sites.list` → `siteOwner`, `searchAnalytics.query` → 200.
+- **Nota operativa:** el `CRON_SECRET` de `apps/admin/.env.local` NO coincide con el de Railway production; para pruebas manuales usar el valor de Railway sin imprimirlo.
+- **Pendiente para Ads:** IDs reales (`NEXT_PUBLIC_GTM_ID` o `NEXT_PUBLIC_GA4_ID` + `NEXT_PUBLIC_GOOGLE_ADS_ID` + labels `LEAD`/`APPLY`) en Vercel landing; estrategia documentada en `Docs/OPS/ESTRATEGIA-ADS-Y-MEDICION.md`.
